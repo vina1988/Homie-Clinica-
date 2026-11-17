@@ -20,8 +20,9 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 ## Itens por versão
 
 ### v0.3 · Infraestrutura (18 a 22/11)
-- [ ] Criar o projeto Supabase e aplicar as 3 migrations (aguarda sua confirmação no formulário do Supabase)
-- [ ] Expor o schema `clinica` na API; rodar o advisor de segurança
+- [x] Criar o projeto Supabase (`bxtyexmhaitxpvhkloeh`, sa-east-1) e aplicar as 3 migrations (17/11)
+- [x] Advisor de segurança sem alertas; travas de receita, auditoria e imutabilidade testadas no banco (17/11)
+- [ ] Expor o schema `clinica` na API (Dashboard → Settings → API → Exposed schemas)
 - [ ] Publicar as 5 funções; configurar segredos
 - [ ] Criar o repositório privado no GitHub, com milestones e issues desta lista (aguarda conectar o GitHub)
 - [ ] Hospedar o console e cadastrar os primeiros profissionais

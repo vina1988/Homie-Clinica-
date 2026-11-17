@@ -10,9 +10,9 @@ language sql stable security definer set search_path = clinica, public as $$
   select id from clinica.profissionais where auth_user_id = auth.uid() and ativo
 $$;
 create or replace function clinica.e_clinico() returns boolean
-language sql stable as $$ select clinica.meu_papel() is not null and clinica.meu_papel() <> 'suporte' $$;
+language sql stable set search_path = '' as $$ select coalesce(clinica.meu_papel() <> 'suporte', false) $$;
 create or replace function clinica.e_medico() returns boolean
-language sql stable as $$ select clinica.meu_papel() in ('medico','diretor_tecnico') $$;
+language sql stable set search_path = '' as $$ select coalesce(clinica.meu_papel() in ('medico','diretor_tecnico'), false) $$;
 
 do $$
 declare t text;
@@ -70,6 +70,7 @@ create policy aud_le on clinica.auditoria for select to authenticated using (cli
 
 grant usage on schema clinica to authenticated, service_role;
 grant select, insert, update on all tables in schema clinica to authenticated;
+revoke all on schema clinica from anon;
 grant all on all tables in schema clinica to service_role;
 grant usage, select on all sequences in schema clinica to service_role;
 
@@ -109,3 +110,6 @@ select
   (select round(100.0 * count(*) filter (where decisao_medica = 'discorda') / nullif(count(*) filter (where decisao_medica is not null), 0), 1) from clinica.avaliacoes) as pct_divergencia_medico_motor,
   (select count(*) from clinica.seguimentos where tipo = 'checkin_semanal' and status = 'respondido' and respondido_em > now() - interval '7 days') as checkins_respondidos_7d,
   (select count(*) from clinica.seguimentos where tipo = 'checkin_semanal' and status in ('enviado','sem_resposta') and enviado_em > now() - interval '7 days') as checkins_sem_resposta_7d;
+
+grant select on clinica.v_fila_clinica, clinica.v_conformidade, clinica.v_indicadores to authenticated;
+grant all on clinica.v_fila_clinica, clinica.v_conformidade, clinica.v_indicadores to service_role;

@@ -319,7 +319,7 @@ create table clinica.auditoria (
 );
 
 -- ---------- Regras de integridade ----------
-create or replace function clinica.tg_updated_at() returns trigger language plpgsql as $$
+create or replace function clinica.tg_updated_at() returns trigger language plpgsql set search_path = '' as $$
 begin new.updated_at = now(); return new; end $$;
 create trigger pacientes_upd before update on clinica.pacientes for each row execute function clinica.tg_updated_at();
 create trigger conversas_upd before update on clinica.conversas for each row execute function clinica.tg_updated_at();
@@ -329,7 +329,7 @@ create or replace function clinica.tg_receita_valida() returns trigger language 
 declare v_papel clinica.papel; v_ativo boolean;
 begin
   select papel, ativo into v_papel, v_ativo from clinica.profissionais where id = new.profissional_id;
-  if v_papel not in ('medico','diretor_tecnico') or not v_ativo then
+  if v_papel is null or v_papel not in ('medico','diretor_tecnico') or not v_ativo then
     raise exception 'Somente médico ativo pode emitir receita';
   end if;
   if new.status in ('assinada','enviada_farmacia') then
@@ -344,7 +344,7 @@ end $$;
 create trigger receitas_valida before insert or update on clinica.receitas for each row execute function clinica.tg_receita_valida();
 
 -- Atendimento assinado é imutável
-create or replace function clinica.tg_atendimento_imutavel() returns trigger language plpgsql as $$
+create or replace function clinica.tg_atendimento_imutavel() returns trigger language plpgsql set search_path = '' as $$
 begin
   if old.assinado_em is not null then raise exception 'Atendimento assinado não pode ser alterado; registre um adendo'; end if;
   return new;
@@ -353,10 +353,11 @@ create trigger atendimentos_imutavel before update on clinica.atendimentos for e
 
 -- Auditoria genérica
 create or replace function clinica.tg_auditoria() returns trigger language plpgsql security definer set search_path = clinica, public as $$
+declare r jsonb;
 begin
-  insert into clinica.auditoria (ator, acao, tabela, registro_id, dados)
-  values (auth.uid(), tg_op, tg_table_name, coalesce(new.id, old.id), to_jsonb(coalesce(new, old)));
-  return coalesce(new, old);
+  r := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  insert into clinica.auditoria (ator, acao, tabela, registro_id, dados) values (auth.uid(), tg_op, tg_table_name, (r->>'id')::uuid, r);
+  return case when tg_op = 'DELETE' then old else new end;
 end $$;
 create trigger aud_receitas after insert or update or delete on clinica.receitas for each row execute function clinica.tg_auditoria();
 create trigger aud_atendimentos after insert or update or delete on clinica.atendimentos for each row execute function clinica.tg_auditoria();
