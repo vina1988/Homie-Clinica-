@@ -176,7 +176,7 @@ begin
       if k = 0 then w := r.peso_inicial; end if;
       if k = ultimo then w := r.peso_atual; end if;
       insert into clinica.medidas (paciente_id, tipo, valor, unidade, medido_em)
-        values (r.id, 'peso', round(w + case when k in (0, ultimo) then 0 else 0.3 * sin(k * 1.7) end, 1), 'kg', ini + make_interval(days => k * 7));
+        values (r.id, 'peso', round((w + case when k in (0, ultimo) then 0 else 0.3 * sin(k * 1.7) end)::numeric, 1), 'kg', ini + make_interval(days => k * 7));
       insert into clinica.medidas (paciente_id, tipo, valor, medido_em)
         values (r.id, 'humor', case r.nome when 'Juliana Demo' then greatest(3, 8 - k) when 'Fernanda Demo' then 6 when 'Helena Demo' then 8 + (k % 2) else 7 end, ini + make_interval(days => k * 7));
       -- dose do degrau (4 semanas cada); Juliana segura no 2º degrau
