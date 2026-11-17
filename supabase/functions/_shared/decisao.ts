@@ -1,4 +1,5 @@
 // Decisão médica (usada pelo console e pelo protótipo). Assina atendimento, atualiza etapa, cria planos e seguimentos, avisa o paciente.
+import { faltantes } from "./receita.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { horasDepois } from "./db.ts";
 import * as wa from "./whatsapp.ts";
@@ -56,9 +57,11 @@ export async function registrarDecisao(s: SupabaseClient<any, any, any>, prof: {
     ]);
     await s.from("tarefas").insert({ paciente_id: av.paciente_id, tipo: "nutricao", dominio: "nutricional", prioridade: "normal", sla_ate: horasDepois(72), descricao: "Primeira orientação nutricional estruturada (OMS C3; ABESO R1–R2)" });
     if (b.receita) {
-      const { data: rx, error: erx } = await s.from("receitas").insert({ paciente_id: av.paciente_id, atendimento_id: at.id, profissional_id: prof.id, farmaco: b.receita.farmaco, esquema: b.receita.esquema, apresentacao: b.receita.apresentacao, status: "assinada", plataforma_externa: "prototipo" }).select().single();
+      const { data: rx, error: erx } = await s.from("receitas").insert({ paciente_id: av.paciente_id, atendimento_id: at.id, profissional_id: prof.id, farmaco: b.receita.farmaco, esquema: b.receita.esquema, apresentacao: b.receita.apresentacao, status: "rascunho" }).select().single();
       if (erx) return { erro: `receita: ${erx.message}`, status: 400 };
       receitaId = rx.id;
+      // a receita é emitida e assinada (ICP-Brasil) na plataforma integrada ao SNCR; aqui fica a tarefa e o pacote pronto
+      await s.from("tarefas").insert({ paciente_id: av.paciente_id, tipo: "renovacao_receita", dominio: "medico", prioridade: "alta", sla_ate: horasDepois(24), descricao: "Emitir a receita na plataforma (Memed): pacote de prescrição pronto na ficha, aba Prescrição." });
     }
   }
   if (b.decisao === "consulta_sincrona") await s.from("tarefas").insert({ paciente_id: av.paciente_id, avaliacao_id: av.id, tipo: "teleconsulta", prioridade: "alta", sla_ate: horasDepois(24), descricao: "Médico pediu consulta por vídeo" });
@@ -67,7 +70,10 @@ export async function registrarDecisao(s: SupabaseClient<any, any, any>, prof: {
   const { data: pac } = await s.from("pacientes").select("wa_id").eq("id", av.paciente_id).single();
   const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", av.paciente_id).single();
   const texto = MSG_DECISAO[b.decisao] ?? "O médico revisou sua avaliação.";
-  const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(pac!.wa_id, `${texto}\n\n— ${prof.nome}`, [{ id: "menu", titulo: "Menu" }]) : await wa.template(pac!.wa_id, "resultado_avaliacao");
+  const { data: dp } = await s.from("pacientes").select("*").eq("id", av.paciente_id).single();
+  const pedeDados = !!receitaId && faltantes(dp ?? {}).length > 0;
+  const corpo = `${texto}${pedeDados ? "\n\nPara emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço de entrega. Leva 1 minuto." : ""}\n\n— ${prof.nome}`;
+  const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(pac!.wa_id, corpo, pedeDados ? [{ id: "dados:iniciar", titulo: "Enviar meus dados" }, { id: "menu", titulo: "Menu" }] : [{ id: "menu", titulo: "Menu" }]) : await wa.template(pac!.wa_id, "resultado_avaliacao");
   await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
   await s.from("conversas").update({ estado: "acompanhamento", contexto: {} }).eq("id", conv!.id);
   return { ok: true, atendimento_id: at.id, receita_id: receitaId };

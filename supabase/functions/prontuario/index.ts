@@ -8,10 +8,19 @@
  *  exame_salvar { id?, paciente_id, codigo?, exame, valor, unidade?, referencia?, data_coleta?, status? } → lança ou confere (recalcula alerta)
  *  exame_extrair { arquivo_id }                                   → roda de novo a extração por IA
  *  bloquear     { paciente_id, motivo }                           → pedido do titular (LGPD art. 18): para o tratamento, conserva o prontuário
+ *  prescricao   { paciente_id }                                   → dados da receita, pendências, sugestão (parecer/decisão), receitas, catálogo
+ *  dados_salvar { paciente_id, cpf?, data_nascimento?, cep?, ... } → edita dados com validação
+ *  cep          { cep }                                           → consulta ViaCEP
+ *  pedir_dados  { paciente_id }                                   → inicia a coleta pelo WhatsApp
+ *  item         { apresentacao_id, dose_mg, semanas, paciente_id } → posologia, quantidade, bloqueios e pacote (Memed/Mevo)
+ *  receita_registrar { paciente_id, receita_id?, plataforma, codigo?, link?, numero_sncr?, apresentacao_id, dose_mg, semanas }
+ *  receita_enviar { receita_id }                                  → envia o link pelo WhatsApp da Bolt
  */
 import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
 import { LLM_ATIVO } from "../_shared/llm.ts";
+import { faltantes, validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, APRESENTACOES, POLITICA_PADRAO, montarItem, pacote, apresentacaoPara, validarSNCR } from "../_shared/receita.ts";
+import * as wa from "../_shared/whatsapp.ts";
 
 let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
 async function autorizado(req: Request) {
@@ -87,6 +96,81 @@ Deno.serve(async (req) => {
       if (!b.motivo || String(b.motivo).trim().length < 10) return json({ erro: "descreva o pedido do titular (mín. 10 caracteres)" }, 400);
       const { error } = await s.rpc("bloquear_tratamento", { pid: b.paciente_id, motivo: b.motivo });
       return error ? json({ erro: error.message }, 400) : json({ ok: true });
+    }
+    if (b.acao === "prescricao") {
+      const pid = b.paciente_id;
+      const [{ data: p }, { data: rx }, { data: par }] = await Promise.all([
+        s.from("pacientes").select("*").eq("id", pid).single(),
+        s.from("receitas").select("*").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(10),
+        s.from("pareceres").select("conduta_final, dose_final_mg, entrada, decidido_em").eq("paciente_id", pid).not("decidido_em", "is", null).order("decidido_em", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      const rasc = (rx ?? []).find((r) => r.status === "rascunho");
+      const farmaco = par?.conduta_final === "trocar_molecula" ? "tirzepatida" : (rasc?.farmaco ?? par?.entrada?.farmaco ?? null);
+      const dose = par?.dose_final_mg != null ? Number(par.dose_final_mg) : rasc?.dose_mg ?? rasc?.esquema?.dose_mg ?? (farmaco ? { semaglutida_2_4: 0.25, tirzepatida: 2.5, liraglutida_3: 0.6 }[farmaco as string] : null);
+      const sug = farmaco && dose != null ? apresentacaoPara(farmaco, Number(dose)) : null;
+      return json({ paciente: p, faltantes: faltantes(p ?? {}), receitas: rx, sugestao: sug ? { apresentacao_id: sug.id, dose_mg: Number(dose), semanas: 4, origem: par?.decidido_em ? "parecer decidido" : rasc ? "receita em rascunho (decisão médica)" : "início de titulação" } : null,
+        apresentacoes: APRESENTACOES, politica: POLITICA_PADRAO });
+    }
+    if (b.acao === "dados_salvar") {
+      const upd: Record<string, unknown> = {};
+      if (b.cpf !== undefined) { const c = validarCPF(b.cpf); if (!c) return json({ erro: "CPF inválido" }, 400); upd.cpf = c; }
+      if (b.data_nascimento !== undefined) { const d = normalizarNascimento(b.data_nascimento); if (!d) return json({ erro: "Data de nascimento inválida (dd/mm/aaaa, 18 anos ou mais)" }, 400); upd.data_nascimento = d; }
+      if (b.cep !== undefined) { const c = normalizarCEP(b.cep); if (!c) return json({ erro: "CEP inválido" }, 400); upd.cep = c; }
+      for (const k of ["nome", "sexo", "email", "logradouro", "numero", "complemento", "bairro", "cidade", "uf", "nome_mae", "tabagismo"]) if (b[k] !== undefined) upd[k] = b[k] === "" ? null : b[k];
+      if (upd.uf) upd.uf = String(upd.uf).toUpperCase().slice(0, 2);
+      const { data, error } = await s.from("pacientes").update(upd).eq("id", b.paciente_id).select().single();
+      if (error) return json({ erro: error.message }, 400);
+      await audit("DADOS_RECEITA_EDITADOS", b.paciente_id, { campos: Object.keys(upd) });
+      return json({ ok: true, paciente: data, faltantes: faltantes(data) });
+    }
+    if (b.acao === "cep") return json({ endereco: await buscarCEP(b.cep) });
+    if (b.acao === "pedir_dados") {
+      const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
+      const texto = "Para emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço de entrega. Leva 1 minuto.";
+      wa.caixaSaida.length = 0;
+      const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(p!.wa_id, texto, [{ id: "dados:iniciar", titulo: "Enviar meus dados" }]) : await wa.template(p!.wa_id, "dados_receita");
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
+      return json({ ok: true, via: wa.dentroJanela24h(conv?.ultima_entrada_em) ? "mensagem" : "template", erro: r.erro });
+    }
+    if (b.acao === "item") {
+      const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));
+      const { data: p } = b.paciente_id ? await s.from("pacientes").select("*").eq("id", b.paciente_id).single() : { data: null };
+      return json({ item: it, pacote: p ? { memed: pacote(p, it, "memed"), mevo: pacote(p, it, "mevo") } : null, faltantes: p ? faltantes(p) : [] });
+    }
+    if (b.acao === "receita_registrar") {
+      const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));
+      if (it.bloqueios.length) return json({ erro: "Combinação bloqueada: " + it.bloqueios.join(" ") }, 400);
+      if (!b.codigo && !b.link) return json({ erro: "Informe o código ou o link da receita emitida." }, 400);
+      if (b.numero_sncr && !validarSNCR(b.numero_sncr)) return json({ erro: "Número SNCR fora do formato (ex.: 2611.7-35.017374001)." }, 400);
+      if (it.apresentacao.farmaco === "semaglutida_dm2") return json({ erro: "Apresentação fora da indicação em bula para obesidade." }, 400);
+      const reg = { apresentacao: it.apresentacao.descricao, apresentacao_id: it.apresentacao.id, dose_mg: it.dose_mg, semanas: it.semanas, posologia: it.posologia, quantidade: it.quantidade,
+        plataforma_externa: b.plataforma, plataforma_externa_id: b.codigo ?? null, codigo_receita: b.codigo ?? null, link_receita: b.link ?? null, numero_sncr: b.numero_sncr || null,
+        status: "assinada", assinada_em: new Date().toISOString(), emitida_em: new Date().toISOString(), profissional_id: prof.id, validade_dias: 90 };
+      let r;
+      if (b.receita_id) r = await s.from("receitas").update(reg).eq("id", b.receita_id).select().single();
+      else {
+        const { data: at } = await s.from("atendimentos").select("id").eq("paciente_id", b.paciente_id).not("assinado_em", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (!at) return json({ erro: "Não há atendimento médico assinado para este paciente: registre a decisão antes da receita." }, 400);
+        r = await s.from("receitas").insert({ ...reg, paciente_id: b.paciente_id, atendimento_id: at.id, farmaco: it.apresentacao.farmaco, esquema: { dose_mg: it.dose_mg, semanas: it.semanas, origem: "console" } }).select().single();
+      }
+      if (r.error) return json({ erro: r.error.message }, 400);
+      await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString(), resolucao: { receita_id: r.data.id } }).eq("paciente_id", b.paciente_id).eq("tipo", "renovacao_receita").in("status", ["aberta", "em_andamento"]);
+      await audit("RECEITA_REGISTRADA", b.paciente_id, { receita_id: r.data.id, plataforma: b.plataforma, sncr: b.numero_sncr ?? null });
+      return json({ ok: true, receita: r.data });
+    }
+    if (b.acao === "receita_enviar") {
+      const { data: rx } = await s.from("receitas").select("*, pacientes(wa_id, nome)").eq("id", b.receita_id).single();
+      if (!rx?.link_receita && !rx?.codigo_receita) return json({ erro: "Receita sem link ou código." }, 400);
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", rx.paciente_id).single();
+      const nome = String(rx.pacientes?.nome ?? "").split(" ")[0];
+      const texto = `${nome ? nome + ", s" : "S"}ua receita digital está pronta e assinada ✓\n\n${rx.apresentacao}\n${rx.posologia}\n\n${rx.link_receita ? "Acesse: " + rx.link_receita + "\n" : ""}${rx.codigo_receita ? "Código da receita: " + rx.codigo_receita + "\n" : ""}\nA receita vale 90 dias e fica retida na farmácia. A entrega pela farmácia parceira será combinada por aqui.`;
+      wa.caixaSaida.length = 0;
+      const dentro = wa.dentroJanela24h(conv?.ultima_entrada_em);
+      const r = dentro ? await wa.texto(rx.pacientes.wa_id, texto) : await wa.template(rx.pacientes.wa_id, "receita_pronta");
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: dentro ? texto : "[template receita_pronta]", payload: r.body ?? null, tipo: dentro ? "text" : "template" });
+      await s.from("receitas").update({ enviada_paciente_em: new Date().toISOString() }).eq("id", rx.id);
+      return json({ ok: true, via: dentro ? "mensagem" : "template", erro: r.erro });
     }
     return json({ erro: "ação desconhecida" }, 400);
   } catch (e) {

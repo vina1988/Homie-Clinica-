@@ -54,3 +54,12 @@ Envie um payload de teste para `intake-site` (ver `docs/INTEGRACAO_SITE.md`) com
 Usado quando o médico decide a conduta de seguimento e o paciente está fora da janela de 24 h.
 > Olá! Seu médico revisou seu acompanhamento e atualizou o seu plano de tratamento. Responda esta mensagem para ver as orientações.
 Botão de resposta rápida: "Ver orientações".
+
+
+### Template `dados_receita` (utilidade)
+Fora da janela de 24 h, para pedir os dados da receita.
+> Olá! Para emitir sua receita, precisamos de alguns dados (CPF, data de nascimento e endereço de entrega). Responda esta mensagem para começar.
+Botão de resposta rápida: "Enviar meus dados" (payload `dados:iniciar`).
+
+### Template `receita_pronta` (utilidade)
+> Olá! Sua receita digital está pronta e assinada. Responda esta mensagem para recebê-la aqui.

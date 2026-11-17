@@ -231,3 +231,38 @@ test("Prontuário: alertas de exame que mudam conduta", () => {
   assert.match(avaliarExame("beta_hcg", 120).alerta!, /gravidez/);
   assert.equal(avaliarExame(null, 3).alerta, null);
 });
+
+import { validarCPF, normalizarNascimento, normalizarCEP, faltantes, montarItem, apresentacaoPara, pacote, validarSNCR, POLITICA_PADRAO } from "../supabase/functions/_shared/receita.ts";
+test("Receita: validação de CPF, nascimento, CEP e SNCR", () => {
+  assert.equal(validarCPF("529.982.247-25"), "529.982.247-25");
+  assert.equal(validarCPF("52998224725"), "529.982.247-25");
+  assert.equal(validarCPF("111.111.111-11"), null);
+  assert.equal(validarCPF("529.982.247-24"), null);
+  assert.equal(normalizarNascimento("19/12/1990", new Date("2026-11-17")), "1990-12-19");
+  assert.equal(normalizarNascimento("31/02/1990"), null);
+  assert.equal(normalizarNascimento("01/01/2015", new Date("2026-11-17")), null); // menor de 18
+  assert.equal(normalizarCEP("05411000"), "05411-000");
+  assert.ok(validarSNCR("2611.7-35.017374001") && !validarSNCR("2611735017374001"));
+});
+test("Receita: pendências para emitir", () => {
+  const f = faltantes({ nome: "Ana", cpf: null, sexo: "F" }).map((x) => x.campo);
+  assert.deepEqual(f, ["nome", "cpf", "data_nascimento", "endereco", "tabagismo"]);
+  assert.equal(faltantes({ nome: "Ana Souza", cpf: "52998224725", data_nascimento: "1990-01-01", sexo: "F", cep: "05411-000", logradouro: "Rua A", numero: "1", bairro: "B", cidade: "São Paulo", uf: "SP", tabagismo: "nunca" }).length, 0);
+});
+test("Receita: bloqueia caneta que não aplica a dose (caso Ozivy 1 mg com 0,25 mg)", () => {
+  const it = montarItem("sema_dm2_1", 0.25, 4, { ...POLITICA_PADRAO, permitir_fora_bula: true });
+  assert.ok(it.bloqueios.some((b) => /não aplica 0,25 mg/.test(b)));
+  assert.ok(it.bloqueios.some((b) => /0,25 mg\/0,5 mg/.test(b)));      // sugere a caneta certa
+  assert.ok(montarItem("sema_dm2_0_25_0_5", 0.25, 4).bloqueios.some((b) => /fora da bula/.test(b))); // política padrão: só bula de obesidade
+});
+test("Receita: posologia e quantidade por degrau", () => {
+  const w = montarItem("wegovy_2_4", 2.4, 12);
+  assert.equal(w.bloqueios.length, 0); assert.equal(w.quantidade, 3);
+  assert.match(w.posologia, /2,4 mg .* 1 vez por semana.* 12 semanas/);
+  assert.equal(montarItem("mounjaro_5", 5, 4).quantidade, 1);
+  assert.equal(montarItem("liraglutida_3", 3, 4).quantidade, 5);   // 28 × 3 mg / 18 mg
+  assert.ok(montarItem("wegovy_1", 1, 16).bloqueios.some((b) => /90 dias/.test(b)));
+  assert.equal(apresentacaoPara("semaglutida_2_4", 1.7)?.id, "wegovy_1_7");
+  const pk = pacote({ nome: "Ana Souza", cpf: "529.982.247-25", wa_id: "5511999990000", sexo: "F" }, w, "memed");
+  assert.equal(pk[0].valor, "Ana Souza"); assert.ok(pk.some((x) => x.rotulo === "Assinatura digital" && /LIGADA/.test(x.valor)));
+});

@@ -118,6 +118,9 @@
   .foto-par figure { margin:0; background:#f2f4f7; border-radius:8px; overflow:hidden; text-align:center } .foto-par img { width:100%; height:260px; object-fit:cover; display:block } .foto-par figcaption { font-size:11px; padding:4px; color:var(--muted) }
   .thumbs { display:flex; gap:8px; flex-wrap:wrap } .thumbs a { display:block; width:110px; font-size:11px; color:var(--muted); text-decoration:none } .thumbs img { width:110px; height:110px; object-fit:cover; border-radius:6px; display:block; background:#f2f4f7 }
   .pdf { width:110px; height:110px; border-radius:6px; background:#fef3f2; display:grid; place-items:center; color:#b42318; font-weight:700 }
+  .pk td { padding:5px 8px; border-bottom:1px solid #eef1f4; font-size:12.5px; vertical-align:top } .pk td:first-child { color:var(--muted); width:170px } .pk .cp { cursor:pointer; color:var(--accent); font-size:11px; white-space:nowrap }
+  .bloq { background:#fef3f2; border:1px solid #fda29b; color:#912018; border-radius:8px; padding:8px 10px; font-size:12.5px; margin:6px 0 } .alrt { background:#fffaeb; border:1px solid #fedf89; color:#7a2e0e; border-radius:8px; padding:6px 10px; font-size:12px; margin:4px 0 }
+  .form3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px } .form3 input, .form3 select { width:100% } .form3 .s2 { grid-column: span 2 }
   kbd { font-size:10.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; color:var(--muted); background:#fff }
 </style>
 </head>
@@ -285,7 +288,7 @@ const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médi
 const ENG = { "1_engajado": "Engajado", "2_atencao": "Atenção", "3_em_risco": "Em risco", "4_inativo": "Inativo", "5_encerrado": "Encerrado" };
 const FASE_ETAPA = { "4_inicio": "em_tratamento", "5_titulacao": "em_tratamento", "6_resposta": "em_tratamento", "7_manutencao": "manutencao", "8_pausado": "pausado", "10_encerrado": "encerrado" };
 const FARM = { tirzepatida: "Tirzepatida", semaglutida_2_4: "Semaglutida", liraglutida_3: "Liraglutida" };
-const TIPOS = { revisao_assincrona: "Revisão médica", teleconsulta: "Teleconsulta", urgencia: "Urgência", evento_adverso: "Evento adverso", retorno: "Retorno/seguimento", renovacao_receita: "Renovar receita", presencial: "Presencial", escalonamento_conversa: "Conversa com a equipe", nutricao: "Nutrição", psicologia: "Psicologia", educacao_fisica: "Educação física" };
+const TIPOS = { revisao_assincrona: "Revisão médica", teleconsulta: "Teleconsulta", urgencia: "Urgência", evento_adverso: "Evento adverso", retorno: "Retorno/seguimento", renovacao_receita: "Emitir/renovar receita", presencial: "Presencial", escalonamento_conversa: "Conversa com a equipe", nutricao: "Nutrição", psicologia: "Psicologia", educacao_fisica: "Educação física" };
 const SINT = { nausea_leve: "Náusea", constipacao: "Constipação", diarreia_leve: "Diarreia", vomitos_persistentes: "Vômitos persistentes", dor_abdominal_intensa: "Dor abdominal intensa", dor_hipocondrio_ictericia: "Icterícia", hipoglicemia: "Hipoglicemia", perda_visual_subita: "Alteração visual", reacao_local: "Reação local", ideacao_suicida: "Ideação suicida", gravidez: "Gravidez", desidratacao: "Desidratação", nodulo_cervical: "Nódulo cervical" };
 const INT = { 1: "pouco", 2: "atrapalhou o dia", 3: "impediu a rotina" };
 const ORDEM_P = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
@@ -415,7 +418,7 @@ async function abrirTarefa(t) {
   if (["revisao_assincrona", "teleconsulta"].includes(t.tipo) || (t.avaliacao_id && t.tipo === "urgencia")) return abrir(t); // decisão médica (reaproveitada)
   const c = cards.find((x) => x.id === t.paciente_id);
   $("#det").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><div><b style="font-size:15px">${esc(t.nome)}</b><div class="muted">${esc(TIPOS[t.tipo] || t.tipo)} · <span class="pill ${t.prioridade}">${t.prioridade}</span> · prazo ${relTempo(t.sla_ate)}</div></div>
-      <a class="btn sec sm" href="#/paciente/${t.paciente_id}" style="text-decoration:none;height:fit-content">Abrir ficha</a></div>
+      <a class="btn sec sm" href="#/paciente/${t.paciente_id}" ${t.tipo === "renovacao_receita" ? `onclick="fichaAba='prescricao'"` : ""} style="text-decoration:none;height:fit-content">${t.tipo === "renovacao_receita" ? "Abrir prescrição" : "Abrir ficha"}</a></div>
     <h3>Motivo</h3>${(t.descricao || "").split("\n").map((l) => `<div class="flag">${esc(l)}</div>`).join("")}
     ${c ? `<h3>Contexto</h3><div>${alertas(c).map(([k, x]) => `<span class="chip ${k}">${esc(x)}</span>`).join("")}</div>
       <table style="width:100%;font-size:12px;margin-top:6px"><tr><td class="muted">Fase</td><td>${esc(FASES[c.fase])} · sem. ${c.semanas_tratamento ?? "—"}</td></tr><tr><td class="muted">Fármaco</td><td>${farmHTML(c)}</td></tr>
@@ -558,7 +561,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -574,6 +577,8 @@ async function abrirFicha(pid) {
       alvo.innerHTML = `<div class="card"><h2>Peso, dose e sintomas por semana</h2>${grafico(s, { largura: lg })}</div>
         <div class="card" style="margin-top:12px"><h2>Humor (0–10)</h2>${graficoHumor(s, lg)}</div>
         <div style="margin-top:12px">${tabelaSemanal(s)}</div>`;
+    } else if (fichaAba === "prescricao") {
+      await renderPrescricao(alvo, c);
     } else if (fichaAba === "prontuario") {
       await renderProntuario(alvo, c);
     } else if (fichaAba === "fotos") {
@@ -810,6 +815,95 @@ async function renderFotos(alvo, c) {
     ${cons?.aceito ? `<div style="margin-top:10px"><select id="fAng"><option value="frente">Frente</option><option value="lado">Lado</option><option value="costas">Costas</option></select> <button class="btn sec sm" id="fUp">Anexar foto (consulta presencial)</button></div>` : ""}</div>
     <div class="card" style="margin-top:12px"><h2>Fotos da balança (verificação do peso)</h2>${bal.length ? `<div class="thumbs">${bal.map((a) => { const v = a.metadados?.verificacao || {}; return `<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="">${dataBR(a.created_at)} · <b style="color:${v.status === "confere" ? "#067647" : v.status === "diverge" ? "#c0261b" : "#667085"}">${esc(v.status || "—")}</b>${v.lido_kg ? ` · lido ${v.lido_kg} kg` : ""}${v.informado_kg ? ` · informado ${v.informado_kg} kg` : ""}</a>`; }).join("")}</div>` : '<div class="muted">Nenhuma foto da balança. O paciente pode enviar após o check-in.</div>'}</div>`;
   if ($("#fUp")) $("#fUp").onclick = () => seletorArquivo(async (file) => { try { const a = await enviarArquivo(file, c.id, "foto_progresso"); await api({ acao: "arquivo_registrar", paciente_id: c.id, tipo: "foto_progresso", angulo: $("#fAng").value, ...a }, URL_P); } catch (e) { alert(e.message); } renderFotos(alvo, c); }, "image/jpeg,image/png,image/webp");
+}
+
+
+// ---------- PRESCRIÇÃO (dados obrigatórios, item por degrau, pacote Memed/Mevo, registro) ----------
+let pkPlat = "memed";
+async function renderPrescricao(alvo, c) {
+  const j = await api({ acao: "prescricao", paciente_id: c.id }, URL_P);
+  const p = j.paciente || {}, AP = j.apresentacoes || [], falt = j.faltantes || [];
+  const sug = j.sugestao || { apresentacao_id: AP[0]?.id, dose_mg: AP[0]?.doses_permitidas_mg[0], semanas: 4 };
+  const apSug = AP.find((a) => a.id === sug.apresentacao_id) || AP[0];
+  const farms = [...new Set(AP.map((a) => a.farmaco))];
+  const ROT_F = { semaglutida_2_4: "Semaglutida 2,4 (obesidade)", tirzepatida: "Tirzepatida", liraglutida_3: "Liraglutida 3 mg", semaglutida_dm2: "Semaglutida 1,34 mg/mL (bula DM2)" };
+  const v = (k) => esc(p[k] ?? "");
+  const nasc = p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") : "";
+  const rasc = (j.receitas || []).find((r) => r.status === "rascunho");
+  alvo.innerHTML = `<div class="duas">
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Dados para a receita</h2>
+        <button class="btn sec sm" id="rxPedir">Pedir ao paciente no WhatsApp</button></div>
+      ${falt.length ? `<div class="alrt">Faltam: ${falt.map((x) => `<b>${esc(x.rotulo)}</b> <span class="muted">(${esc(x.obrigatorio_em)})</span>`).join(" · ")}</div>` : '<div class="okmsg">Dados completos para Memed e Mevo ✓</div>'}
+      <div class="form3" style="margin-top:6px">
+        <div class="s2"><label>Nome completo</label><input id="dNome" value="${v("nome")}"></div><div><label>Sexo</label><select id="dSexo"><option value="">—</option><option value="F" ${p.sexo === "F" ? "selected" : ""}>Feminino</option><option value="M" ${p.sexo === "M" ? "selected" : ""}>Masculino</option></select></div>
+        <div><label>CPF</label><input id="dCpf" value="${v("cpf")}" placeholder="000.000.000-00"></div><div><label>Nascimento</label><input id="dNasc" value="${esc(nasc)}" placeholder="dd/mm/aaaa"></div><div><label>Tabagismo</label><select id="dTab"><option value="">—</option><option value="nunca" ${p.tabagismo === "nunca" ? "selected" : ""}>Nunca fumou</option><option value="ex" ${p.tabagismo === "ex" ? "selected" : ""}>Ex-fumante</option><option value="atual" ${p.tabagismo === "atual" ? "selected" : ""}>Fuma</option></select></div>
+        <div><label>CEP</label><input id="dCep" value="${v("cep")}" placeholder="00000-000"></div><div class="s2"><label>Endereço</label><input id="dLog" value="${v("logradouro")}"></div>
+        <div><label>Número</label><input id="dNum" value="${v("numero")}"></div><div class="s2"><label>Complemento</label><input id="dComp" value="${v("complemento")}"></div>
+        <div><label>Bairro</label><input id="dBai" value="${v("bairro")}"></div><div><label>Cidade</label><input id="dCid" value="${v("cidade")}"></div><div><label>UF</label><input id="dUf" value="${v("uf")}" maxlength="2"></div>
+        <div class="s2"><label>E-mail (opcional)</label><input id="dEmail" value="${v("email")}"></div><div><label>Nome da mãe (opcional)</label><input id="dMae" value="${v("nome_mae")}"></div>
+      </div>
+      <button class="btn w" id="dSalvar">Salvar dados</button><div id="dRes2" class="erro"></div>
+      <p class="refs">CPF obrigatório nas receitas sujeitas à retenção (RDC 1.000/2025). Endereço: exigido pela Mevo e usado na entrega. O paciente também pode informar tudo pelo WhatsApp (botão acima).</p>
+    </div>
+    <div class="card"><h2>Item da receita</h2>
+      <div class="muted">Sugestão: ${j.sugestao ? esc(j.sugestao.origem) : "sem decisão médica registrada — escolha manualmente"}${rasc ? " · há receita em rascunho da decisão médica" : ""}</div>
+      <div class="form3" style="margin-top:6px">
+        <div class="s2"><label>Fármaco</label><select id="iFarm">${farms.map((f) => `<option value="${f}" ${f === apSug.farmaco ? "selected" : ""}>${esc(ROT_F[f] || f)}</option>`).join("")}</select></div>
+        <div><label>Período</label><select id="iSem">${[4, 8, 12].map((n) => `<option value="${n}" ${n === sug.semanas ? "selected" : ""}>${n} semanas</option>`).join("")}</select></div>
+        <div><label>Dose</label><select id="iDose"></select></div><div class="s2"><label>Apresentação (caneta)</label><select id="iAp"></select></div>
+      </div>
+      <div id="iRes" style="margin-top:8px"></div>
+    </div></div>
+    <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Pacote para a plataforma</h2>
+        <span><span class="seg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden"><button class="btn sm ${pkPlat === "memed" ? "" : "sec"}" data-plat="memed" style="border-radius:0">Memed</button><button class="btn sm ${pkPlat === "mevo" ? "" : "sec"}" data-plat="mevo" style="border-radius:0">Mevo</button></span> <button class="btn sec sm" id="pkTudo">Copiar tudo</button></span></div>
+      <p class="refs">Preencha na ordem abaixo. A receita é emitida e assinada (ICP-Brasil) pelo médico na plataforma integrada ao SNCR; a Bolt não emite receita. Não aceite sugestões complementares da plataforma sem decisão médica.</p>
+      <div id="pkBox"></div></div>
+    <div class="duas" style="margin-top:14px">
+      <div class="card"><h2>Registrar receita emitida</h2>
+        <div class="form3"><div><label>Plataforma</label><select id="rPlat"><option value="memed">Memed</option><option value="mevo">Mevo</option></select></div><div class="s2"><label>Código da receita</label><input id="rCod" placeholder="ex.: Lq8jZ5 / MFTANAR"></div>
+          <div class="s2"><label>Link da receita</label><input id="rLink" placeholder="https://…"></div><div><label>Nº SNCR</label><input id="rSncr" placeholder="2611.7-35.017374001"></div></div>
+        <button class="btn w" id="rReg">Registrar como emitida e assinada</button><div id="rRes" class="erro"></div>
+        <p class="refs">Nº SNCR obrigatório nas receitas RET eletrônicas a partir de 04/03/2027 (RDC 1.000/2025, prazo prorrogado). Validade da receita de GLP-1: 90 dias (RDC 973/2025; IN 360/2025).</p></div>
+      <div class="card"><h2>Receitas</h2>${(j.receitas || []).map((r) => `<div class="flag"><b>${esc(r.apresentacao || r.farmaco)}</b> · <span class="${r.status === "assinada" ? "st-aprovado" : "st-rascunho"}">${esc(r.status)}</span>${r.plataforma_externa ? " · " + esc(r.plataforma_externa) : ""}
+          <div class="muted">${r.posologia ? esc(r.posologia) : esc(JSON.stringify(r.esquema || {}))}</div>
+          <div class="muted">${r.codigo_receita ? "Código " + esc(r.codigo_receita) : ""}${r.numero_sncr ? " · SNCR " + esc(r.numero_sncr) : ""}${r.assinada_em ? " · emitida " + dataBR(r.assinada_em) + " · vence " + dataBR(new Date(new Date(r.assinada_em).getTime() + (r.validade_dias || 90) * 864e5)) : ""}${r.enviada_paciente_em ? " · enviada ao paciente " + relTempo(r.enviada_paciente_em) : ""}</div>
+          ${r.status === "assinada" && (r.link_receita || r.codigo_receita) ? `<button class="btn sec sm" data-env="${r.id}" style="margin-top:4px">${r.enviada_paciente_em ? "Reenviar" : "Enviar"} ao paciente pelo WhatsApp da Bolt</button>` : ""}</div>`).join("") || '<div class="muted">Nenhuma receita.</div>'}</div>
+    </div>`;
+  const doseSel = () => { const f = $("#iFarm").value; const doses = [...new Set(AP.filter((a) => a.farmaco === f).flatMap((a) => a.doses_permitidas_mg))].sort((a, b) => a - b);
+    $("#iDose").innerHTML = doses.map((d) => `<option value="${d}" ${d == sug.dose_mg && f === apSug.farmaco ? "selected" : ""}>${String(d).replace(".", ",")} mg</option>`).join("");
+    $("#iAp").innerHTML = AP.filter((a) => a.farmaco === f).map((a) => `<option value="${a.id}" ${a.id === sug.apresentacao_id ? "selected" : ""}>${esc(a.descricao)}</option>`).join(""); };
+  let atual = null;
+  const recalcular = async () => {
+    try {
+      const r = await api({ acao: "item", apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value), paciente_id: c.id }, URL_P); atual = r;
+      const it = r.item;
+      $("#iRes").innerHTML = `${it.bloqueios.map((b) => `<div class="bloq">⛔ ${esc(b)}</div>`).join("")}${it.alertas.map((a) => `<div class="alrt">${esc(a)}</div>`).join("")}
+        ${it.bloqueios.length ? "" : `<table class="pk" style="width:100%"><tr><td>Posologia</td><td>${esc(it.posologia)}</td></tr><tr><td>Quantidade</td><td>${esc(it.quantidade_texto)}</td></tr>${it.observacao ? `<tr><td>Observação</td><td>${esc(it.observacao)}</td></tr>` : ""}</table>`}`;
+      desenharPacote();
+    } catch (e) { $("#iRes").innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
+  };
+  const desenharPacote = () => {
+    if (!atual) return;
+    const bl = atual.item.bloqueios.length, fl = atual.faltantes.length;
+    const linhas = atual.pacote?.[pkPlat] || [];
+    $("#pkBox").innerHTML = bl || fl ? `<div class="bloq">Pacote indisponível: ${bl ? "corrija a combinação bloqueada" : ""}${bl && fl ? " e " : ""}${fl ? "complete os dados do paciente (" + atual.faltantes.map((x) => x.rotulo).join(", ") + ")" : ""}.</div>`
+      : `<table class="pk" style="width:100%">${linhas.map((l, i) => `<tr><td>${esc(l.rotulo)}</td><td>${esc(l.valor) || '<span class="muted">—</span>'}</td><td class="cp" data-i="${i}">copiar</td></tr>`).join("")}</table>`;
+    $$("#pkBox .cp").forEach((x) => (x.onclick = () => { navigator.clipboard?.writeText(linhas[x.dataset.i].valor); x.textContent = "copiado ✓"; }));
+    $("#pkTudo").onclick = () => { navigator.clipboard?.writeText(linhas.map((l) => `${l.rotulo}: ${l.valor}`).join("\n")); $("#pkTudo").textContent = "Copiado ✓"; };
+  };
+  doseSel(); recalcular();
+  $("#iFarm").onchange = () => { doseSel(); recalcular(); };
+  $("#iDose").onchange = () => { const d = Number($("#iDose").value); const certa = AP.find((a) => a.farmaco === $("#iFarm").value && a.doses_permitidas_mg.includes(d)); if (certa) $("#iAp").value = certa.id; recalcular(); };
+  ["#iAp", "#iSem"].forEach((x) => ($(x).onchange = recalcular));
+  $$("[data-plat]").forEach((b) => (b.onclick = () => { pkPlat = b.dataset.plat; $$("[data-plat]").forEach((x) => x.classList.toggle("sec", x.dataset.plat !== pkPlat)); $("#rPlat").value = pkPlat; desenharPacote(); }));
+  $("#rPlat").value = pkPlat;
+  $("#dCep").onchange = async () => { const r = await api({ acao: "cep", cep: $("#dCep").value }, URL_P).catch(() => ({})); if (r.endereco) { $("#dLog").value = r.endereco.logradouro; $("#dBai").value = r.endereco.bairro; $("#dCid").value = r.endereco.cidade; $("#dUf").value = r.endereco.uf; $("#dNum").focus(); } };
+  $("#dSalvar").onclick = async () => { try { await api({ acao: "dados_salvar", paciente_id: c.id, nome: $("#dNome").value.trim(), sexo: $("#dSexo").value, cpf: $("#dCpf").value || undefined, data_nascimento: $("#dNasc").value || undefined, cep: $("#dCep").value || undefined,
+      logradouro: $("#dLog").value, numero: $("#dNum").value, complemento: $("#dComp").value, bairro: $("#dBai").value, cidade: $("#dCid").value, uf: $("#dUf").value, tabagismo: $("#dTab").value, email: $("#dEmail").value, nome_mae: $("#dMae").value }, URL_P); renderPrescricao(alvo, c); } catch (e) { $("#dRes2").textContent = e.message; } };
+  $("#rxPedir").onclick = async () => { try { const r = await api({ acao: "pedir_dados", paciente_id: c.id }, URL_P); $("#rxPedir").textContent = `Pedido enviado (${r.via})`; } catch (e) { alert(e.message); } };
+  $("#rReg").onclick = async () => { try { await api({ acao: "receita_registrar", paciente_id: c.id, receita_id: rasc?.id, plataforma: $("#rPlat").value, codigo: $("#rCod").value.trim() || null, link: $("#rLink").value.trim() || null, numero_sncr: $("#rSncr").value.trim() || null,
+      apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value) }, URL_P); await carregar(); renderPrescricao(alvo, c); } catch (e) { $("#rRes").textContent = e.message; } };
+  $$("[data-env]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api({ acao: "receita_enviar", receita_id: b.dataset.env }, URL_P); b.textContent = `Enviada (${r.via})`; } catch (e) { b.textContent = e.message; } }));
 }
 
 // ---------- KANBAN ----------

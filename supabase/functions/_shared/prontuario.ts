@@ -93,6 +93,7 @@ export function historicoDaTriagem(r: Record<string, any>): ItemHistorico[] {
   if (r.gestante) h.push({ tipo: "gineco", descricao: "Gestação (ou possibilidade) informada na avaliação" });
   if (r.lactante) h.push({ tipo: "gineco", descricao: "Amamentação informada na avaliação" });
   if (r.planeja_gravidez) h.push({ tipo: "gineco", descricao: "Planeja engravidar nos próximos 6 meses" });
+  if (r.tabagismo) h.push({ tipo: "habito", descricao: r.tabagismo === "atual" ? "Tabagismo atual" : r.tabagismo === "ex" ? "Ex-tabagista" : "Nunca fumou", codigo: r.tabagismo === "atual" ? "F17" : r.tabagismo === "ex" ? "Z87.891" : undefined });
   const est = r.estilo ?? {};
   if (est.atividade_min_semana != null) h.push({ tipo: "habito", descricao: `Atividade física: ${est.atividade_min_semana} min/semana; força ${est.resistido_vezes_semana ?? 0}×/semana` });
   if (Array.isArray(r.auditc)) { const sc = r.auditc.reduce((a: number, b: number) => a + (Number(b) || 0), 0); h.push({ tipo: "habito", descricao: `Álcool: AUDIT-C ${sc}${sc >= 4 ? " (uso de risco)" : ""}`, detalhes: { auditc: sc } }); }

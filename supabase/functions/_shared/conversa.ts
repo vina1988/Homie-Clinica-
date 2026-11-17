@@ -14,6 +14,7 @@ import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA } from "./faq.ts";
+import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
@@ -24,7 +25,7 @@ const TERMO_VERSAO = Deno.env.get("TERMOS_VERSAO") ?? "v0-rascunho";
 const LINK_TERMOS = Deno.env.get("LINK_TERMOS") ?? "https://boltsaude.com.br/termos";
 const LINK_QUESTIONARIO_SITE = Deno.env.get("LINK_QUESTIONARIO_SITE") ?? "https://boltsaude.com.br";
 
-type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string };
+type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string };
 
 // deno-lint-ignore no-explicit-any
 export async function processar(m: Record<string, any>, contato?: Record<string, any>) {
@@ -53,6 +54,57 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   const setEstado = (estado: string, contexto: Ctx = ctx, extra: Record<string, unknown> = {}) =>
     s.from("conversas").update({ estado, contexto, ...extra }).eq("id", conv.id);
   const criarTarefa = (t: Record<string, unknown>) => s.from("tarefas").insert({ paciente_id: pac.id, ...t }).select().single();
+
+  // ---------- coleta de dados para a receita ----------
+  async function coletarDados(inicio: boolean): Promise<unknown> {
+    const { data: p } = await s.from("pacientes").select("*").eq("id", pac.id).single();
+    const ORDEM = ["cpf", "data_nascimento", "endereco", "numero", "tabagismo"];
+    const pend = () => { const f = faltantes(p!).map((x) => x.campo); const l = ORDEM.filter((c) => c === "numero" ? (p!.cep && !p!.numero) : f.includes(c)); return l; };
+    const perguntar = async (campo: string, extra = "") => {
+      await setEstado("coleta_dados", { campo });
+      const T: Record<string, string> = {
+        cpf: "Qual o seu *CPF*? (só números)",
+        data_nascimento: "Qual a sua *data de nascimento*? (ex.: 19/12/1990)",
+        endereco: "Qual o *CEP* do endereço onde você quer receber o medicamento?",
+        numero: `Endereço: ${p!.logradouro || "(rua não encontrada)"}, ${p!.bairro || ""} — ${p!.cidade}/${p!.uf}.\nQual o *número* e o *complemento*? (ex.: 243, apto 32 — ou 243, sem complemento)`,
+      };
+      if (campo === "tabagismo") return enviar(wa.botoes(waId, `${extra}Última: você fuma (cigarro, vape ou outro)?`, [{ id: "tab:nunca", titulo: "Nunca fumei" }, { id: "tab:ex", titulo: "Já fumei, parei" }, { id: "tab:atual", titulo: "Fumo atualmente" }]), "pergunta tabagismo");
+      const t = extra + T[campo]; return enviar(wa.texto(waId, t), t);
+    };
+    if (inicio) {
+      const l = pend();
+      if (!l.length) { await setEstado("acompanhamento", {}); return enviar(wa.texto(waId, "Seus dados para a receita já estão completos. Obrigado!"), "dados completos"); }
+      return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só na receita e na entrega.\n\n");
+    }
+    const campo = String(ctx.campo ?? ""); const v = textoLivre.trim();
+    const upd: Record<string, unknown> = {};
+    if (campo === "cpf") { const c = validarCPF(v); if (!c) return perguntar("cpf", "Esse CPF não parece válido. "); upd.cpf = c; }
+    else if (campo === "data_nascimento") { const d = normalizarNascimento(v); if (!d) return perguntar("data_nascimento", "Não entendi a data (ou ela indica menos de 18 anos). "); upd.data_nascimento = d; }
+    else if (campo === "endereco") {
+      const cep = normalizarCEP(v);
+      if (cep) { const e = await buscarCEP(cep); if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep; }
+      else return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
+      if (!upd.cidade) { await setEstado("coleta_dados", { campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+    } else if (campo === "endereco_manual") {
+      const partes = v.split(",").map((x) => x.trim()).filter(Boolean); const cu = (partes.at(-1) ?? "").match(/^(.+?)\s*[\/\-]\s*([A-Za-z]{2})$/);
+      if (partes.length < 4 || !cu) { await setEstado("coleta_dados", { campo: "endereco_manual" }); const t = "Não consegui separar o endereço. Use vírgulas: *Rua X, 243, apto 32, Bairro, Cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+      Object.assign(upd, { logradouro: partes[0], numero: partes[1], complemento: partes.length > 4 ? partes.slice(2, -2).join(", ") : null, bairro: partes.at(-2), cidade: cu[1], uf: cu[2].toUpperCase(), endereco_validado: false });
+    } else if (campo === "numero") {
+      const m = v.match(/^\s*(\d+[A-Za-z]?|s\/?n)\s*,?\s*(.*)$/i); if (!m) return perguntar("numero", "Comece pelo número (ex.: 243, apto 32). ");
+      upd.numero = m[1].toUpperCase().replace("S/N", "S/N"); upd.complemento = /^(sem|nenhum|-)?\s*(complemento)?$/i.test(m[2]) ? null : m[2];
+    } else if (campo === "tabagismo") {
+      const id = idInterativo?.startsWith("tab:") ? idInterativo.slice(4) : /nunca/i.test(v) ? "nunca" : /parei|ex/i.test(v) ? "ex" : /fumo|sim/i.test(v) ? "atual" : null;
+      if (!id) return perguntar("tabagismo");
+      upd.tabagismo = id;
+    } else return NAO_TRATADO;
+    await s.from("pacientes").update(upd).eq("id", pac.id); Object.assign(p!, upd);
+    await s.from("auditoria").insert({ acao: "DADOS_RECEITA", tabela: "pacientes", registro_id: pac.id, dados: { campos: Object.keys(upd) } });
+    const l = pend();
+    if (l.length) return perguntar(l[0], "Anotado ✓ ");
+    await setEstado("acompanhamento", {});
+    await s.from("tarefas").update({ descricao: "Emitir a receita na plataforma (Memed): dados do paciente completos; pacote pronto na ficha, aba Prescrição." }).eq("paciente_id", pac.id).eq("tipo", "renovacao_receita").in("status", ["aberta", "em_andamento"]);
+    return enviar(wa.texto(waId, "Pronto, dados completos ✓ O médico vai emitir a sua receita digital e eu te envio aqui assim que estiver assinada."), "dados completos");
+  }
 
   // 0) Arquivo recebido (exame, foto): guarda no prontuário antes de qualquer outra coisa
   let arquivo: { id: string; paciente_id: string; caminho: string; mime: string; tipo: string; metadados: Record<string, unknown> } | null = null;
@@ -162,6 +214,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente enviou um arquivo (foto/documento). Classificar no prontuário." });
     return enviar(wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
+  }
+
+  // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço, tabagismo)
+  if (idInterativo === "dados:iniciar" || conv.estado === "coleta_dados") {
+    const r = await coletarDados(idInterativo === "dados:iniciar");
+    if (r !== NAO_TRATADO) return r;
   }
 
   if (idInterativo?.startsWith("faq:ok:")) {
@@ -277,6 +335,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (qid === "triagem_inicial") {
       const reg = await registrarAvaliacaoInicial(s, pac.id, respostaId!, respostas);
       await popularHistorico(s, pac.id, respostas).catch((e) => console.error("historico", e));
+      if (respostas.tabagismo) await s.from("pacientes").update({ tabagismo: respostas.tabagismo }).eq("id", pac.id);
       await setEstado("aguardando_medico", {});
       return enviar(wa.texto(waId, reg.msg), reg.msg);
     }

@@ -120,6 +120,9 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "sb_cansaco", campo: "stopbang.1", texto: "Você se sente cansado(a) ou sonolento(a) durante o dia com frequência?", tipo: "sim_nao", opcoes: SN, bloco: "B1" },
     { id: "sb_apneia", campo: "stopbang.2", texto: "Alguém já viu você parar de respirar enquanto dorme?", tipo: "sim_nao", opcoes: SN, bloco: "B1" },
     // Estilo de vida (OMS C3) — também alimenta o plano nutricional e físico
+    { id: "tabaco", campo: "tabagismo", texto: "Você fuma (cigarro, cigarro eletrônico/vape ou outro)?", tipo: "escolha", opcoes: [
+      { id: "nunca", titulo: "Nunca fumei", valor: "nunca" }, { id: "ex", titulo: "Já fumei, parei", valor: "ex" }, { id: "atual", titulo: "Fumo atualmente", valor: "atual" },
+    ], bloco: "B2" },
     { id: "ativ", campo: "estilo.atividade_min_semana", texto: "Quantos minutos por semana, somando tudo, você faz de atividade física (caminhada, academia, esporte)?", tipo: "numero", min: 0, max: 3000, unidade: "min", bloco: "ABESO R3" },
     { id: "resist", campo: "estilo.resistido_vezes_semana", texto: "Quantas vezes por semana você faz musculação ou exercício de força?", tipo: "numero", min: 0, max: 14, bloco: "ABESO R3" },
     { id: "objetivo", campo: "estilo.objetivo", texto: "Em poucas palavras, o que mais te motiva a tratar o peso agora?", tipo: "texto", bloco: "OMS C1", opcional: true },
