@@ -197,3 +197,20 @@ test("Seguimento: 2 semanas sem aplicar → reiniciar em degrau menor", () => {
 test("Seguimento: perda ≥ 10% com 24+ semanas → discutir manutenção", () => {
   assert.equal(avaliarSeguimento({ ...S, dose_atual_mg: 15, perda_total_pct: 12, semanas_tratamento: 26, semanas_na_dose_eficaz: 20 }).conduta, "discutir_manutencao");
 });
+
+import { buscarFAQ, preencher } from "../supabase/functions/_shared/faq.ts";
+import { readFileSync } from "node:fs";
+const BASE = JSON.parse(readFileSync(new URL("../conteudo/respostas.json", import.meta.url), "utf8")).filter((r: { tipo: string }) => r.tipo === "faq");
+test("FAQ: encontra a resposta certa pelas palavras do paciente", () => {
+  const casos: [string, string | null][] = [
+    ["estou muito enjoada desde ontem", "sint_nausea"], ["Esqueci de aplicar na segunda!", "med_esqueci"], ["quanto custa o plano?", "pag_preco"],
+    ["qual o prazo de entrega?", "ent_prazo"], ["meu intestino preso não melhora", "sint_constipacao"], ["dá pra pagar no pix?", "pag_formas"],
+    ["posso tomar cerveja no fim de semana", "med_alcool"], ["oi, bom dia", null],
+  ];
+  for (const [t, esperado] of casos) assert.equal(buscarFAQ(t, BASE)?.id ?? null, esperado, t);
+});
+test("FAQ: todas têm texto, categoria e palavras-chave; modelos preenchem variáveis", () => {
+  for (const r of BASE) { assert.ok(r.texto.length > 30 && r.categoria && r.palavras_chave.length, r.id); }
+  assert.equal(preencher("Olá, {nome}! Dose {dose}.", { nome: "Ana", dose: "5 mg" }), "Olá, Ana! Dose 5 mg.");
+  assert.equal(preencher("Data {data}", {}), "Data {data}");
+});

@@ -102,6 +102,13 @@
   .achado.alerta { border-color:#d92d20 } .achado.atencao { border-color:#f79009 } .achado.positivo { border-color:#12b76a } .achado.info { border-color:#2e90fa }
   .ia { background:#f5f3ff; border:1px solid #d9d6fe; border-radius:10px; padding:10px 12px; margin-top:10px } .ia h3 { margin-top:0; color:#5925dc }
   .refs { font-size:11px; color:var(--muted) } .grid-dec { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px } .grid-dec select, .grid-dec input { width:100% }
+  .rp-split { display:grid; grid-template-columns: minmax(0,1fr) 440px; gap:14px; align-items:start }
+  .bolha { background:#fff; border-radius:8px; padding:8px 10px; box-shadow:0 1px 0 rgba(0,0,0,.08); white-space:pre-wrap; font-size:13px; max-width:92% }
+  .bolha mark { background:#fee4e2; color:#b42318; border-radius:3px; padding:0 2px } .wapv { background:var(--wabg); border-radius:8px; padding:10px }
+  .vol { font-size:10.5px; padding:1px 6px; border-radius:99px; font-weight:600 } .vol.alta { background:#fee4e2; color:#b42318 } .vol.media { background:#fef0c7; color:#93370d } .vol.baixa { background:#f2f4f7; color:#475467 }
+  .st-aprovado { color:var(--ok); font-weight:600 } .st-rascunho { color:var(--alta) } .st-arquivado { color:var(--muted) }
+  .picker { position:relative } .picker .pop { position:absolute; bottom:40px; left:0; width:520px; max-height:360px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.14); z-index:8; padding:8px }
+  .picker .pop .op { padding:7px 8px; border-radius:7px; cursor:pointer } .picker .pop .op:hover { background:var(--accent2) } .picker .pop .op small { display:block; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
   kbd { font-size:10.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; color:var(--muted); background:#fff }
 </style>
 </head>
@@ -117,6 +124,7 @@
   <a href="#/alertas" data-p="alertas"><span class="ic">⚑</span>Alertas clínicos<span class="badge r" id="bAlertas">–</span></a>
   <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
   <div class="grupo">Ferramentas</div>
+  <a href="#/respostas" data-p="respostas"><span class="ic">✎</span>Respostas prontas<span class="badge" id="bResp">–</span></a>
   <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
   <div class="rodape">Banco real · WhatsApp simulado<br>Atalhos: <kbd>/</kbd> buscar · <kbd>g</kbd><kbd>t</kbd> tarefas · <kbd>g</kbd><kbd>p</kbd> pacientes
     <label style="color:#8fb5ad">Token do protótipo</label><input id="tok" type="password" placeholder="cole o token"></div>
@@ -178,6 +186,19 @@
     </div>
     <div class="board" id="board"></div>
     <p class="muted">Arraste entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar (com motivo na auditoria). Mudança de fase clínica vem da decisão médica; o engajamento é calculado.</p>
+  </section>
+
+  <!-- RESPOSTAS PRONTAS -->
+  <section class="pag" id="pRespostas" hidden>
+    <div class="filtros">
+      <div class="seg" id="rTipo"><button data-v="faq" class="on">FAQ (robô e equipe)</button><button data-v="modelo">Modelos de mensagem (equipe)</button></div>
+      <select id="rCat"><option value="">Todas as categorias</option></select>
+      <select id="rStatus"><option value="">Todos os status</option><option value="rascunho">Rascunho</option><option value="aprovado">Aprovado</option><option value="arquivado">Arquivado</option></select>
+      <select id="rVol"><option value="">Todo volume</option><option value="alta">Volume alto</option><option value="media">Volume médio</option><option value="baixa">Volume baixo</option></select>
+      <button class="btn sec sm" id="rNova">+ Nova</button>
+      <span class="muted" id="rN"></span>
+    </div>
+    <div class="rp-split"><div id="rLista"></div><div class="card detalhe" id="rDet"><p class="muted">Selecione uma resposta para ver, editar ou aprovar. O robô só usa FAQ <b>aprovada</b> e sem campos <mark>[A DEFINIR]</mark>.</p></div></div>
   </section>
 
   <!-- SIMULADOR -->
@@ -264,7 +285,7 @@ for (const [k, v] of Object.entries(ENG)) { $("#fEng").insertAdjacentHTML("befor
 for (const [k, v] of Object.entries(TIPOS)) $("#tTipo").insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`);
 
 // ---------- estado ----------
-let cards = [], tarefas = [], tarefaSel = null, pagina = "inicio";
+let cards = [], tarefas = [], respostas = [], tarefaSel = null, pagina = "inicio";
 const ord = { pac: { col: "prioridade", asc: true } };
 
 function alertas(c) {
@@ -292,8 +313,8 @@ const farmHTML = (c) => c.farmaco ? `${esc(FARM[c.farmaco] || c.farmaco)}${c.dos
 // ---------- carga ----------
 async function carregar() {
   try {
-    const [k, t] = await Promise.all([api({ acao: "listar" }, URL_K), api({ acao: "tarefas" }, URL_K)]);
-    cards = k.cards || []; tarefas = t.tarefas || [];
+    const [k, t, rp] = await Promise.all([api({ acao: "listar" }, URL_K), api({ acao: "tarefas" }, URL_K), api({ acao: "respostas" }, URL_K).catch(() => ({ respostas: [] }))]);
+    cards = k.cards || []; tarefas = t.tarefas || []; respostas = rp.respostas || [];
     $("#atualizado").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   } catch (e) { $("#atualizado").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
   badges(); render();
@@ -303,6 +324,7 @@ function badges() {
   $("#bTarefas").textContent = abertas.length; $("#bTarefas").className = "badge" + (abertas.some((t) => t.sla_estourado || t.prioridade === "urgente") ? " r" : "");
   $("#bPac").textContent = cards.filter((c) => !["10_encerrado", "9_sem_farmaco"].includes(c.fase)).length;
   $("#bAlertas").textContent = cards.filter(alertaClinico).length;
+  $("#bResp").textContent = respostas.filter((r) => r.tipo === "faq" && r.status === "aprovado").length + "/" + respostas.filter((r) => r.tipo === "faq").length;
   $("#bEng").textContent = cards.filter((c) => ["3_em_risco", "4_inativo"].includes(c.engajamento)).length;
 }
 function render() {
@@ -310,15 +332,16 @@ function render() {
   if (pagina === "tarefas") renderTarefas();
   if (["pacientes", "alertas", "engajamento"].includes(pagina)) renderPacientes();
   if (pagina === "kanban") renderKanban();
+  if (pagina === "respostas") renderRespostas();
 }
 
 // ---------- roteamento ----------
-const TITULOS = { inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", ficha: "Ficha do paciente" };
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === pagina));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -547,8 +570,9 @@ async function abrirFicha(pid) {
       const dentro = m.conversa?.ultima_entrada_em && Date.now() - new Date(m.conversa.ultima_entrada_em) < 23.5 * 36e5;
       alvo.innerHTML = `<div class="card"><div class="muted" style="margin-bottom:6px">Estado: ${esc(m.conversa?.estado || "—")} · modo ${esc(m.conversa?.modo || "—")} · ${dentro ? "dentro da janela de 24 h" : "fora da janela de 24 h (só template)"}</div>
         <div class="conversa" id="fConv">${(m.mensagens || []).map((x) => `<div class="msg ${x.direcao === "entrada" ? "in" : "out"}">${fmt(x.conteudo)}<small>${x.autor === "profissional" ? "equipe · " : x.autor === "sistema" || x.autor === "ia" ? "assistente · " : ""}${new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></div>`).join("") || '<div class="muted">Sem mensagens.</div>'}</div>
-        <div style="display:flex;gap:8px;margin-top:8px"><input id="fTxt" style="flex:1" placeholder="${dentro ? "Responder como equipe…" : "Fora da janela: use Reengajar (template)"}" ${dentro ? "" : "disabled"}><button class="btn" id="fEnv" ${dentro ? "" : "disabled"}>Enviar</button></div><div id="fEnvRes" class="erro"></div></div>`;
+        <div style="display:flex;gap:8px;margin-top:8px"><span class="picker" id="fPick"></span><input id="fTxt" style="flex:1" placeholder="${dentro ? "Responder como equipe…" : "Fora da janela: use Reengajar (template)"}" ${dentro ? "" : "disabled"}><button class="btn" id="fEnv" ${dentro ? "" : "disabled"}>Enviar</button></div><div id="fEnvRes" class="erro"></div></div>`;
       $("#fConv").scrollTop = 1e6;
+      if (dentro) montarPicker($("#fPick"), $("#fTxt"), c);
       if ($("#fEnv")) $("#fEnv").onclick = async () => { try { await api({ acao: "responder", paciente_id: c.id, texto: $("#fTxt").value }, URL_K); abrirFicha(pid); } catch (e) { $("#fEnvRes").textContent = e.message; } };
     } else if (fichaAba === "tarefas") {
       const l = tarefas.filter((t) => t.paciente_id === c.id).sort(ordTarefa);
@@ -637,6 +661,73 @@ async function renderParecer(box, c, tarefaId, compacto) {
   }
 }
 
+
+// ---------- RESPOSTAS PRONTAS ----------
+let rTipo = "faq", rSel = null;
+const marcar = (t) => esc(t).replace(/\[A DEFINIR[^\]]*\]/g, (m) => `<mark>${m}</mark>`).replace(/\*(.+?)\*/g, "<b>$1</b>");
+function renderRespostas() {
+  const cats = [...new Set(respostas.filter((r) => r.tipo === rTipo).map((r) => r.categoria))];
+  const atual = $("#rCat").value; $("#rCat").innerHTML = '<option value="">Todas as categorias</option>' + cats.map((c) => `<option ${c === atual ? "selected" : ""}>${esc(c)}</option>`).join("");
+  const q = $("#busca").value.toLowerCase().trim(), cat = $("#rCat").value, st = $("#rStatus").value, vol = $("#rVol").value, OV = { alta: 0, media: 1, baixa: 2 };
+  const l = respostas.filter((r) => r.tipo === rTipo && (!cat || r.categoria === cat) && (!st || r.status === st) && (!vol || r.volume === vol)
+    && (!q || (r.titulo + " " + r.texto + " " + (r.palavras_chave || []).join(" ")).toLowerCase().includes(q))).sort((a, b) => OV[a.volume] - OV[b.volume] || a.categoria.localeCompare(b.categoria));
+  const pend = respostas.filter((r) => r.tipo === rTipo && r.pendencias > 0).length;
+  $("#rN").innerHTML = `${l.length} item(ns)${pend ? ` · <span class="erro" style="display:inline">${pend} com campos a definir</span>` : ""}`;
+  $("#rLista").innerHTML = l.length ? `<table class="lista"><tr><th>Volume</th><th>${rTipo === "faq" ? "Pergunta" : "Modelo"}</th><th>Categoria</th><th>Canal</th><th>Status</th><th class="num">Usos 30 d</th></tr>${l.map((r) => `<tr data-id="${r.id}" class="${r.id === rSel ? "sel" : ""}">
+    <td><span class="vol ${r.volume}">${r.volume === "media" ? "média" : r.volume}</span></td><td><b>${esc(r.titulo)}</b>${r.clinico ? ' <span class="tag">clínico</span>' : ""}${r.pendencias > 0 ? ` <span class="chip r">${r.pendencias} a definir</span>` : ""}<div class="muted" style="max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.texto.split("\n")[0])}</div></td>
+    <td class="muted">${esc(r.categoria)}</td><td>${r.tipo === "modelo" ? "Equipe" : r.canal === "bot" ? "Robô" : "Robô + equipe"}</td><td class="st-${r.status}">${r.status}</td><td class="num">${r.usos_30d}${r.uteis ? ` <span class="muted">(${r.uteis} 👍)</span>` : ""}</td></tr>`).join("")}</table>` : '<div class="vazio card">Nada encontrado.</div>';
+  $$("#rLista tr[data-id]").forEach((tr) => (tr.onclick = () => abrirResposta(respostas.find((x) => x.id === tr.dataset.id))));
+}
+function abrirResposta(r) {
+  const novo = !r; r = r || { id: "", tipo: rTipo, categoria: "", volume: "media", titulo: "", pergunta: "", palavras_chave: [], texto: "", canal: rTipo === "faq" ? "bot" : "equipe", clinico: false, status: "rascunho", observacao: "" };
+  rSel = r.id; renderRespostas();
+  $("#rDet").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">${novo ? "Nova resposta" : esc(r.titulo)}</b><span class="st-${r.status}">${r.status}${r.aprovado_em ? " em " + dataBR(r.aprovado_em) : ""}</span></div>
+    <div class="row2"><div><label>Identificador</label><input id="eId" value="${esc(r.id)}" ${novo ? "" : "disabled"} placeholder="ex.: ent_troca"></div><div><label>Categoria</label><input id="eCat" value="${esc(r.categoria)}" list="catList"><datalist id="catList">${[...new Set(respostas.map((x) => x.categoria))].map((c) => `<option>${esc(c)}</option>`).join("")}</datalist></div></div>
+    <label>${r.tipo === "faq" ? "Pergunta do paciente" : "Título do modelo"}</label><input id="eTit" style="width:100%" value="${esc(r.titulo)}">
+    ${r.tipo === "faq" ? `<label>Palavras que o paciente usa (separe por vírgula) — o robô reconhece por elas</label><input id="eChaves" style="width:100%" value="${esc((r.palavras_chave || []).join(", "))}">` : `<label>Quando usar</label><input id="ePerg" style="width:100%" value="${esc(r.pergunta || "")}">`}
+    <div class="row2"><div><label>Volume esperado</label><select id="eVol">${["alta", "media", "baixa"].map((v) => `<option value="${v}" ${v === r.volume ? "selected" : ""}>${v === "media" ? "média" : v}</option>`).join("")}</select></div>
+      <div><label>Canal</label><select id="eCanal" ${r.tipo === "modelo" ? "disabled" : ""}><option value="bot" ${r.canal === "bot" ? "selected" : ""}>Robô responde</option><option value="equipe" ${r.canal === "equipe" ? "selected" : ""}>Robô responde e aciona a equipe</option></select></div></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="eClin" ${r.clinico ? "checked" : ""} style="width:auto"> Conteúdo clínico (aprovação médica; robô registra tarefa)</label>
+    <label>Texto${r.tipo === "modelo" ? " — variáveis: {nome} {farmaco} {dose} {perda} {data} {link}" : ""}</label><textarea id="eTxt" rows="8">${esc(r.texto)}</textarea>
+    <label>Prévia no WhatsApp</label><div class="wapv"><div class="bolha" id="ePrev">${marcar(r.texto)}</div></div>
+    ${r.observacao ? `<div class="flag" style="margin-top:8px">${esc(r.observacao)}</div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn" id="eSalvar">Salvar</button>
+      ${novo ? "" : `${r.status !== "aprovado" ? `<button class="btn sec" id="eAprovar" ${r.pendencias > 0 ? 'disabled title="Preencha os campos [A DEFINIR]"' : ""}>Aprovar${r.clinico ? " (médico)" : ""}</button>` : `<button class="btn sec" id="eRasc">Voltar a rascunho</button>`}
+      <button class="btn sec" id="eArq">Arquivar</button><button class="btn sec" id="eCopiar">Copiar texto</button>`}</div>
+    <div id="eRes" class="erro"></div>
+    <p class="refs">Editar o texto de uma resposta aprovada a devolve para rascunho. Toda mudança fica na auditoria.</p>`;
+  $("#eTxt").oninput = () => ($("#ePrev").innerHTML = marcar($("#eTxt").value));
+  const salvar = async () => api({ acao: "resposta_salvar", id: $("#eId").value.trim(), tipo: r.tipo, categoria: $("#eCat").value.trim(), volume: $("#eVol").value, titulo: $("#eTit").value.trim(),
+    pergunta: r.tipo === "faq" ? $("#eTit").value.trim() : $("#ePerg").value.trim(), palavras_chave: r.tipo === "faq" ? $("#eChaves").value.split(",").map((x) => x.trim()).filter(Boolean) : [],
+    texto: $("#eTxt").value, canal: r.tipo === "modelo" ? "equipe" : $("#eCanal").value, clinico: $("#eClin").checked }, URL_K);
+  const depois = async (msg) => { $("#eRes").className = "okmsg"; $("#eRes").textContent = msg; await carregar(); const n = respostas.find((x) => x.id === ($("#eId")?.value.trim() || r.id)); if (n) abrirResposta(n); };
+  $("#eSalvar").onclick = async () => { try { await salvar(); await depois("Salvo."); } catch (e) { $("#eRes").className = "erro"; $("#eRes").textContent = e.message; } };
+  const status = (st, msg) => async () => { try { await api({ acao: "resposta_status", id: r.id, status: st }, URL_K); await depois(msg); } catch (e) { $("#eRes").className = "erro"; $("#eRes").textContent = e.message; } };
+  if ($("#eAprovar")) $("#eAprovar").onclick = status("aprovado", "Aprovada: o robô já pode usar.");
+  if ($("#eRasc")) $("#eRasc").onclick = status("rascunho", "Voltou a rascunho.");
+  if ($("#eArq")) $("#eArq").onclick = status("arquivado", "Arquivada.");
+  if ($("#eCopiar")) $("#eCopiar").onclick = () => { navigator.clipboard?.writeText($("#eTxt").value); $("#eRes").className = "okmsg"; $("#eRes").textContent = "Copiado."; };
+}
+$$("#rTipo button").forEach((b) => (b.onclick = () => { $$("#rTipo button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); rTipo = b.dataset.v; rSel = null; $("#rCat").value = ""; renderRespostas(); }));
+["#rCat", "#rStatus", "#rVol"].forEach((x) => ($(x).onchange = renderRespostas));
+$("#rNova").onclick = () => abrirResposta(null);
+
+// seletor de resposta pronta (conversa e tarefas): preenche variáveis do paciente
+function varsPaciente(c) {
+  const prox = c.proximo ? c.proximo.split("|")[1] : null;
+  return { nome: (c.nome || "").split(" ")[0], farmaco: c.farmaco ? (FARM[c.farmaco] || c.farmaco).toLowerCase() : "", dose: c.dose_atual_mg ? `${String(c.dose_atual_mg).replace(".", ",")} mg` : "", perda: c.perda_pct > 0 ? String(c.perda_pct).replace(".", ",") : "", data: prox ? dataBR(prox) : "" };
+}
+function montarPicker(alvo, input, c) {
+  alvo.innerHTML = `<button class="btn sec" id="pkBtn" title="Respostas prontas">✎ Respostas</button><div class="pop" id="pkPop" hidden><input id="pkQ" placeholder="Buscar resposta (ex.: enjoo, entrega, receita)" style="width:100%;margin-bottom:6px"><div id="pkL"></div></div>`;
+  const OV = { alta: 0, media: 1, baixa: 2 };
+  const lista = () => { const q = $("#pkQ").value.toLowerCase(); const l = respostas.filter((r) => r.status !== "arquivado" && (!q || (r.titulo + " " + r.texto + " " + r.categoria).toLowerCase().includes(q))).sort((a, b) => (a.tipo === "modelo" ? 0 : 1) - (b.tipo === "modelo" ? 0 : 1) || OV[a.volume] - OV[b.volume]).slice(0, 30);
+    $("#pkL").innerHTML = l.map((r) => `<div class="op" data-id="${r.id}"><b>${esc(r.titulo)}</b> <span class="muted">· ${esc(r.categoria)}${r.status !== "aprovado" ? " · rascunho" : ""}</span><small>${esc(r.texto.split("\n")[0])}</small></div>`).join("") || '<div class="muted">Nada encontrado.</div>';
+    $$("#pkL .op").forEach((o) => (o.onclick = () => { const r = respostas.find((x) => x.id === o.dataset.id); input.value = preencherTxt(r.texto, varsPaciente(c)); $("#pkPop").hidden = true; input.focus(); api({ acao: "resposta_usar", id: r.id, paciente_id: c.id }, URL_K).catch(() => {}); })); };
+  $("#pkBtn").onclick = () => { $("#pkPop").hidden = !$("#pkPop").hidden; if (!$("#pkPop").hidden) { lista(); $("#pkQ").focus(); } };
+  $("#pkQ").oninput = lista;
+}
+const preencherTxt = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (v[k] ? v[k] : m));
+
 // ---------- KANBAN ----------
 let kGrupo = "fase", arrastando = null;
 function cardHTML(c) {
@@ -678,7 +769,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { $("#modal").classList.remove("on"); document.activeElement.blur(); }
   if (digitando) return;
   if (e.key === "/") { e.preventDefault(); $("#busca").focus(); return; }
-  if (gPend) { gPend = false; const m = { t: "tarefas", p: "pacientes", k: "kanban", i: "inicio", a: "alertas", s: "simulador" }[e.key]; if (m) location.hash = "#/" + m; return; }
+  if (gPend) { gPend = false; const m = { t: "tarefas", p: "pacientes", k: "kanban", i: "inicio", a: "alertas", s: "simulador", r: "respostas" }[e.key]; if (m) location.hash = "#/" + m; return; }
   if (e.key === "g") { gPend = true; setTimeout(() => (gPend = false), 800); return; }
   if (pagina === "tarefas" && ["ArrowDown", "ArrowUp", "j", "k"].includes(e.key)) {
     e.preventDefault(); const l = filtrarTarefas(); if (!l.length) return;

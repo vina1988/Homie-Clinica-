@@ -10,6 +10,10 @@
  *  serie     { paciente_id }                → série de peso, humor, doses, sintomas e marcos (gráfico da ficha)
  *  mensagens { paciente_id }                → histórico da conversa no WhatsApp
  *  responder { paciente_id, texto }         → mensagem da equipe ao paciente (dentro da janela de 24 h)
+ *  respostas                                → base de respostas prontas (FAQ + modelos) com uso
+ *  resposta_salvar { id, ...campos }         → cria/edita (editar texto aprovado volta para rascunho)
+ *  resposta_status { id, status }            → aprovar / arquivar / voltar a rascunho (aprovação: médico; bloqueia pendências)
+ *  resposta_usar { id, paciente_id? }        → registra uso de modelo pela equipe
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -116,6 +120,35 @@ Deno.serve(async (req) => {
       const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", wa_message_id: r.id, conteudo: texto, payload: { type: "text", text: { body: texto } }, tipo: "text" });
       return json({ ok: true, erro: r.erro });
+    }
+    if (b.acao === "respostas") {
+      const { data, error } = await s.from("v_respostas").select("*").order("categoria").order("id");
+      return error ? json({ erro: error.message }, 400) : json({ respostas: data });
+    }
+    if (b.acao === "resposta_salvar") {
+      const campos = ["tipo", "categoria", "volume", "titulo", "pergunta", "palavras_chave", "texto", "canal", "clinico", "observacao"];
+      const reg: Record<string, unknown> = { id: String(b.id || "").trim() };
+      for (const c of campos) if (b[c] !== undefined) reg[c] = b[c];
+      if (!/^[a-z0-9_]{3,40}$/.test(reg.id as string)) return json({ erro: "id inválido (use letras minúsculas, números e _)" }, 400);
+      if (!reg.texto || String(reg.texto).trim().length < 10) return json({ erro: "texto muito curto" }, 400);
+      const { error } = await s.from("respostas_prontas").upsert(reg);
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ acao: "RESPOSTA_SALVA", tabela: "respostas_prontas", dados: { id: reg.id } });
+      return json({ ok: true });
+    }
+    if (b.acao === "resposta_status") {
+      if (!["aprovado", "arquivado", "rascunho"].includes(b.status)) return json({ erro: "status inválido" }, 400);
+      const { data: prof } = await s.from("profissionais").select("id").eq("nome", "Médico Protótipo (simulação)").maybeSingle(); // produção: profissional do JWT, papel médico/diretor técnico
+      const upd: Record<string, unknown> = { status: b.status };
+      if (b.status === "aprovado") Object.assign(upd, { aprovado_por: prof?.id ?? null, aprovado_em: new Date().toISOString() });
+      const { error } = await s.from("respostas_prontas").update(upd).eq("id", b.id);
+      if (error) return json({ erro: error.message.includes("A DEFINIR") ? "Preencha os campos [A DEFINIR] antes de aprovar." : error.message }, 400);
+      await s.from("auditoria").insert({ acao: "RESPOSTA_STATUS", tabela: "respostas_prontas", dados: { id: b.id, status: b.status } });
+      return json({ ok: true });
+    }
+    if (b.acao === "resposta_usar") {
+      await s.from("respostas_usos").insert({ resposta_id: b.id, paciente_id: b.paciente_id ?? null, canal: "equipe" });
+      return json({ ok: true });
     }
     return json({ erro: "ação desconhecida" }, 400);
   } catch (e) {

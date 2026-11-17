@@ -13,6 +13,7 @@ import * as wa from "./whatsapp.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
+import { faqsAprovadas, buscarFAQ, faqParaIA } from "./faq.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
@@ -73,7 +74,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return;
   }
 
-  if (idInterativo === "humano") {
+  if (idInterativo === "humano" || /^(equipe|atendente|humano)$/i.test(textoLivre.trim())) {
     await setEstado(conv.estado, ctx, { modo: "humano" });
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: "Paciente pediu para falar com a equipe" });
     return enviar(wa.texto(waId, "Certo! Chamei alguém da equipe, que responde por aqui em breve (horário de atendimento: 8h às 20h)."), "escalonado");
@@ -90,6 +91,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   if (idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) {
     const r = await tratarMenu({ s, pac, conv, waId, id: idInterativo, enviar, iniciarQuestionario });
     if (r !== NAO_TRATADO) return;
+  }
+  if (idInterativo?.startsWith("faq:ok:")) {
+    await s.from("respostas_usos").insert({ resposta_id: idInterativo.slice(7), paciente_id: pac.id, canal: "bot", util: true });
+    return enviar(wa.texto(waId, "Que bom que ajudou! Se precisar, digite *menu* ou *equipe*."), "faq útil");
   }
 
   // 4) Máquina de estados
@@ -270,8 +275,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     if (!textoLivre && ["image", "document", "audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Recebi seu arquivo. Ele vai para o seu prontuário e a equipe será avisada."), "anexo");
     if (!textoLivre) return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+    // FAQ aprovada pela direção técnica (determinística, antes da IA)
+    const faqs = await faqsAprovadas(s);
+    const hit = buscarFAQ(textoLivre, faqs);
+    if (hit) {
+      await s.from("respostas_usos").insert({ resposta_id: hit.id, paciente_id: pac.id, canal: "bot" });
+      if (hit.canal === "equipe" || hit.clinico) await criarTarefa({ tipo: hit.categoria === "Sintomas e efeitos" ? "evento_adverso" : "escalonamento_conversa", prioridade: hit.canal === "equipe" ? "alta" : "normal", sla_ate: horasDepois(hit.canal === "equipe" ? 4 : 24), descricao: `FAQ "${hit.titulo}" enviada; mensagem: "${textoLivre.slice(0, 200)}"${hit.canal === "equipe" ? " — exige contato da equipe" : " — registro para acompanhamento"}` });
+      return enviar(wa.botoes(waId, hit.texto, [{ id: `faq:ok:${hit.id}`, titulo: "Ajudou" }, { id: "humano", titulo: "Falar com a equipe" }]), hit.texto, "ia");
+    }
     const resumo = `etapa=${pac.etapa}`;
-    const c = await classificar(textoLivre, resumo);
+    const c = await classificar(textoLivre, resumo, faqParaIA(faqs));
     await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: "classificar_intencao", modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: c });
 
     if (c.intencao === "duvida_servico" && c.resposta) return enviar(wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");

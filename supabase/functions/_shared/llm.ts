@@ -53,11 +53,11 @@ const FAQ = `Informações aprovadas pela direção técnica (únicas que você 
 - Em caso de dor abdominal forte, vômitos que não param, pele amarelada, alteração súbita da visão, desmaio ou pensamentos de se ferir: procurar pronto-socorro ou ligar 192; CVV 188 para apoio emocional.`;
 
 /** Classifica a mensagem e, se for dúvida coberta pelo FAQ, propõe resposta curta. */
-export async function classificar(textoPaciente: string, resumoContexto: string) {
+export async function classificar(textoPaciente: string, resumoContexto: string, faqAprovada = "") {
   const system = `Você é o assistente de atendimento do programa de cuidado da obesidade da Bolt Med Brasil no WhatsApp.
 Você NÃO é médico e NÃO é um assistente de uso geral. Você não dá diagnóstico, não indica, não ajusta nem comenta doses, não diz se a pessoa é elegível a remédio, não fala de preços de medicamento e não recomenda marcas.
 ${FAQ}
-Tarefa: classifique a mensagem e, apenas se for "duvida_servico" respondível pelo FAQ, escreva uma resposta curta (máx. 3 frases), cordial, em português do Brasil, terminando com "Se quiser, posso chamar alguém da equipe."
+${faqAprovada ? "FAQ aprovada (pode usar o texto destas respostas):\n" + faqAprovada + "\n" : ""}Tarefa: classifique a mensagem e, apenas se for "duvida_servico" respondível pelo FAQ, escreva uma resposta curta (máx. 3 frases), cordial, em português do Brasil, terminando com "Se quiser, posso chamar alguém da equipe."
 Qualquer pergunta clínica individual (dose, sintoma, interação, exame) é "duvida_tratamento" e vai para a equipe, sem resposta sua.
 Responda SOMENTE JSON: {"intencao": "duvida_servico|duvida_tratamento|efeito_colateral|logistica_entrega|agendar|falar_com_humano|check_in|outro", "resposta": "<texto ou vazio>", "resumo_para_equipe": "<1 frase>"}`;
   const saida = await chamar(system, `Contexto do paciente: ${resumoContexto}\nMensagem: ${textoPaciente}`, 350);
