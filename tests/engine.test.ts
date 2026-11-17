@@ -264,5 +264,5 @@ test("Receita: posologia e quantidade por degrau", () => {
   assert.ok(montarItem("wegovy_1", 1, 16).bloqueios.some((b) => /90 dias/.test(b)));
   assert.equal(apresentacaoPara("semaglutida_2_4", 1.7)?.id, "wegovy_1_7");
   const pk = pacote({ nome: "Ana Souza", cpf: "529.982.247-25", wa_id: "5511999990000", sexo: "F" }, w, "memed");
-  assert.equal(pk[0].valor, "Ana Souza"); assert.ok(pk.some((x) => x.rotulo === "Assinatura digital" && /LIGADA/.test(x.valor)));
+  assert.equal(pk[0].valor, "Ana Souza"); assert.ok(pk.some((x) => x.rotulo === "Obrigatórios: logradouro")); assert.ok(pk.some((x) => x.rotulo === "Assinatura digital" && /LIGADA/.test(x.valor)));
 });

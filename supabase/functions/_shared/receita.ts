@@ -53,9 +53,9 @@ export function faltantes(p: DadosReceita): { campo: string; rotulo: string; obr
   const add = (campo: string, rotulo: string, onde: string) => f.push({ campo, rotulo, obrigatorio_em: onde });
   if (!p.nome || p.nome.trim().split(/\s+/).length < 2) add("nome", "Nome completo", "Memed e Mevo");
   if (!p.cpf || !validarCPF(p.cpf)) add("cpf", "CPF", "Memed e Mevo (RDC 1.000/2025)");
-  if (!p.data_nascimento) add("data_nascimento", "Data de nascimento", "Mevo");
-  if (!p.sexo) add("sexo", "Sexo", "Mevo");
-  if (!p.cep || !p.logradouro || !p.numero || !p.bairro || !p.cidade || !p.uf) add("endereco", "Endereço completo (CEP, rua, número, bairro, cidade, UF)", "Mevo e entrega");
+  if (!p.data_nascimento) add("data_nascimento", "Data de nascimento", "Memed e Mevo");
+  if (!p.sexo) add("sexo", "Sexo", "Memed e Mevo");
+  if (!p.cep || !p.logradouro || !p.numero || !p.bairro || !p.cidade || !p.uf) add("endereco", "Endereço completo (CEP, rua, número, bairro, cidade, UF)", "Memed, Mevo e entrega");
   if (!p.tabagismo) add("tabagismo", "Tabagismo", "dados clínicos (Mevo) e avaliação de risco");
   return f;
 }
@@ -126,7 +126,6 @@ export function montarItem(apresentacaoId: string, dose_mg: number, semanas: num
 
 /** Texto do pacote na ordem de preenchimento de cada plataforma. */
 export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" | "mevo") {
-  const endereco = [p.logradouro, p.numero, p.complemento].filter(Boolean).join(", ") + (p.bairro ? ` — ${p.bairro}` : "") + (p.cidade ? `, ${p.cidade}/${p.uf}` : "") + (p.cep ? ` — CEP ${p.cep}` : "");
   const nasc = p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") : "";
   const cel = p.wa_id ? `(${p.wa_id.slice(2, 4)}) ${p.wa_id.slice(4, -4)}-${p.wa_id.slice(-4)}` : "";
   const sexo = p.sexo === "F" ? "Feminino" : p.sexo === "M" ? "Masculino" : "";
@@ -138,8 +137,11 @@ export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" |
     ...(item.observacao ? [{ rotulo: "Observação", valor: item.observacao }] : []),
   ];
   return plataforma === "memed"
-    ? [{ rotulo: "Nome do paciente", valor: p.nome ?? "" }, { rotulo: "CPF", valor: p.cpf ?? "" }, { rotulo: "Mais dados: nascimento", valor: nasc }, { rotulo: "Mais dados: sexo", valor: sexo },
-      { rotulo: "Mais dados: endereço", valor: endereco }, ...comum, { rotulo: "Assinatura digital", valor: "LIGADA (ICP-Brasil)" }, { rotulo: "Envio", valor: "Copiar link → enviar pelo WhatsApp da Bolt" }, { rotulo: "Celular", valor: cel }]
+    ? [{ rotulo: "Nome do paciente", valor: p.nome ?? "" }, { rotulo: "CPF", valor: p.cpf ?? "" }, ...comum,
+      // painel "Dados obrigatórios" do Memed, na ordem da tela
+      { rotulo: "Obrigatórios: data de nascimento", valor: nasc }, { rotulo: "Obrigatórios: sexo", valor: sexo }, { rotulo: "Obrigatórios: CEP", valor: p.cep ?? "" },
+      { rotulo: "Obrigatórios: logradouro", valor: p.logradouro ?? "" }, { rotulo: "Obrigatórios: número", valor: p.numero ?? "" }, { rotulo: "Obrigatórios: complemento", valor: p.complemento ?? "" },
+      { rotulo: "Obrigatórios: bairro", valor: p.bairro ?? "" }, { rotulo: "Obrigatórios: estado", valor: p.uf ?? "" }, { rotulo: "Obrigatórios: cidade", valor: p.cidade ?? "" }, { rotulo: "Assinatura digital", valor: "LIGADA (ICP-Brasil)" }, { rotulo: "Envio", valor: "Copiar link → enviar pelo WhatsApp da Bolt" }, { rotulo: "Celular", valor: cel }]
     : [{ rotulo: "CPF", valor: p.cpf ?? "" }, { rotulo: "Data de nascimento", valor: nasc }, { rotulo: "Nome completo", valor: p.nome ?? "" }, { rotulo: "Sexo", valor: sexo }, { rotulo: "Celular", valor: cel },
       { rotulo: "E-mail", valor: p.email ?? "" }, { rotulo: "CEP", valor: p.cep ?? "" }, { rotulo: "Endereço", valor: p.logradouro ?? "" }, { rotulo: "Número", valor: p.numero ?? "" }, { rotulo: "Complemento", valor: p.complemento ?? "" },
       { rotulo: "Bairro", valor: p.bairro ?? "" }, { rotulo: "Cidade", valor: p.cidade ?? "" }, { rotulo: "UF", valor: p.uf ?? "" },

@@ -843,7 +843,7 @@ async function renderPrescricao(alvo, c) {
         <div class="s2"><label>E-mail (opcional)</label><input id="dEmail" value="${v("email")}"></div><div><label>Nome da mãe (opcional)</label><input id="dMae" value="${v("nome_mae")}"></div>
       </div>
       <button class="btn w" id="dSalvar">Salvar dados</button><div id="dRes2" class="erro"></div>
-      <p class="refs">CPF obrigatório nas receitas sujeitas à retenção (RDC 1.000/2025). Endereço: exigido pela Mevo e usado na entrega. O paciente também pode informar tudo pelo WhatsApp (botão acima).</p>
+      <p class="refs">CPF obrigatório nas receitas sujeitas à retenção (RDC 1.000/2025). Nascimento, sexo e endereço: exigidos pelo Memed e pela Mevo para finalizar, e usados na entrega. O paciente também pode informar tudo pelo WhatsApp (botão acima).</p>
     </div>
     <div class="card"><h2>Item da receita</h2>
       <div class="muted">Sugestão: ${j.sugestao ? esc(j.sugestao.origem) : "sem decisão médica registrada — escolha manualmente"}${rasc ? " · há receita em rascunho da decisão médica" : ""}</div>
