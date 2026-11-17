@@ -1,0 +1,58 @@
+# Bolt Med Brasil · Jornada clínica (SaaS)
+
+Plataforma da jornada do paciente em tratamento de obesidade com GLP-1, construída sobre o WhatsApp, com triagem automatizada, fila médica, teleconsulta embutida, acompanhamento multidisciplinar e conformidade regulatória rastreável.
+
+Protocolo de referência: 7 critérios da OMS (2025), 9 blocos do protocolo clínico, árvore decisória N0–N8 e Diretriz ABESO 2026. Versão do protocolo no código: `bolt-br-v0.1-2026-11`.
+
+> Princípio: o sistema classifica, prioriza e sugere; **quem decide e prescreve é o médico** (Res. CFM 2.454/2026). O paciente não escolhe remédio antes da avaliação.
+
+## Arquitetura
+
+```
+Paciente (WhatsApp) ──► Meta Cloud API ──► Edge Function whatsapp-webhook
+                                             │  1. alerta (regra) → urgência humana
+                                             │  2. consentimentos LGPD + TCLE + ciência de IA
+                                             │  3. questionário conversacional (+ IA só para interpretar)
+                                             │  4. motor de regras N1–N6 → avaliação + tarefa na fila
+                                             ▼
+                                   Postgres (Supabase, São Paulo) · schema clinica · RLS
+                                             ▲
+Médico / equipe ──► console/index.html ──────┤  fila por prioridade e SLA, decisão assinada,
+                     (supabase-js + RLS)     │  chat com o paciente, vídeo embutido, conformidade
+                                             │
+pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento, presencial ≤ 180 d
+```
+
+| Pasta | Conteúdo |
+|---|---|
+| `supabase/functions/_shared/engine.ts` | Motor de regras (avaliação inicial, retorno, triagem de alerta, titulação) |
+| `supabase/functions/_shared/questionarios.ts` | Questionários (triagem inicial e check-in semanal) e interpretação de respostas |
+| `supabase/functions/whatsapp-webhook` | Conversa, máquina de estados, integração com o motor |
+| `supabase/functions/teleconsulta` | Cria sala (Daily ou Jitsi para dev), registra atendimento, envia link |
+| `supabase/functions/agendador` | Seguimentos, retenção e consulta presencial |
+| `supabase/functions/painel-api` | Ações do console: decidir, responder, assumir conversa, registrar presencial |
+| `supabase/migrations` | Schema, RLS, visões de gestão, seed de referências e questionários |
+| `console/index.html` | Console clínico (arquivo único; hospedar em Vercel, Netlify ou GitHub Pages) |
+| `docs/` | Fluxograma, matriz de conformidade, cadastro do WhatsApp |
+
+## Rodar
+
+```bash
+npm test                                   # testes do motor de regras (Node 22+)
+node --experimental-strip-types scripts/gerar-seed.ts   # regenera o seed após editar questionários
+supabase link --project-ref <ref>
+supabase db push                           # aplica as migrations
+supabase functions deploy whatsapp-webhook --no-verify-jwt
+supabase functions deploy agendador --no-verify-jwt
+supabase functions deploy teleconsulta painel-api
+```
+
+Depois: expor o schema `clinica` na API (Dashboard → Settings → API → Exposed schemas), cadastrar os profissionais em `clinica.profissionais` vinculados a usuários do Auth, rodar `supabase/cron.sql` e seguir `docs/WHATSAPP_SETUP.md`.
+
+## Próximas entregas (fora do v0.1)
+
+1. Integração com a plataforma de prescrição (Memed ou Nexodata) e com a farmácia parceira.
+2. Jornadas próprias de nutrição, psicologia e educação física (questionários, agenda e conteúdo).
+3. Upload de exames por foto/PDF com extração assistida e revisão humana.
+4. Transcrição das 15 recomendações ABESO pendentes e revisão do protocolo pelo comitê clínico.
+5. Painel de coorte (perda de peso, persistência em 3, 6 e 12 meses) para pesquisa clínica.

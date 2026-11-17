@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { avaliarInicial, avaliarRetorno, triarTexto, imc, type Respostas } from "../supabase/functions/_shared/engine.ts";
+import { TRIAGEM_INICIAL, interpretar, proximoItem, setCampo } from "../supabase/functions/_shared/questionarios.ts";
+
+const base: Respostas = {
+  idade: 42, sexo: "F", peso_kg: 98, altura_cm: 165, phq9: [0, 0, 1, 1, 1, 0, 0, 0, 0],
+  scoff: [false, false, false, false, false], auditc: [1, 0, 0], comorbidades: [],
+};
+
+test("IMC e elegibilidade ≥ 30 → revisão assíncrona", () => {
+  const r = avaliarInicial(base);
+  assert.equal(r.imc, imc(98, 165));
+  assert.equal(r.rota, "revisao_assincrona");
+  assert.equal(r.nos.N1, "elegivel_imc30");
+  assert.ok(r.sugestao_para_medico?.aviso.includes("CFM 2.454"));
+  assert.ok(r.plano_multidisciplinar.some((p) => p.dominio === "nutricional"));
+});
+
+test("IMC 28 sem comorbidade → não elegível", () => {
+  const r = avaliarInicial({ ...base, peso_kg: 76 });
+  assert.equal(r.rota, "nao_elegivel");
+});
+
+test("IMC 28 com pré-diabetes → elegível, tirzepatida sugerida, cita ABESO R17", () => {
+  const r = avaliarInicial({ ...base, peso_kg: 76, comorbidades: ["pre_diabetes"] });
+  assert.equal(r.rota, "revisao_assincrona");
+  assert.ok(r.sugestao_para_medico!.farmacos_primeira_escolha.includes("tirzepatida"));
+  assert.match(r.sugestao_para_medico!.racional, /R17/);
+});
+
+test("IMC 26 com RCE > 0,5 e HAS → não elegível na telemedicina, flag ABESO R5", () => {
+  const r = avaliarInicial({ ...base, peso_kg: 71, cintura_cm: 95, comorbidades: ["has"] });
+  assert.equal(r.rota, "nao_elegivel");
+  assert.ok(r.flags.some((f) => f.codigo === "ABESO_R5_FORA_TELEMED"));
+});
+
+test("Gestação bloqueia", () => {
+  assert.equal(avaliarInicial({ ...base, gestante: true }).rota, "bloqueado");
+});
+
+test("PHQ-9 item 9 > 0 → urgência, mesmo com bloqueio", () => {
+  const r = avaliarInicial({ ...base, gestante: true, phq9: [0, 0, 0, 0, 0, 0, 0, 0, 1] });
+  assert.equal(r.rota, "urgencia");
+  assert.equal(r.prioridade, "urgente");
+});
+
+test("Pancreatite prévia → consulta síncrona", () => {
+  assert.equal(avaliarInicial({ ...base, pancreatite_previa: true }).rota, "consulta_sincrona");
+});
+
+test("SCOFF ≥ 2 → consulta síncrona e plano mental", () => {
+  const r = avaliarInicial({ ...base, scoff: [true, true, false, false, false] });
+  assert.equal(r.rota, "consulta_sincrona");
+  assert.ok(r.plano_multidisciplinar.some((p) => p.dominio === "mental" && /psicol/.test(p.acao)));
+});
+
+test("≥ 60 anos com SARC-F ≥ 4 → consulta síncrona (ABESO R28)", () => {
+  const r = avaliarInicial({ ...base, idade: 66, sarcf: [1, 1, 1, 1, 0] });
+  assert.equal(r.rota, "consulta_sincrona");
+  assert.ok(r.flags.some((f) => f.referencias.includes("ABESO R28")));
+});
+
+test("DCV → semaglutida primeira escolha", () => {
+  const r = avaliarInicial({ ...base, comorbidades: ["dcv"] });
+  assert.equal(r.sugestao_para_medico!.farmacos_primeira_escolha[0], "semaglutida 2,4 mg");
+});
+
+test("Retorno: resposta insuficiente e presencial 180d", () => {
+  const r = avaliarRetorno({ peso_inicial_kg: 100, peso_atual_kg: 97, semanas_tratamento: 20, semanas_na_dose_eficaz: 12,
+    doses_previstas: 20, doses_aplicadas: 19, eventos: [], dias_desde_ultima_presencial: 170 });
+  assert.ok(r.acoes.some((a) => a.codigo === "RESPOSTA_INSUFICIENTE"));
+  assert.ok(r.acoes.some((a) => a.codigo === "PRESENCIAL_180D"));
+  assert.equal(r.rota, "revisao_assincrona");
+});
+
+test("Retorno: dor abdominal intensa → urgência + VigiMed", () => {
+  const r = avaliarRetorno({ peso_inicial_kg: 100, peso_atual_kg: 95, semanas_tratamento: 6, semanas_na_dose_eficaz: 0,
+    doses_previstas: 6, doses_aplicadas: 6, eventos: ["dor_abdominal_intensa"], dias_desde_ultima_presencial: 30 });
+  assert.equal(r.rota, "urgencia");
+  assert.equal(r.notificar_vigimed, true);
+});
+
+test("Triagem de texto livre detecta alertas", () => {
+  assert.ok(triarTexto("estou com uma dor muito forte na barriga desde ontem").codigos.includes("dor_abdominal_intensa"));
+  assert.ok(triarTexto("acho que estou grávida").alerta);
+  assert.ok(triarTexto("às vezes penso em me matar").codigos.includes("ideacao_suicida"));
+  assert.equal(triarTexto("qual o horário da farmácia?").alerta, false);
+});
+
+test("Questionário: interpretação e condições", () => {
+  const altura = TRIAGEM_INICIAL.itens.find((i) => i.id === "altura")!;
+  assert.equal(interpretar(altura, "1,72"), 172);
+  const peso = TRIAGEM_INICIAL.itens.find((i) => i.id === "peso")!;
+  assert.equal(interpretar(peso, "uns 98 kg"), 98);
+  const resp: Record<string, unknown> = {};
+  setCampo(resp, "sexo", "M"); setCampo(resp, "idade", 40);
+  const iSexo = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "peso_max");
+  const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iSexo, resp)];
+  assert.equal(prox.id, "cmt"); // pula gestação para homem
+  setCampo(resp, "phq9.8", 1);
+  assert.deepEqual((resp.phq9 as number[])[8], 1);
+});
+
+test("Nenhum item do questionário pergunta preferência de fármaco", () => {
+  assert.ok(!TRIAGEM_INICIAL.itens.some((i) => /prefer/i.test(i.texto)));
+});
