@@ -47,7 +47,7 @@ export type Intencao = "duvida_servico" | "duvida_tratamento" | "efeito_colatera
 const FAQ = `Informações aprovadas pela direção técnica (únicas que você pode usar):
 - O serviço é um programa de acompanhamento médico contínuo da obesidade, com equipe médica, nutrição, psicologia e educação física.
 - Todo tratamento começa com avaliação médica. Quem decide se há indicação de remédio e qual é sempre o médico, depois da avaliação.
-- A primeira avaliação pode ser por questionário revisado por médico ou por vídeo, conforme o caso. Em tratamento contínuo, há consulta presencial a cada 6 meses, no máximo.
+- A primeira avaliação pode ser por questionário revisado por médico ou por vídeo, conforme o caso. O paciente pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo.
 - Receitas de GLP-1 têm validade de 90 dias e ficam retidas na farmácia.
 - Cancelamento: segue as condições do plano contratado (consultar o suporte).
 - Em caso de dor abdominal forte, vômitos que não param, pele amarelada, alteração súbita da visão, desmaio ou pensamentos de se ferir: procurar pronto-socorro ou ligar 192; CVV 188 para apoio emocional.`;

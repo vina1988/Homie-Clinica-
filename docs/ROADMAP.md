@@ -8,6 +8,7 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 |---|---|---|---|
 | v0.1 ✅ | 17/11 | Fundação: motor N0–N8, WhatsApp, fila, console, teleconsulta, agendador, conformidade | Testes do motor passando |
 | v0.2 ✅ | 17/11 | Entrada pelo site; Lei 14.510 no lugar da regra dos 180 dias; cronograma | Testes passando; contrato do site publicado |
+| v0.2.1 ✅ | 17/11 | Protótipo navegável: banco no ar, função `prototipo` publicada, menu do app (9 módulos), página de simulação site + celular + painel | Jornada ponta a ponta testada no banco real |
 | v0.3 | 18 a 22/11 | Infraestrutura no ar | Banco criado e migrado; funções publicadas; repositório no GitHub; console hospedado; número de teste da Meta respondendo; templates enviados para aprovação |
 | v0.4 | 23 a 29/11 | Calibração clínica e testes | 30 casos sintéticos revisados por 3 médicos; concordância médico × motor ≥ 90% nas rotas; termos revisados pelo jurídico; schema real do site mapeado; plataforma de prescrição escolhida |
 | v1.0 Piloto | 30/11 a 6/12 | 50 a 100 pacientes reais, número oficial verificado | SLA de revisão cumprido em ≥ 95%; zero urgência sem resposta em 15 min; nenhuma receita sem consentimento |
@@ -22,7 +23,8 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 ### v0.3 · Infraestrutura (18 a 22/11)
 - [x] Criar o projeto Supabase (`bxtyexmhaitxpvhkloeh`, sa-east-1) e aplicar as 3 migrations (17/11)
 - [x] Advisor de segurança sem alertas; travas de receita, auditoria e imutabilidade testadas no banco (17/11)
-- [ ] Expor o schema `clinica` na API (Dashboard → Settings → API → Exposed schemas)
+- [x] Expor o schema `clinica` na API (feito por SQL, migration 0004)
+- [x] Publicar a função `prototipo` e validar a jornada ponta a ponta (17/11)
 - [ ] Publicar as 5 funções; configurar segredos
 - [ ] Criar o repositório privado no GitHub, com milestones e issues desta lista (aguarda conectar o GitHub)
 - [ ] Hospedar o console e cadastrar os primeiros profissionais

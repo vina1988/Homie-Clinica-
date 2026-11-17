@@ -6,16 +6,25 @@ const PHONE_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
 const TOKEN = Deno.env.get("WA_ACCESS_TOKEN") ?? "";
 export const MODO_SIMULACAO = !TOKEN || Deno.env.get("WA_SIMULACAO") === "true";
 
-async function enviar(body: Record<string, unknown>): Promise<{ id?: string; erro?: string }> {
-  if (MODO_SIMULACAO) { console.log("[WA simulado]", JSON.stringify(body)); return { id: `sim-${crypto.randomUUID()}` }; }
+/** Caixa de saída do modo simulação: o protótipo lê daqui o que "o WhatsApp" teria mostrado. */
+export const caixaSaida: Record<string, unknown>[] = [];
+
+export type Envio = { id?: string; erro?: string; body?: Record<string, unknown> };
+
+async function enviar(body: Record<string, unknown>): Promise<Envio> {
+  // Números de teste (prefixo 55000) nunca saem para a Meta, mesmo com token configurado.
+  if (MODO_SIMULACAO || String(body.to ?? "").startsWith("55000")) {
+    caixaSaida.push(body);
+    return { id: `sim-${crypto.randomUUID()}`, body };
+  }
   const r = await fetch(`https://graph.facebook.com/${VERSAO}/${PHONE_ID}/messages`, {
     method: "POST",
     headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", ...body }),
   });
   const j = await r.json();
-  if (!r.ok) { console.error("WA erro", j); return { erro: JSON.stringify(j.error ?? j) }; }
-  return { id: j.messages?.[0]?.id };
+  if (!r.ok) { console.error("WA erro", j); return { erro: JSON.stringify(j.error ?? j), body }; }
+  return { id: j.messages?.[0]?.id, body };
 }
 
 const corta = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);

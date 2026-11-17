@@ -22,7 +22,7 @@ export const horasDepois = (h: number) => new Date(Date.now() + h * 3600 * 1000)
 
 export const cors = {
   "Access-Control-Allow-Origin": Deno.env.get("CONSOLE_ORIGIN") ?? "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-prototipo-token",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 export const json = (body: unknown, status = 200) =>

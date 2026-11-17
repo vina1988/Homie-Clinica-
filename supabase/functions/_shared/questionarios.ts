@@ -205,7 +205,7 @@ export function interpretar(item: Item, texto: string): unknown {
   }
   if (item.tipo === "multipla") {
     if (/^(0|nenhum|nenhuma|n[aã]o)$/.test(t)) return [];
-    const ids = t.split(/[\s,;e]+/).filter(Boolean);
+    const ids = t.split(/[\s,;]+|\se\s/).filter(Boolean);
     const vals = ids.map((id) => ops.find((o) => o.id === id || o.titulo.toLowerCase() === id)?.valor).filter((v) => v !== undefined);
     return vals.length ? vals : undefined;
   }

@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt Med · Protótipo da jornada no WhatsApp</title>
+<style>
+  :root { --bg:#eef1f4; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#e2e6ea; --accent:#0f6e5c; --wa:#075e54; --wabg:#efeae2; --out:#d9fdd3; --urg:#b42318; --alta:#b54708; --norm:#175cd3; --baixa:#667085; }
+  * { box-sizing:border-box } body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink) }
+  header { padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center }
+  header b { font-size:16px } header .muted { margin-left:auto }
+  main { display:grid; grid-template-columns: 330px 400px 1fr; gap:14px; padding:14px; height:calc(100vh - 54px) }
+  .col { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; overflow:auto }
+  h2 { font-size:14px; margin:0 0 4px } h3 { font-size:13px; margin:14px 0 6px }
+  .muted { color:var(--muted); font-size:12px }
+  label { display:block; font-size:12px; color:var(--muted); margin-top:8px }
+  input, select, textarea { width:100%; font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:7px }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+  .chips label { display:inline-flex; gap:5px; align-items:center; margin:4px 8px 0 0; color:var(--ink) } .chips input { width:auto }
+  button { font:inherit; cursor:pointer } .btn { background:var(--accent); color:#fff; border:0; padding:9px 12px; border-radius:8px; margin-top:10px; width:100% }
+  .btn.sec { background:#fff; color:var(--accent); border:1px solid var(--accent) } .btn.sm { width:auto; padding:6px 10px; margin:6px 6px 0 0; font-size:12px }
+  /* celular */
+  .phone { display:flex; flex-direction:column; padding:0; overflow:hidden; background:var(--wabg) }
+  .phone .top { background:var(--wa); color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px }
+  .phone .top .av { width:34px; height:34px; border-radius:50%; background:#25d366; display:grid; place-items:center; font-weight:700 }
+  .chat { flex:1; overflow:auto; padding:12px }
+  .msg { max-width:86%; margin:5px 0; padding:7px 9px 5px; border-radius:8px; white-space:pre-wrap; box-shadow:0 1px 0 rgba(0,0,0,.08); background:#fff; font-size:13.5px }
+  .msg.out { margin-left:auto; background:var(--out) } .msg .hora { font-size:10.5px; color:#667781; text-align:right }
+  .msg.sys { margin:8px auto; background:#fff8c5; font-size:12px; text-align:center }
+  .bts { display:flex; flex-direction:column; gap:4px; margin-top:6px } .bts button { background:#fff; border:0; border-top:1px solid #e9edef; color:#027eb5; padding:7px; font-weight:600 }
+  .bts button:disabled { color:#9aa5ad; cursor:default }
+  .lista summary { color:#027eb5; font-weight:600; text-align:center; padding:6px; border-top:1px solid #e9edef; cursor:pointer; list-style:none }
+  .lista .op { display:block; width:100%; text-align:left; background:#fff; border:0; border-top:1px solid #f0f2f5; padding:8px } .lista .op small { display:block; color:#667781 }
+  .comp { display:flex; gap:6px; padding:8px; background:#f0f2f5 } .comp input { border-radius:20px } .comp button { border:0; background:var(--wa); color:#fff; border-radius:50%; width:38px }
+  .tools { padding:6px 10px; background:#f7f7f7; border-top:1px solid #e3e3e3 }
+  /* painel */
+  .item { padding:9px; border:1px solid var(--line); border-radius:8px; margin:6px 0; cursor:pointer } .item:hover { background:#fafbfc } .item.sel { border-color:var(--accent); background:#f1f8f6 }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; color:#fff; margin-right:4px }
+  .urgente{background:var(--urg)} .alta{background:var(--alta)} .normal{background:var(--norm)} .baixa{background:var(--baixa)}
+  .flag { font-size:12px; padding:6px 8px; border-left:3px solid var(--line); margin:4px 0; background:#fafbfc }
+  .flag.urgencia,.flag.bloqueio{border-color:var(--urg)} .flag.fora_fluxo{border-color:var(--alta)} .flag.cautela{border-color:#ca8504} .flag.info{border-color:var(--norm)}
+  .grid2 { display:grid; grid-template-columns: 300px 1fr; gap:14px }
+  table { width:100%; border-collapse:collapse; font-size:12px } td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line) }
+  .erro { color:var(--urg); font-size:12px; margin-top:6px; white-space:pre-wrap }
+  .passos { font-size:12px; color:var(--muted); margin:6px 0 0; padding-left:18px }
+</style>
+</head>
+<body>
+<header>
+  <b>Bolt Med · Protótipo da jornada no WhatsApp</b>
+  <span class="muted">Banco real (Supabase, São Paulo) · WhatsApp simulado · números de teste 55000… · nada sai para a Meta</span>
+</header>
+<main>
+  <!-- 1. SITE -->
+  <section class="col">
+    <h2>1 · Questionário do site boltsaude.com.br</h2>
+    <p class="muted">Simula o envio do site para a plataforma (função intake-site). Consentimentos LGPD, telessaúde, IA e opt-in de WhatsApp já vêm marcados.</p>
+    <ol class="passos"><li>Envie o questionário</li><li>No celular, toque em Continuar e responda (ou use "responder o resto")</li><li>No painel, abra a tarefa e decida como médico</li><li>No celular, use o menu e o check-in</li></ol>
+    <form id="fSite">
+      <div class="row2"><div><label>Nome</label><input id="nome" value="Ana Teste"></div><div><label>WhatsApp (teste)</label><input id="tel"></div></div>
+      <div class="row2"><div><label>Idade</label><input id="idade" type="number" value="42"></div><div><label>Sexo</label><select id="sexo"><option value="F">Feminino</option><option value="M">Masculino</option></select></div></div>
+      <div class="row2"><div><label>Peso (kg)</label><input id="peso" value="98"></div><div><label>Altura (cm)</label><input id="altura" value="165"></div></div>
+      <label>Comorbidades</label>
+      <div class="chips" id="comorb">
+        <label><input type="checkbox" value="pre_diabetes" checked>Pré-diabetes</label><label><input type="checkbox" value="dm2">DM2</label>
+        <label><input type="checkbox" value="has" checked>Hipertensão</label><label><input type="checkbox" value="dislipidemia">Dislipidemia</label>
+        <label><input type="checkbox" value="dcv">DCV</label><label><input type="checkbox" value="aos">Apneia</label><label><input type="checkbox" value="mash">Esteatose</label>
+      </div>
+      <label>Cenários de teste</label>
+      <div class="chips">
+        <label><input type="checkbox" id="pancreatite">Pancreatite prévia</label>
+        <label><input type="checkbox" id="gravida">Gestante</label>
+        <label><input type="checkbox" id="pref" checked>Site pergunta preferência de remédio</label>
+      </div>
+      <button class="btn" type="submit">Enviar questionário do site</button>
+      <div id="siteRes" class="muted"></div>
+    </form>
+    <h3>Ficha do paciente</h3>
+    <div id="ficha" class="muted">Envie o questionário para começar.</div>
+  </section>
+
+  <!-- 2. CELULAR -->
+  <section class="col phone">
+    <div class="top"><div class="av">B</div><div><b>Bolt Med</b><div style="font-size:11px;opacity:.85">conta comercial · <span id="estado">—</span></div></div></div>
+    <div class="chat" id="chat"></div>
+    <div class="tools">
+      <button class="btn sec sm" id="bAuto">Responder o resto (sem alterações)</button>
+      <button class="btn sec sm" id="bMenu">Menu</button>
+      <button class="btn sec sm" id="bCheck">Disparar check-in semanal</button>
+      <button class="btn sec sm" id="bReset">Reiniciar paciente</button>
+    </div>
+    <form class="comp" id="fMsg"><input id="txt" placeholder="Mensagem (ex.: menu, check-in, estou com uma dor forte na barriga)"><button>➤</button></form>
+  </section>
+
+  <!-- 3. PAINEL -->
+  <section class="col">
+    <h2>3 · Painel da equipe (médico protótipo)</h2>
+    <p class="muted">Fila priorizada pelo motor de regras. A decisão assina o atendimento, grava auditoria e avisa o paciente no WhatsApp.</p>
+    <div class="grid2">
+      <div><b>Fila</b> <span class="muted" id="filaN"></span><div id="fila"></div></div>
+      <div id="det"><p class="muted">Selecione uma tarefa.</p></div>
+    </div>
+  </section>
+</main>
+<script>
+const URL_FN = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/prototipo";
+const TOKEN = "684a380f77a9d5f419db5e0e90851275dc8b";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const fmt = (s) => esc(s).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
+let waId = localStorage.getItem("bolt_proto_wa") || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
+$("#tel").value = waId;
+let tarefaSel = null;
+
+async function api(body) {
+  const r = await fetch(URL_FN, { method: "POST", headers: { "Content-Type": "application/json", "x-prototipo-token": TOKEN }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ erro: "resposta inválida" }));
+  if (!r.ok) throw new Error(j.erro || r.status);
+  return j;
+}
+
+// ---------- celular ----------
+function bolha(m) {
+  const d = document.createElement("div");
+  const hora = new Date(m.created_at || Date.now()).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (m.direcao === "entrada") { d.className = "msg out"; d.innerHTML = `${fmt(m.conteudo)}<div class="hora">${hora} ✓✓</div>`; return d; }
+  const p = m.payload || { type: "text", text: { body: m.conteudo } };
+  d.className = "msg";
+  if (p.type === "text") d.innerHTML = fmt(p.text?.body);
+  else if (p.type === "template") d.innerHTML = `<i>[template ${esc(p.template?.name)}]</i>`;
+  else if (p.type === "interactive" && p.interactive.type === "button") {
+    d.innerHTML = fmt(p.interactive.body.text) + `<div class="bts">${p.interactive.action.buttons.map((b) => `<button data-id="${esc(b.reply.id)}" data-t="${esc(b.reply.title)}">${esc(b.reply.title)}</button>`).join("")}</div>`;
+  } else if (p.type === "interactive" && p.interactive.type === "list") {
+    const rows = p.interactive.action.sections.flatMap((s) => s.rows);
+    d.innerHTML = fmt(p.interactive.body.text) + `<details class="lista"><summary>☰ ${esc(p.interactive.action.button)}</summary>${rows.map((r) => `<button class="op" data-id="${esc(r.id)}" data-t="${esc(r.title)}">${esc(r.title)}${r.description ? `<small>${esc(r.description)}</small>` : ""}</button>`).join("")}</details>`;
+  } else d.textContent = m.conteudo;
+  if (m.autor === "profissional") d.style.borderLeft = "3px solid #0f6e5c";
+  d.insertAdjacentHTML("beforeend", `<div class="hora">${m.autor === "profissional" ? "equipe · " : ""}${hora}</div>`);
+  d.querySelectorAll("button[data-id]").forEach((b) => b.onclick = () => enviar({ id: b.dataset.id, titulo: b.dataset.t }));
+  return d;
+}
+async function carregarConversa() {
+  const j = await api({ acao: "conversa", wa_id: waId });
+  const c = $("#chat"); c.innerHTML = "";
+  (j.mensagens || []).forEach((m) => c.appendChild(bolha(m)));
+  c.scrollTop = c.scrollHeight;
+  $("#estado").textContent = j.conversa ? `${j.conversa.estado} · modo ${j.conversa.modo}` : "sem conversa";
+  return j;
+}
+async function enviar(msg) {
+  try { await api({ acao: "mensagem", wa_id: waId, nome: $("#nome").value, ...msg }); }
+  catch (e) { $("#chat").insertAdjacentHTML("beforeend", `<div class="msg sys">${esc(e.message)}</div>`); }
+  await carregarConversa(); await carregarFila(); await carregarFicha();
+}
+$("#fMsg").onsubmit = (e) => { e.preventDefault(); const t = $("#txt").value.trim(); if (!t) return; $("#txt").value = ""; enviar({ texto: t }); };
+$("#bMenu").onclick = () => enviar({ texto: "menu" });
+$("#bCheck").onclick = async () => { await api({ acao: "checkin", wa_id: waId }).catch((e) => alertar(e)); carregarConversa(); };
+$("#bReset").onclick = async () => {
+  await api({ acao: "reset", wa_id: waId }).catch(() => {});
+  waId = "55000" + String(Math.floor(1e8 + Math.random() * 9e8)); try { localStorage.setItem("bolt_proto_wa", waId); } catch {}
+  $("#tel").value = waId; $("#chat").innerHTML = ""; $("#ficha").textContent = "Paciente reiniciado."; carregarFila();
+};
+function alertar(e) { $("#chat").insertAdjacentHTML("beforeend", `<div class="msg sys">${esc(e.message || e)}</div>`); }
+
+// Responde automaticamente as perguntas restantes como um paciente sem alterações
+$("#bAuto").onclick = async () => {
+  const btn = $("#bAuto"); btn.disabled = true;
+  for (let i = 0; i < 70; i++) {
+    const j = await api({ acao: "conversa", wa_id: waId });
+    if (j.conversa?.estado !== "questionario") break;
+    const ult = [...j.mensagens].reverse().find((m) => m.direcao === "saida");
+    const p = ult?.payload || {}; const txt = (p.text?.body || p.interactive?.body?.text || "").toLowerCase();
+    let msg;
+    if (p.type === "interactive" && p.interactive.type === "button") {
+      const bs = p.interactive.action.buttons; const b = bs.find((x) => /:n$|:0$/.test(x.reply.id)) || bs[0]; msg = { id: b.reply.id, titulo: b.reply.title };
+    } else if (p.type === "interactive" && p.interactive.type === "list") {
+      const r = p.interactive.action.sections[0].rows[0]; msg = { id: r.id, titulo: r.title };
+    } else if (/circunfer/.test(txt)) msg = { texto: "não sei" };
+    else if (/maior peso/.test(txt)) msg = { texto: String(Number($("#peso").value) + 6) };
+    else if (/bari[aá]trica/.test(txt)) msg = { texto: "0" };
+    else if (/minutos por semana/.test(txt)) msg = { texto: "60" };
+    else if (/muscula|for[cç]a/.test(txt)) msg = { texto: "0" };
+    else if (/motiva/.test(txt)) msg = { texto: "Quero cuidar da minha saúde e ter mais disposição" };
+    else if (/condi[cç][oõ]es/.test(txt)) msg = { texto: "0" };
+    else msg = { texto: "0" };
+    await api({ acao: "mensagem", wa_id: waId, ...msg }).catch(alertar);
+  }
+  btn.disabled = false; await carregarConversa(); await carregarFila(); await carregarFicha();
+};
+
+// ---------- site ----------
+$("#fSite").onsubmit = async (e) => {
+  e.preventDefault();
+  waId = $("#tel").value.replace(/\D/g, ""); try { localStorage.setItem("bolt_proto_wa", waId); } catch {}
+  const respostas = { idade: Number($("#idade").value), sexo: $("#sexo").value, peso: $("#peso").value, altura: $("#altura").value,
+    comorbidades: [...document.querySelectorAll("#comorb input:checked")].map((x) => x.value) };
+  if ($("#pancreatite").checked) respostas.pancreatite = true;
+  if ($("#gravida").checked) respostas.gravida = true;
+  if ($("#pref").checked) respostas.preferencia_medicamento = "Mounjaro";
+  try {
+    const j = await api({ acao: "site", telefone: waId, nome: $("#nome").value, respostas });
+    $("#siteRes").innerHTML = `Paciente criado. Itens que o WhatsApp vai completar: <b>${j.itens_faltantes.length}</b>.${respostas.preferencia_medicamento ? "<br>Preferência de remédio do site: isolada (não chega ao motor nem ao médico) e registrada na auditoria." : ""}`;
+  } catch (er) { $("#siteRes").innerHTML = `<span class="erro">${esc(er.message)}</span>`; }
+  await carregarConversa(); await carregarFila(); await carregarFicha();
+};
+
+// ---------- ficha ----------
+async function carregarFicha() {
+  const j = await api({ acao: "paciente", wa_id: waId }).catch(() => null);
+  if (!j?.paciente) return;
+  const p = j.paciente, pesos = (j.medidas || []).filter((m) => m.tipo === "peso");
+  $("#ficha").innerHTML = `<table>
+    <tr><td>Etapa</td><td><b>${esc(p.etapa)}</b></td></tr>
+    <tr><td>Consentimentos</td><td>${(j.consentimentos || []).map((c) => esc(c.tipo) + (c.aceito ? " ✓" : " ✗")).join(", ") || "—"}</td></tr>
+    <tr><td>Pesos</td><td>${pesos.map((m) => m.valor).join(" → ") || "—"}</td></tr>
+    <tr><td>Planos</td><td>${(j.planos || []).map((x) => esc(x.dominio)).join(", ") || "—"}</td></tr>
+    <tr><td>Receita</td><td>${(j.receitas || []).map((r) => `${esc(r.farmaco)} (${esc(r.status)})`).join(", ") || "—"}</td></tr>
+    <tr><td>Eventos</td><td>${(j.eventos || []).map((e) => `${esc(e.codigo)}${e.notificar_vigimed ? " · VigiMed" : ""}`).join(", ") || "—"}</td></tr>
+    <tr><td>Agenda</td><td>${(j.seguimentos || []).filter((s) => s.status === "agendado").map((s) => `${esc(s.tipo)} ${new Date(s.agendado_para).toLocaleDateString("pt-BR")}`).join("<br>") || "—"}</td></tr></table>`;
+}
+
+// ---------- painel ----------
+async function carregarFila() {
+  const j = await api({ acao: "fila" }).catch(() => ({ fila: [] }));
+  $("#filaN").textContent = `(${j.fila.length})`;
+  $("#fila").innerHTML = j.fila.map((t) => `<div class="item ${t.id === tarefaSel ? "sel" : ""}" data-t='${esc(JSON.stringify(t))}'>
+    <span class="pill ${t.prioridade}">${t.prioridade}</span><b>${esc(t.nome || "Sem nome")}</b>${t.sla_estourado ? ' <span class="pill urgente">SLA</span>' : ""}
+    <div class="muted">${esc(t.tipo)}${t.imc ? ` · IMC ${t.imc}` : ""}${t.rota ? ` · ${esc(t.rota)}` : ""}</div></div>`).join("") || '<p class="muted">Fila vazia.</p>';
+  document.querySelectorAll(".item").forEach((el) => el.onclick = () => abrir(JSON.parse(el.dataset.t)));
+}
+async function abrir(t) {
+  tarefaSel = t.id; carregarFila();
+  const isPac = t.paciente_id;
+  const pj = await api({ acao: "paciente", paciente_id: isPac }).catch(() => null);
+  const av = pj?.avaliacao || null;
+  const sug = t.sugestao_para_medico || av?.sugestao_para_medico;
+  const flags = t.flags || av?.flags || [];
+  const avId = av?.id;
+  $("#det").innerHTML = `<b>${esc(t.nome)}</b> <span class="muted">· ${esc(t.etapa)}</span>
+    <div class="muted" style="white-space:pre-wrap">${esc(t.descricao)}</div>
+    ${t.imc ? `<h3>Motor de regras (protocolo ${esc(av?.versao_protocolo || "v0.1")})</h3><div>IMC <b>${t.imc}</b> · rota <b>${esc(t.rota)}</b>${av ? ` · cenários: ${esc((av.cenarios || []).join(", "))}` : ""}</div>` : ""}
+    ${av?.escores ? `<div class="muted">Escores: ${esc(Object.entries(av.escores).map(([k, v]) => `${k}=${v}`).join(" · "))}</div>` : ""}
+    ${flags.map((f) => `<div class="flag ${f.severidade}"><b>${esc(f.codigo)}</b> (${esc(f.no)}) ${esc(f.descricao)} <span class="muted">[${esc(f.referencias.join(", "))}]</span></div>`).join("")}
+    ${sug ? `<h3>Sugestão de apoio (não é decisão)</h3><div>1ª escolha: <b>${esc(sug.farmacos_primeira_escolha.join(" ou "))}</b> · alternativas: ${esc(sug.alternativas.join(", "))}</div><div class="muted">${esc(sug.racional)}</div><div class="muted">Exames: ${esc(sug.exames_sugeridos.join(", "))}</div><div class="muted"><i>${esc(sug.aviso)}</i></div>` : ""}
+    ${(av?.plano_multidisciplinar || []).length ? `<h3>Plano multidisciplinar proposto (OMS C3)</h3>${av.plano_multidisciplinar.map((p) => `<div class="flag"><b>${esc(p.dominio)}</b>: ${esc(p.acao)}</div>`).join("")}` : ""}
+    ${avId && !av.revisada_em && ["revisao_assincrona","teleconsulta","urgencia"].includes(t.tipo) ? `
+      <h3>Decisão médica</h3>
+      <div class="row2"><div><label>Decisão</label><select id="dec"><option value="iniciar_tratamento">Iniciar tratamento</option><option value="consulta_sincrona">Pedir consulta por vídeo</option><option value="nao_elegivel">Não elegível</option><option value="bloqueado">Contraindicado</option><option value="encaminhar">Encaminhar</option></select></div>
+      <div><label>Concordância com o motor</label><select id="conc"><option value="concorda">Concordo</option><option value="parcial">Em parte</option><option value="discorda">Discordo</option></select></div></div>
+      <div class="row2"><div><label>Fármaco (se iniciar)</label><select id="farm"><option value="tirzepatida">Tirzepatida 2,5 mg/sem</option><option value="semaglutida_2_4">Semaglutida 0,25 mg/sem</option><option value="liraglutida_3">Liraglutida 0,6 mg/dia</option><option value="">Sem receita agora</option></select></div><div><label>CID-10</label><input id="cid" value="E66.0"></div></div>
+      <label>Justificativa (obrigatória se discordar)</label><input id="just">
+      <label>Conduta e orientações</label><textarea id="cond" rows="2">Iniciar no primeiro degrau da bula; orientações de aplicação; plano nutricional e de atividade física; retorno em 4 semanas.</textarea>
+      <button class="btn" id="bDec">Assinar e enviar ao paciente</button><div id="decRes" class="erro"></div>` : av?.revisada_em ? `<p class="muted">Avaliação revisada em ${new Date(av.revisada_em).toLocaleString("pt-BR")}.</p>` : ""}
+    ${["escalonamento_conversa","urgencia","evento_adverso"].includes(t.tipo) ? `<button class="btn sec" id="bDev">Atendimento concluído: devolver a conversa ao assistente</button>` : ""}`;
+  if ($("#bDec")) $("#bDec").onclick = async () => {
+    const farm = $("#farm").value;
+    const esquemas = { tirzepatida: { degraus_mg: [2.5, 5, 7.5, 10, 12.5, 15], semanas_por_degrau: 4, inicio_mg: 2.5 }, semaglutida_2_4: { degraus_mg: [0.25, 0.5, 1, 1.7, 2.4], semanas_por_degrau: 4, inicio_mg: 0.25 }, liraglutida_3: { degraus_mg: [0.6, 1.2, 1.8, 2.4, 3], semanas_por_degrau: 1, inicio_mg: 0.6 } };
+    try {
+      const r = await api({ acao: "decidir", avaliacao_id: avId, tarefa_id: t.id, decisao: $("#dec").value, concordancia: $("#conc").value, justificativa: $("#just").value || null,
+        atendimento: { conduta: $("#cond").value, cid10: $("#cid").value ? [$("#cid").value] : null },
+        receita: $("#dec").value === "iniciar_tratamento" && farm ? { farmaco: farm, esquema: esquemas[farm] } : undefined });
+      $("#decRes").style.color = "#067647"; $("#decRes").textContent = "Assinado. Atendimento no prontuário, auditoria gravada e paciente avisado.";
+    } catch (e) { $("#decRes").textContent = e.message; }
+    await carregarConversa(); await carregarFila(); await carregarFicha();
+  };
+  if ($("#bDev")) $("#bDev").onclick = async () => { await api({ acao: "devolver", paciente_id: t.paciente_id }); await carregarFila(); await carregarConversa(); $("#det").innerHTML = '<p class="muted">Conversa devolvida ao assistente.</p>'; };
+}
+
+carregarConversa().catch(() => {}); carregarFila(); carregarFicha();
+setInterval(() => { carregarFila(); }, 8000);
+</script>
+</body>
+</html>

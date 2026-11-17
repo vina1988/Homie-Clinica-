@@ -31,13 +31,19 @@ pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento
 | `supabase/functions/_shared/questionarios.ts` | Questionários (triagem inicial e check-in semanal) e interpretação de respostas |
 | `supabase/functions/intake-site` | Entrada pelo questionário do site (contrato em `docs/INTEGRACAO_SITE.md`) |
 | `supabase/functions/_shared/mapa-site.ts` | De-para dos campos do site para o motor (ajustar ao schema real) |
-| `supabase/functions/whatsapp-webhook` | Conversa, máquina de estados, integração com o motor |
+| `supabase/functions/whatsapp-webhook` | Recebe a Meta e entrega ao núcleo `_shared/conversa.ts` |
+| `supabase/functions/_shared/menu.ts` | Menu do app no WhatsApp: plano, check-in, agenda, sintomas, receita, aprender, evolução, privacidade |
+| `supabase/functions/prototipo` + `prototipo/index.html` | Protótipo navegável da jornada |
 | `supabase/functions/teleconsulta` | Cria sala (Daily ou Jitsi para dev), registra atendimento, envia link |
 | `supabase/functions/agendador` | Seguimentos, retenção e consulta presencial |
 | `supabase/functions/painel-api` | Ações do console: decidir, responder, assumir conversa, registrar presencial |
 | `supabase/migrations` | Schema, RLS, visões de gestão, seed de referências e questionários |
 | `console/index.html` | Console clínico (arquivo único; hospedar em Vercel, Netlify ou GitHub Pages) |
 | `docs/` | Fluxograma, matriz de conformidade, cadastro do WhatsApp |
+
+## Protótipo (sem Meta)
+
+Abra `prototipo/index.html` no navegador. A página simula o site, o celular do paciente e o painel do médico, falando com o banco real pela função `prototipo` (só números de teste 55000…, nunca enviados à Meta). O token fica em `clinica.prototipo_config`; troque-o com `update clinica.prototipo_config set token = encode(extensions.gen_random_bytes(18),'hex')`.
 
 ## Rodar
 

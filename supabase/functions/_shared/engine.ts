@@ -203,7 +203,7 @@ export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
     [!!r.pancreatite_previa, "PANCREATITE", "Pancreatite prévia", ["B2", "B7"]],
     [!!r.colelitiase_sintomatica, "BILIAR", "Doença biliar sintomática", ["B2"]],
     [!!r.gastroparesia, "GASTROPARESIA", "Gastroparesia ou doença GI grave", ["B2"]],
-    [r.bariatrica_ha_meses != null && r.bariatrica_ha_meses < 12, "BARIATRICA_RECENTE", "Cirurgia bariátrica há menos de 12 meses", ["B2"]],
+    [r.bariatrica_ha_meses != null && r.bariatrica_ha_meses < 12 && r.bariatrica_ha_meses > 0, "BARIATRICA_RECENTE", "Cirurgia bariátrica há menos de 12 meses", ["B2"]],
     [!!r.transtorno_alimentar_ativo || scoffPositivo(r.scoff), "TRANSTORNO_ALIMENTAR", "Transtorno alimentar ativo ou SCOFF ≥ 2", ["B3", "ABESO"]],
     [!!r.psiquiatrico_instavel || (phq.total ?? 0) >= 15, "PSIQ_INSTAVEL", "Transtorno psiquiátrico instável ou PHQ-9 ≥ 15", ["B3"]],
     [!!r.drc_avancada, "DRC_AVANCADA", "Doença renal avançada", ["B2"]],
