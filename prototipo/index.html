@@ -855,12 +855,12 @@ async function renderPrescricao(alvo, c) {
       <div id="iRes" style="margin-top:8px"></div>
     </div></div>
     <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Pacote para a plataforma</h2>
-        <span><span class="seg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden"><button class="btn sm ${pkPlat === "memed" ? "" : "sec"}" data-plat="memed" style="border-radius:0">Memed</button><button class="btn sm ${pkPlat === "mevo" ? "" : "sec"}" data-plat="mevo" style="border-radius:0">Mevo</button></span> <button class="btn sec sm" id="pkTudo">Copiar tudo</button></span></div>
+        <span><span class="seg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden"><button class="btn sm ${pkPlat === "memed" ? "" : "sec"}" data-plat="memed" style="border-radius:0">Memed</button><button class="btn sm ${pkPlat === "mevo" ? "" : "sec"}" data-plat="mevo" style="border-radius:0">Mevo</button><button class="btn sm ${pkPlat === "cfm" ? "" : "sec"}" data-plat="cfm" style="border-radius:0">CFM</button></span> <button class="btn sec sm" id="pkTudo">Copiar tudo</button></span></div>
       <p class="refs">Preencha na ordem abaixo. A receita é emitida e assinada (ICP-Brasil) pelo médico na plataforma integrada ao SNCR; a Bolt não emite receita. Não aceite sugestões complementares da plataforma sem decisão médica.</p>
       <div id="pkBox"></div></div>
     <div class="duas" style="margin-top:14px">
       <div class="card"><h2>Registrar receita emitida</h2>
-        <div class="form3"><div><label>Plataforma</label><select id="rPlat"><option value="memed">Memed</option><option value="mevo">Mevo</option></select></div><div class="s2"><label>Código da receita</label><input id="rCod" placeholder="ex.: Lq8jZ5 / MFTANAR"></div>
+        <div class="form3"><div><label>Plataforma</label><select id="rPlat"><option value="memed">Memed</option><option value="mevo">Mevo</option><option value="cfm">Prescrição Eletrônica CFM</option></select></div><div class="s2"><label>Código da receita</label><input id="rCod" placeholder="ex.: Lq8jZ5 / MFTANAR"></div>
           <div class="s2"><label>Link da receita</label><input id="rLink" placeholder="https://…"></div><div><label>Nº SNCR</label><input id="rSncr" placeholder="2611.7-35.017374001"></div></div>
         <button class="btn w" id="rReg">Registrar como emitida e assinada</button><div id="rRes" class="erro"></div>
         <p class="refs">Nº SNCR obrigatório nas receitas RET eletrônicas a partir de 04/03/2027 (RDC 1.000/2025, prazo prorrogado). Validade da receita de GLP-1: 90 dias (RDC 973/2025; IN 360/2025).</p></div>

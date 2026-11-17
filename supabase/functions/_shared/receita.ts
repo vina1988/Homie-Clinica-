@@ -63,6 +63,7 @@ export function faltantes(p: DadosReceita): { campo: string; rotulo: string; obr
 // ---------- Catálogo de apresentações (conferir bula vigente antes do uso) ----------
 export type IndicacaoBula = "obesidade" | "dm2";
 export interface Apresentacao {
+  forma?: string; concentracao?: string; unidade_qtd?: string;
   id: string; farmaco: "semaglutida_2_4" | "semaglutida_dm2" | "tirzepatida" | "liraglutida_3"; marcas: string[]; descricao: string; termo_busca: string;
   doses_permitidas_mg: number[];  // doses que a caneta consegue aplicar
   conteudo_mg: number;            // total de fármaco na caneta
@@ -85,6 +86,16 @@ export const APRESENTACOES: Apresentacao[] = [
 ];
 
 export interface Politica { permitir_fora_bula: boolean; permitir_substituicao: boolean }
+// Campos livres da plataforma do CFM: forma farmacêutica, dosagem/concentração e unidade de quantidade
+for (const a of APRESENTACOES) {
+  a.forma = "Solução injetável (caneta preenchida)";
+  a.unidade_qtd = "caneta";
+  const m = a.descricao.match(/([\d,]+ mg(?:\/dose)?(?: [\d,]+ mg\/mL)?|[\d,]+ mg\/mL)/);
+  a.concentracao = a.id.startsWith("mounjaro") ? `${a.descricao.match(/[\d,]+ mg/)![0]}/dose` : m ? m[1] : a.descricao;
+}
+const CONC_FIXA: Record<string, string> = { liraglutida_3: "6 mg/mL", sema_dm2_0_25_0_5: "1,34 mg/mL (0,25 mg ou 0,5 mg por dose)", sema_dm2_1: "1,34 mg/mL (1 mg/dose)" };
+for (const a of APRESENTACOES) if (CONC_FIXA[a.id]) a.concentracao = CONC_FIXA[a.id];
+
 export const POLITICA_PADRAO: Politica = { permitir_fora_bula: false, permitir_substituicao: true }; // direção técnica define
 
 export interface ItemReceita {
@@ -125,7 +136,7 @@ export function montarItem(apresentacaoId: string, dose_mg: number, semanas: num
 }
 
 /** Texto do pacote na ordem de preenchimento de cada plataforma. */
-export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" | "mevo") {
+export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" | "mevo" | "cfm") {
   const nasc = p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") : "";
   const cel = p.wa_id ? `(${p.wa_id.slice(2, 4)}) ${p.wa_id.slice(4, -4)}-${p.wa_id.slice(-4)}` : "";
   const sexo = p.sexo === "F" ? "Feminino" : p.sexo === "M" ? "Masculino" : "";
@@ -136,6 +147,15 @@ export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" |
     { rotulo: "Quantidade", valor: item.quantidade_texto },
     ...(item.observacao ? [{ rotulo: "Observação", valor: item.observacao }] : []),
   ];
+  if (plataforma === "cfm") {
+    const a = item.apresentacao;
+    return [{ rotulo: "Paciente: CPF", valor: p.cpf ?? "" }, { rotulo: "Paciente: nome completo", valor: p.nome ?? "" }, { rotulo: "Paciente: sexo", valor: sexo }, { rotulo: "Paciente: nascimento", valor: nasc },
+      { rotulo: "Paciente: e-mail", valor: p.email ?? "" }, { rotulo: "Paciente: telefone principal", valor: cel }, { rotulo: "Endereço: CEP", valor: p.cep ?? "" }, { rotulo: "Endereço: logradouro", valor: p.logradouro ?? "" },
+      { rotulo: "Endereço: número", valor: p.numero ?? "" }, { rotulo: "Endereço: UF", valor: p.uf ?? "" }, { rotulo: "Endereço: complemento", valor: p.complemento ?? "" }, { rotulo: "Endereço: bairro", valor: p.bairro ?? "" }, { rotulo: "Endereço: cidade", valor: p.cidade ?? "" },
+      { rotulo: "Receita: tipo", valor: "Receita Sujeita à Retenção (RET)" }, { rotulo: "Nome do medicamento ou substância", valor: `${a.marcas[0]} (${a.farmaco.startsWith("semaglutida") ? "semaglutida" : a.farmaco === "tirzepatida" ? "tirzepatida" : "liraglutida"})` },
+      { rotulo: "Forma farmacêutica", valor: a.forma ?? "" }, { rotulo: "Dosagem/Concentração", valor: a.concentracao ?? "" }, { rotulo: "Quantidade", valor: `${item.quantidade} ${item.quantidade === 1 ? a.unidade_qtd : a.unidade_qtd + "s"}` },
+      { rotulo: "Administração e posologia", valor: item.posologia + (item.observacao ? " " + item.observacao : "") }, { rotulo: "Local de atendimento", valor: "Estabelecimento da Bolt (teleconsulta) — cadastrar em Locais de Atendimento" }, { rotulo: "Assinatura", valor: "Salvar e Assinar (certificado ICP-Brasil)" }];
+  }
   return plataforma === "memed"
     ? [{ rotulo: "Nome do paciente", valor: p.nome ?? "" }, { rotulo: "CPF", valor: p.cpf ?? "" }, ...comum,
       // painel "Dados obrigatórios" do Memed, na ordem da tela

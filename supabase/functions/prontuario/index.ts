@@ -136,7 +136,7 @@ Deno.serve(async (req) => {
     if (b.acao === "item") {
       const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));
       const { data: p } = b.paciente_id ? await s.from("pacientes").select("*").eq("id", b.paciente_id).single() : { data: null };
-      return json({ item: it, pacote: p ? { memed: pacote(p, it, "memed"), mevo: pacote(p, it, "mevo") } : null, faltantes: p ? faltantes(p) : [] });
+      return json({ item: it, pacote: p ? { memed: pacote(p, it, "memed"), mevo: pacote(p, it, "mevo"), cfm: pacote(p, it, "cfm") } : null, faltantes: p ? faltantes(p) : [] });
     }
     if (b.acao === "receita_registrar") {
       const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));

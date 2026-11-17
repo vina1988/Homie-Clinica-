@@ -266,3 +266,13 @@ test("Receita: posologia e quantidade por degrau", () => {
   const pk = pacote({ nome: "Ana Souza", cpf: "529.982.247-25", wa_id: "5511999990000", sexo: "F" }, w, "memed");
   assert.equal(pk[0].valor, "Ana Souza"); assert.ok(pk.some((x) => x.rotulo === "Obrigatórios: logradouro")); assert.ok(pk.some((x) => x.rotulo === "Assinatura digital" && /LIGADA/.test(x.valor)));
 });
+
+test("Receita: pacote da plataforma do CFM com campos livres", () => {
+  const it = montarItem("wegovy_2_4", 2.4, 4);
+  const pk = pacote({ nome: "Ana Souza", cpf: "529.982.247-25", wa_id: "5511999990000", sexo: "F" }, it, "cfm");
+  const v = (r: string) => pk.find((x) => x.rotulo === r)?.valor;
+  assert.equal(v("Forma farmacêutica"), "Solução injetável (caneta preenchida)");
+  assert.equal(v("Dosagem/Concentração"), "2,4 mg/dose 3,2 mg/mL");
+  assert.equal(v("Quantidade"), "1 caneta");
+  assert.equal(montarItem("mounjaro_7_5", 7.5, 8).apresentacao.concentracao, "7,5 mg/dose");
+});
