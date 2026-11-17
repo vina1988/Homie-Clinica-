@@ -131,3 +131,7 @@ select pr.id, pr.nome, pr.papel, pr.conselho, pr.registro, pr.uf, pr.ativo, pr.r
 from clinica.profissionais pr;
 grant select on clinica.v_equipe to authenticated;
 grant all on clinica.v_equipe to service_role;
+
+-- search_path fixo (alerta de segurança do Supabase)
+alter function clinica.conselho_do_papel(clinica.papel) set search_path = '';
+alter function clinica.tg_registro_psi_imutavel() set search_path = '';
