@@ -4,7 +4,7 @@
  *  POST /painel-api/assumir    { paciente_id, modo: 'humano'|'ia' }   → assume/devolve a conversa
  *  POST /painel-api/decidir    { avaliacao_id, tarefa_id, decisao, concordancia, justificativa, atendimento }
  *        decisao: 'iniciar_tratamento' | 'nao_elegivel' | 'bloqueado' | 'consulta_sincrona' | 'encaminhar'
- *  POST /painel-api/presencial { paciente_id, data }                   → registra consulta presencial (180 dias)
+ *  POST /painel-api/presencial { paciente_id, data?, indicar? }       → indica (médico) ou registra consulta presencial
  */
 import { db, json, cors, profissionalDaRequisicao, horasDepois } from "../_shared/db.ts";
 import * as wa from "../_shared/whatsapp.ts";
@@ -87,8 +87,9 @@ Deno.serve(async (req) => {
   }
 
   if (rota === "presencial") {
-    await s.from("pacientes").update({ ultima_presencial_em: b.data }).eq("id", b.paciente_id);
-    await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString() }).eq("paciente_id", b.paciente_id).eq("tipo", "presencial_180d").in("status", ["aberta", "em_andamento"]);
+    if (b.indicar) { await s.from("pacientes").update({ presencial_indicada: true }).eq("id", b.paciente_id); return json({ ok: true }); }
+    await s.from("pacientes").update({ ultima_presencial_em: b.data, presencial_indicada: false }).eq("id", b.paciente_id);
+    await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString() }).eq("paciente_id", b.paciente_id).eq("tipo", "presencial").in("status", ["aberta", "em_andamento"]);
     return json({ ok: true });
   }
   return json({ erro: "rota desconhecida" }, 404);

@@ -1,6 +1,6 @@
 /**
  * Agendador (chamado por pg_cron a cada 15 min). Envia check-ins, lembretes e reengajamento;
- * marca não respostas; garante a consulta presencial ≤ 180 dias (CFM 2.314/2022).
+ * marca não respostas; acompanha a consulta presencial quando indicada pelo médico ou pedida pelo paciente (Lei 14.510/2022).
  * Protegido por CRON_SECRET (header x-cron-secret).
  */
 import { db, json, horasDepois } from "../_shared/db.ts";
@@ -8,7 +8,7 @@ import * as wa from "../_shared/whatsapp.ts";
 
 const TEMPLATES: Record<string, { nome: string; texto: string }> = {
   checkin_semanal: { nome: "checkin_semanal", texto: "Oi! Hora do seu check-in semanal (1 minuto). Vamos?" },
-  presencial_180d: { nome: "lembrete_presencial", texto: "Seu acompanhamento inclui uma consulta presencial a cada 6 meses. Vamos agendar a sua?" },
+  presencial: { nome: "lembrete_presencial", texto: "O médico indicou uma consulta presencial no seu acompanhamento. Vamos agendar?" },
   renovacao_receita: { nome: "renovacao_receita", texto: "Sua receita vence em breve. Para renovar, o médico precisa revisar seu acompanhamento. Podemos fazer agora?" },
   reengajamento: { nome: "reengajamento", texto: "Sentimos sua falta no check-in. Está tudo bem com o tratamento? Responda aqui, mesmo que seja só um \"oi\"." },
   conteudo_educativo: { nome: "conteudo_educativo", texto: "Dica da equipe: proteína em todas as refeições e treino de força ajudam a manter a massa muscular durante a perda de peso." },
@@ -52,18 +52,14 @@ Deno.serve(async (req) => {
     }
   }
 
-  // 3) Presencial ≤ 180 dias: abre tarefa aos 150 dias
-  const { data: venc } = await s.from("pacientes").select("id, ultima_presencial_em, data_inicio_tratamento").in("etapa", ["em_tratamento", "manutencao"]);
-  for (const p of venc ?? []) {
-    const ref = p.ultima_presencial_em ?? p.data_inicio_tratamento; if (!ref) continue;
-    const dias = (Date.now() - new Date(ref).getTime()) / 86400000;
-    if (dias >= 150) {
-      const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", p.id).eq("tipo", "presencial_180d").in("status", ["aberta", "em_andamento"]).maybeSingle();
-      if (!aberta) {
-        await s.from("tarefas").insert({ paciente_id: p.id, tipo: "presencial_180d", prioridade: dias >= 180 ? "alta" : "normal", sla_ate: horasDepois(72), descricao: `Consulta presencial: ${Math.round(dias)} dias desde a última (limite 180; CFM 2.314/2022).` });
-        await s.from("seguimentos").insert({ paciente_id: p.id, tipo: "presencial_180d", agendado_para: agora });
-        relatorio.presenciais++;
-      }
+  // 3) Presencial indicada pelo médico (Lei 14.510/2022, art. 26-C) e ainda não registrada → lembrete e tarefa
+  const { data: ind } = await s.from("pacientes").select("id").eq("presencial_indicada", true).in("etapa", ["em_tratamento", "manutencao", "pausado"]);
+  for (const p of ind ?? []) {
+    const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", p.id).eq("tipo", "presencial").in("status", ["aberta", "em_andamento"]).maybeSingle();
+    if (!aberta) {
+      await s.from("tarefas").insert({ paciente_id: p.id, tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(72), descricao: "Atendimento presencial indicado pelo médico: agendar." });
+      await s.from("seguimentos").insert({ paciente_id: p.id, tipo: "presencial", agendado_para: agora });
+      relatorio.presenciais++;
     }
   }
 

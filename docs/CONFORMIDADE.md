@@ -27,7 +27,8 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 
 | Norma | Exigência | Implementação |
 |---|---|---|
-| Res. CFM 2.314/2022 | TCLE de telemedicina; prontuário; presencial em intervalo ≤ 180 dias em doença crônica (art. 6º, §2º) | Consentimento `telemedicina` antes da triagem; tarefa automática aos 150 dias; coluna `ok_presencial_180d`. O §2º é contestado por entidades do setor, mas continua em vigor |
+| Lei 14.510/2022 (telessaúde) | Autonomia do profissional para decidir sobre telessaúde e presencial (art. 26-C); consentimento livre e esclarecido (art. 26-G, I); direito de recusa e presencial sempre que solicitado (art. 26-A, III) | Consentimento `telessaude` coletado no site ou no WhatsApp; presencial quando o médico indica (botão no console) ou o paciente pede (tarefa automática); coluna `ok_presencial_quando_indicada` |
+| Res. CFM 2.314/2022, art. 6º, §2º | Presencial a cada 180 dias em doença crônica | **Não aplicada**, por decisão da direção técnica (17/11/2026), com base na Lei 14.510/2022. Ver risco 6 |
 | Res. CFM 2.454/2026 | IA como apoio, supervisão humana, transparência ao paciente, auditabilidade. Publicada em 27/02/2026, com 180 dias para adequação | Aviso de IA na abertura e consentimento `uso_ia`; IA não decide nem prescreve; `interacoes_ia` registra cada chamada; médico registra se concorda com o motor e justifica divergência |
 | Res. CFM 2.336/2023 | Nome e CRM do diretor técnico na comunicação | Variável `DIRETOR_TECNICO_APRESENTACAO` na mensagem de abertura |
 | LGPD art. 11 | Base legal para dado sensível de saúde | Consentimento específico com versão e evidência; RLS; dados em São Paulo (sa-east-1) |
@@ -39,7 +40,7 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 ## Política do WhatsApp (Meta)
 
 - Desde 15/01/2026, a Meta proíbe na API do WhatsApp Business **assistentes de IA de uso geral** como funcionalidade principal. IA usada pela empresa para atender os próprios clientes continua permitida. O assistente daqui é restrito à jornada e só responde a partir de um FAQ aprovado.
-- Fora da janela de 24 horas após a última mensagem do paciente, só templates aprovados. O sistema troca texto por template automaticamente.
+- Fora da janela de 24 horas após a última mensagem do paciente, só templates aprovados. O sistema troca texto por template automaticamente. A primeira mensagem depois do site é um template, e por isso o opt-in de WhatsApp precisa ser coletado no site.
 - A política de comércio da Meta restringe a venda de medicamentos de prescrição pelo canal (conferir a versão vigente). Por isso não há preço, oferta ou checkout de remédio no WhatsApp.
 
 ## Riscos abertos
@@ -49,3 +50,5 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 3. **Vídeo**: o modo Jitsi público serve só para desenvolvimento. Em produção, usar provedor com contrato de tratamento de dados (Daily já integrado) ou o vídeo da plataforma de prontuário.
 4. **Prontuário oficial**: este banco registra a jornada; se a AIOS já tiver prontuário certificado (SBIS/CFM), integrar em vez de duplicar.
 5. **Dados no projeto Supabase da sua organização "Medicina Corporativa"**: para produção, transferir o projeto para uma organização da clínica ou da AIOS, com contrato de operador de dados.
+6. **Regra dos 180 dias**: a resolução não foi revogada e o CRM fiscaliza com base nela. A decisão de seguir a lei fica registrada no banco (`referencias_protocolo`, status `fora_escopo_v1`). Convém um parecer jurídico arquivado antes do piloto, porque a responsabilidade recai sobre o diretor técnico.
+7. **Preferência de remédio no site**: o site atual pede a preferência antes da avaliação, padrão que expôs a Voy à Anvisa. A plataforma isola esse campo (não chega ao motor nem ao médico) e registra na auditoria cada vez que ele chega, mas a correção definitiva é tirar a pergunta do site.

@@ -24,7 +24,7 @@ Tempo estimado: 1 a 2 horas, mais a verificação da empresa (1 a 5 dias úteis)
 supabase secrets set \
   WA_PHONE_NUMBER_ID=... WA_ACCESS_TOKEN=... WA_APP_SECRET=... WA_VERIFY_TOKEN=<texto-aleatório> \
   DIRETOR_TECNICO_APRESENTACAO="Diretor técnico: Dr. Nome Sobrenome, CRM-SP 000000" \
-  LINK_TERMOS=https://... TERMOS_VERSAO=v1-2026-12 \
+  LINK_TERMOS=https://... TERMOS_VERSAO=v1-2026-12 LINK_QUESTIONARIO_SITE=https://boltsaude.com.br/... SITE_WEBHOOK_SECRET=<texto-aleatório> \
   ANTHROPIC_API_KEY=... LLM_MODELO=claude-haiku-5-5 \
   VIDEO_PROVEDOR=daily DAILY_API_KEY=... CRON_SECRET=<texto-aleatório> CONSOLE_ORIGIN=https://console...
 ```
@@ -34,11 +34,12 @@ Sem `WA_ACCESS_TOKEN`, as funções rodam em **modo simulação**: registram as 
 
 | Nome | Texto sugerido | Variáveis |
 |---|---|---|
+| `boas_vindas_site` | Olá, {{1}}! Recebemos sua avaliação da Bolt Med e vamos seguir seu acompanhamento por aqui. {{2}}. Usamos um assistente com IA para organizar as perguntas; as decisões clínicas são sempre de um médico. Botão: Continuar | primeiro nome; diretor técnico e CRM |
 | `checkin_semanal` | Olá! Está na hora do seu check-in semanal do acompanhamento. Leva 1 minuto. Botão: Fazer check-in | — |
 | `teleconsulta_agendada` | Sua consulta por vídeo com {{1}} está marcada para {{2}}. Acesse pelo link: {{3}} | profissional, data, link |
 | `mensagem_equipe` | {{1}}, da equipe de cuidado, enviou uma mensagem para você. Responda aqui para ver. | profissional |
 | `resultado_avaliacao` | Sua avaliação foi revisada pela equipe médica. Responda esta mensagem para ver o retorno. | — |
-| `lembrete_presencial` | Seu acompanhamento inclui uma consulta presencial a cada 6 meses. Responda para agendar a sua. | — |
+| `lembrete_presencial` | O médico indicou uma consulta presencial no seu acompanhamento. Responda para agendar. | — |
 | `renovacao_receita` | Sua receita vence em breve. Para renovar, o médico precisa revisar seu acompanhamento. Responda para começar. | — |
 | `reengajamento` | Sentimos sua falta no check-in. Está tudo bem? Responda aqui, mesmo que seja só um "oi". | — |
 | `conteudo_educativo` | Dica da equipe: proteína em todas as refeições e treino de força ajudam a preservar a massa muscular. | — |
@@ -46,4 +47,4 @@ Sem `WA_ACCESS_TOKEN`, as funções rodam em **modo simulação**: registram as 
 Cuidados para aprovação: não citar nome de medicamento, preço, promessa de perda de peso nem "antes e depois".
 
 ## 6. Teste
-Mande "oi" para o número. O fluxo começa pelo consentimento. No console, a tarefa aparece na fila ao fim do questionário.
+Envie um payload de teste para `intake-site` (ver `docs/INTEGRACAO_SITE.md`) com o seu número. O template de boas-vindas chega; responda "Continuar" e o complemento começa. No console, a tarefa aparece na fila ao fim do questionário.

@@ -313,6 +313,7 @@ export interface DadosRetorno {
   doses_aplicadas: number;
   eventos: string[]; // códigos de EVENTOS
   dias_desde_ultima_presencial: number | null;
+  presencial_indicada_pelo_medico?: boolean; // Lei 14.510/2022, art. 26-C: decisão do médico, sem intervalo fixo
   perda_semanal_pct_ultimas_4s?: number;
   phq9?: number[];
 }
@@ -357,7 +358,7 @@ export function avaliarRetorno(d: DadosRetorno): ResultadoRetorno {
   if (adesao < 80) acoes.push({ codigo: "ADESAO_BAIXA", descricao: `Adesão ${adesao}%: investigar barreira (custo, efeito, técnica) antes de mudar dose.`, prioridade: "normal", referencias: ["B6", "ABESO"] });
   if (d.semanas_na_dose_eficaz >= 12 && perda < 5) acoes.push({ codigo: "RESPOSTA_INSUFICIENTE", descricao: `Perda ${perda}% após ≥ 12 semanas na dose eficaz: checar adesão e dose; subir, trocar de molécula ou encaminhar. Gatilho de revisão, não de suspensão automática.`, prioridade: "alta", referencias: ["B6", "ABESO R7"] });
   if ((d.perda_semanal_pct_ultimas_4s ?? 0) > 1.5) acoes.push({ codigo: "PERDA_RAPIDA", descricao: "Perda > 1,5%/semana sustentada: rever dose, proteína e resistido (massa magra).", prioridade: "alta", referencias: ["B7", "ABESO R28"] });
-  if (d.dias_desde_ultima_presencial == null || d.dias_desde_ultima_presencial >= 150) acoes.push({ codigo: "PRESENCIAL_180D", descricao: "Consulta presencial deve ocorrer em intervalo ≤ 180 dias (Res. CFM 2.314/2022, art. 6º, §2º). Agendar.", prioridade: (d.dias_desde_ultima_presencial ?? 999) >= 180 ? "alta" : "normal", referencias: ["CFM 2.314/2022", "B9"] });
+  if (d.presencial_indicada_pelo_medico) acoes.push({ codigo: "PRESENCIAL_INDICADA", descricao: "Médico indicou atendimento presencial (Lei 14.510/2022, art. 26-C). Agendar.", prioridade: "normal", referencias: ["Lei 14.510/2022", "B9"] });
   if (perda >= 10) acoes.push({ codigo: "OBESIDADE_CONTROLADA", descricao: "Perda ≥ 10%: obesidade controlada; discutir manutenção (ABESO R12) — manter ou reduzir com regra de resgate.", prioridade: "baixa", referencias: ["ABESO R7", "ABESO R8", "ABESO R12", "B8"] });
 
   const rota: ResultadoRetorno["rota"] = acoes.some((a) => a.prioridade === "urgente") ? "urgencia"

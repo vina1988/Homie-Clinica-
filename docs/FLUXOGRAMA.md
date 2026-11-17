@@ -6,14 +6,16 @@ Legenda de responsabilidade: **[Regra]** motor determinístico · **[IA]** assis
 
 ```mermaid
 flowchart TD
-  A([Paciente manda mensagem no WhatsApp]) --> B{Sinal de alerta no texto?<br/>[Regra] triarTexto}
+  S0([Paciente responde o questionário em boltsaude.com.br<br/>consentimentos LGPD, telessaúde, IA e opt-in de WhatsApp]) --> I[intake-site: mapeia respostas<br/>isola preferência de remédio · auditoria]
+  I --> I2{Site coletou tudo<br/>o que o motor exige?}
+  I2 -- sim --> N1
+  I2 -- não --> T0[Template de boas-vindas no WhatsApp<br/>diretor técnico e CRM · aviso de IA]
+  W0([Mensagem direta no WhatsApp sem passar pelo site]) --> L[Link para o questionário do site]
+  T0 --> B{Sinal de alerta no texto?<br/>[Regra] triarTexto · vale em qualquer etapa}
   B -- sim --> U[[URGÊNCIA<br/>tarefa em 15 min · modo humano<br/>orientação 192 / CVV 188]]
-  B -- não --> C[Apresentação: serviço, diretor técnico e CRM<br/>aviso de uso de IA · CFM 2.336/2023 e 2.454/2026]
-  C --> D{Consentimento LGPD art. 11<br/>e ciência de IA?}
-  D -- não --> X1([Encerra sem coletar dados de saúde])
-  D -- sim --> E{TCLE de telemedicina<br/>CFM 2.314/2022?}
-  E -- não --> X1
-  E -- sim --> F[N0 · Questionário conversacional<br/>antropometria, bloqueios, comorbidades,<br/>PHQ-9, SCOFF, AUDIT-C, SARC-F ≥ 60, STOP-Bang<br/>sem pergunta de preferência de remédio]
+  B -- não --> E{Consentimento de telessaúde e de IA<br/>já dado no site? · Lei 14.510 art. 26-G}
+  E -- não, recusa --> X1([Sem atendimento remoto · oferta de presencial])
+  E -- sim --> F[N0 · Complemento no WhatsApp<br/>só os itens que o site não coletou:<br/>bloqueios, PHQ-9, SCOFF, AUDIT-C, SARC-F ≥ 60, STOP-Bang]
   F -->|resposta livre não entendida| F1[[IA] interpreta → valor estruturado<br/>3 falhas → humano]
   F1 --> F
   F --> N1{N1 · IMC ≥ 30?<br/>ou ≥ 27 + comorbidade?<br/>ABESO R4}
@@ -57,9 +59,9 @@ flowchart TD
   M --> TIT
   TIT --> RET[Retorno médico mensal nos 3 primeiros meses<br/>depois a cada 1–3 meses]
   MAN --> RET2[Retornos a cada 3–6 meses]
-  RET --> PRES{≥ 150 dias desde a última presencial?}
+  RET --> PRES{Médico indicou presencial<br/>ou paciente pediu?<br/>Lei 14.510 art. 26-C e 26-A, III}
   RET2 --> PRES
-  PRES -- sim --> PR[[Agendar presencial · limite 180 dias<br/>CFM 2.314/2022]]
+  PRES -- sim --> PR[[Agendar atendimento presencial]]
   PRES -- não --> W
   RET --> REN[Renovação de receita aos 80 dias<br/>só com revisão médica]
   REN --> W
@@ -70,8 +72,8 @@ flowchart TD
 | Etapa | Regra | IA | Médico | Equipe |
 |---|---|---|---|---|
 | Sinal de alerta | Detecta e escala | Não participa | Atende | Suporte aciona |
-| Consentimentos | Registra versão e evidência | — | — | — |
-| Questionário | Ordem, condições, escores | Interpreta resposta livre | — | — |
+| Consentimentos | Recebe do site com evidência; completa no WhatsApp se faltar | — | — | — |
+| Questionário | Site primeiro; WhatsApp só completa | Interpreta resposta livre | — | — |
 | Elegibilidade e rota | N1 a N5 | — | Confirma ou diverge | — |
 | Escolha do fármaco | Sugere por cenário | — | **Decide e prescreve** | — |
 | Dúvidas no WhatsApp | — | Só FAQ aprovado; clínica vai à equipe | Responde dúvida clínica | Suporte, logística |

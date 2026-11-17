@@ -23,7 +23,7 @@ const refs: Ref[] = [
   ["B6", "Protocolo", "Monitoramento e resposta", null, null, "avaliarRetorno: perda %, adesão, resposta insuficiente"],
   ["B7", "Protocolo", "Eventos adversos e sinais de alerta", null, null, "EVENTOS + triarTexto (determinístico, antes do LLM)"],
   ["B8", "Protocolo", "Manutenção e descontinuação", null, null, "OBESIDADE_CONTROLADA; plano de descontinuação no retorno", "parcial"],
-  ["B9", "Protocolo", "Camada de telemedicina", null, null, "Rota consulta_sincrona; teleconsulta; presencial ≤ 180 dias"],
+  ["B9", "Protocolo", "Camada de telessaúde", null, null, "Rota consulta_sincrona; teleconsulta; presencial quando indicada ou pedida"],
   // ABESO 2026 — recomendações transcritas no protocolo v0
   ["ABESO R1", "ABESO 2026", "Mudança de estilo de vida sempre associada ao tratamento farmacológico", "I", "A", "plano_multidisciplinar obrigatório"],
   ["ABESO R2", "ABESO 2026", "Aconselhamento nutricional para padrão cardiometabolicamente saudável", "I", "B", "Plano nutricional; check-in de proteína"],
@@ -43,7 +43,8 @@ const refs: Ref[] = [
   ["ABESO R31", "ABESO 2026", "Off-label aceitos (topiramato, bupropiona, lisdexanfetamina, metformina)", null, null, "v1 sem off-label", "fora_escopo_v1"],
   ["ABESO R32", "ABESO 2026", "Não usar formulações manipuladas", "III", null, "Lista fechada; flag GLP1_SEM_RECEITA"],
   // Normas
-  ["CFM 2.314/2022", "CFM", "Telemedicina: TCLE; presencial ≤ 180 dias em doença crônica (art. 6º, §2º)", null, null, "Consentimento telemedicina; seguimento presencial_180d; v_conformidade"],
+  ["Lei 14.510/2022", "Lei", "Telessaúde: autonomia do profissional (26-C), consentimento livre e esclarecido (26-G, I), direito de recusa e presencial quando solicitado (26-A, III)", null, null, "Consentimento telessaude; presencial indicada pelo médico ou pedida pelo paciente; v_conformidade"],
+  ["CFM 2.314/2022", "CFM", "Telemedicina: presencial ≤ 180 dias em doença crônica (art. 6º, §2º)", null, null, "Não aplicada por decisão da direção técnica (17/11/2026), com base na Lei 14.510/2022; risco de fiscalização pelo CRM registrado", "fora_escopo_v1"],
   ["CFM 2.454/2026", "CFM", "IA na medicina: apoio, supervisão humana, transparência, auditabilidade", null, null, "interacoes_ia; aviso ao paciente; avaliacoes.decisao_medica"],
   ["CFM 2.336/2023", "CFM", "Publicidade médica (nome e CRM do diretor técnico)", null, null, "Mensagens de apresentação incluem DT e CRM (configurável)"],
   ["LGPD art. 11", "LGPD", "Dados pessoais sensíveis de saúde", null, null, "Consentimento específico; RLS; dados em sa-east-1"],

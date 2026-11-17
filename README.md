@@ -9,10 +9,12 @@ Protocolo de referência: 7 critérios da OMS (2025), 9 blocos do protocolo clí
 ## Arquitetura
 
 ```
+Site boltsaude.com.br ──► Edge Function intake-site (questionário + consentimentos + opt-in)
+                                             │  mapeia respostas, isola preferência de remédio, roda o motor se completo
 Paciente (WhatsApp) ──► Meta Cloud API ──► Edge Function whatsapp-webhook
                                              │  1. alerta (regra) → urgência humana
-                                             │  2. consentimentos LGPD + TCLE + ciência de IA
-                                             │  3. questionário conversacional (+ IA só para interpretar)
+                                             │  2. consentimento de telessaúde e IA, se o site não coletou
+                                             │  3. complemento só do que faltou (+ IA só para interpretar)
                                              │  4. motor de regras N1–N6 → avaliação + tarefa na fila
                                              ▼
                                    Postgres (Supabase, São Paulo) · schema clinica · RLS
@@ -20,13 +22,15 @@ Paciente (WhatsApp) ──► Meta Cloud API ──► Edge Function whatsapp-we
 Médico / equipe ──► console/index.html ──────┤  fila por prioridade e SLA, decisão assinada,
                      (supabase-js + RLS)     │  chat com o paciente, vídeo embutido, conformidade
                                              │
-pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento, presencial ≤ 180 d
+pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento, presencial quando indicada
 ```
 
 | Pasta | Conteúdo |
 |---|---|
 | `supabase/functions/_shared/engine.ts` | Motor de regras (avaliação inicial, retorno, triagem de alerta, titulação) |
 | `supabase/functions/_shared/questionarios.ts` | Questionários (triagem inicial e check-in semanal) e interpretação de respostas |
+| `supabase/functions/intake-site` | Entrada pelo questionário do site (contrato em `docs/INTEGRACAO_SITE.md`) |
+| `supabase/functions/_shared/mapa-site.ts` | De-para dos campos do site para o motor (ajustar ao schema real) |
 | `supabase/functions/whatsapp-webhook` | Conversa, máquina de estados, integração com o motor |
 | `supabase/functions/teleconsulta` | Cria sala (Daily ou Jitsi para dev), registra atendimento, envia link |
 | `supabase/functions/agendador` | Seguimentos, retenção e consulta presencial |
@@ -44,12 +48,17 @@ supabase link --project-ref <ref>
 supabase db push                           # aplica as migrations
 supabase functions deploy whatsapp-webhook --no-verify-jwt
 supabase functions deploy agendador --no-verify-jwt
+supabase functions deploy intake-site --no-verify-jwt
 supabase functions deploy teleconsulta painel-api
 ```
 
 Depois: expor o schema `clinica` na API (Dashboard → Settings → API → Exposed schemas), cadastrar os profissionais em `clinica.profissionais` vinculados a usuários do Auth, rodar `supabase/cron.sql` e seguir `docs/WHATSAPP_SETUP.md`.
 
-## Próximas entregas (fora do v0.1)
+## Versões
+
+Ver `docs/ROADMAP.md`.
+
+## Próximas entregas (fora do v0.2)
 
 1. Integração com a plataforma de prescrição (Memed ou Nexodata) e com a farmácia parceira.
 2. Jornadas próprias de nutrição, psicologia e educação física (questionários, agenda e conteúdo).

@@ -1,0 +1,36 @@
+// Passos de fluxo compartilhados entre o webhook do WhatsApp e a entrada pelo site.
+import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
+import { horasDepois } from "./db.ts";
+import { avaliarInicial, type Respostas } from "./engine.ts";
+
+const TIPO_TAREFA: Record<string, string> = {
+  urgencia: "urgencia", consulta_sincrona: "teleconsulta", revisao_assincrona: "revisao_assincrona",
+  bloqueado: "revisao_assincrona", nao_elegivel: "revisao_assincrona",
+};
+
+/** Roda o motor (N1–N6), grava a avaliação, abre a tarefa na fila e devolve a mensagem ao paciente. */
+// deno-lint-ignore no-explicit-any
+export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>, pacienteId: string, respostaId: string, respostas: Record<string, unknown>) {
+  const r = avaliarInicial(respostas as unknown as Respostas);
+  await s.from("respostas_questionario").update({ status: "concluido", concluido_em: new Date().toISOString(), escores: r.escores, respostas }).eq("id", respostaId);
+  await s.from("medidas").insert({ paciente_id: pacienteId, tipo: "peso", valor: respostas.peso_kg, unidade: "kg" });
+  if (respostas.cintura_cm) await s.from("medidas").insert({ paciente_id: pacienteId, tipo: "cintura", valor: respostas.cintura_cm, unidade: "cm" });
+  const { data: av } = await s.from("avaliacoes").insert({
+    paciente_id: pacienteId, resposta_id: respostaId, tipo: "inicial", versao_protocolo: r.versao_protocolo, imc: r.imc,
+    rota: r.rota, prioridade: r.prioridade, nos: r.nos, flags: r.flags, escores: r.escores, cenarios: r.cenarios,
+    sugestao_para_medico: r.sugestao_para_medico, plano_multidisciplinar: r.plano_multidisciplinar,
+  }).select().single();
+  await s.from("tarefas").insert({
+    paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
+    descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}`,
+  });
+  await s.from("pacientes").update({ etapa: r.rota === "consulta_sincrona" ? "consulta_agendada" : "aguardando_medico", sexo: respostas.sexo ?? null }).eq("id", pacienteId);
+
+  // Nenhuma mensagem promete medicamento nem confirma elegibilidade: quem decide é o médico.
+  const msg = r.rota === "consulta_sincrona"
+    ? "Obrigado! Pelas suas respostas, o próximo passo é uma consulta por vídeo com um médico da equipe. Vamos te enviar opções de horário por aqui em até 24 horas."
+    : r.rota === "urgencia"
+    ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
+    : "Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui, em geral em até 24 horas. Se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui.";
+  return { resultado: r, avaliacaoId: av.id as string, msg };
+}

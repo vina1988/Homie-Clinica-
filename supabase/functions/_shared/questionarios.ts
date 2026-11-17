@@ -171,9 +171,18 @@ export function condicaoOk(item: Item, resp: Record<string, unknown>): boolean {
     return true;
   });
 }
+/** Próximo item aplicável e ainda não respondido (respostas vindas do site já contam como respondidas). */
 export function proximoItem(q: Questionario, indiceAtual: number, resp: Record<string, unknown>): number {
-  for (let i = indiceAtual + 1; i < q.itens.length; i++) if (condicaoOk(q.itens[i], resp)) return i;
+  for (let i = indiceAtual + 1; i < q.itens.length; i++) {
+    const it = q.itens[i];
+    if (condicaoOk(it, resp) && getCampo(resp, it.campo) === undefined) return i;
+  }
   return -1;
+}
+
+/** Itens obrigatórios que o site não coletou (vão para o complemento no WhatsApp). */
+export function itensFaltantes(q: Questionario, resp: Record<string, unknown>): Item[] {
+  return q.itens.filter((it) => !it.opcional && condicaoOk(it, resp) && getCampo(resp, it.campo) === undefined);
 }
 
 /** Interpretação determinística; retorna undefined se não entender (aí entra o LLM). */

@@ -66,11 +66,13 @@ test("DCV → semaglutida primeira escolha", () => {
   assert.equal(r.sugestao_para_medico!.farmacos_primeira_escolha[0], "semaglutida 2,4 mg");
 });
 
-test("Retorno: resposta insuficiente e presencial 180d", () => {
+test("Retorno: resposta insuficiente; presencial só quando indicado pelo médico", () => {
   const r = avaliarRetorno({ peso_inicial_kg: 100, peso_atual_kg: 97, semanas_tratamento: 20, semanas_na_dose_eficaz: 12,
-    doses_previstas: 20, doses_aplicadas: 19, eventos: [], dias_desde_ultima_presencial: 170 });
+    doses_previstas: 20, doses_aplicadas: 19, eventos: [], dias_desde_ultima_presencial: 400 });
   assert.ok(r.acoes.some((a) => a.codigo === "RESPOSTA_INSUFICIENTE"));
-  assert.ok(r.acoes.some((a) => a.codigo === "PRESENCIAL_180D"));
+  assert.ok(!r.acoes.some((a) => a.codigo.startsWith("PRESENCIAL")));
+  const r2 = avaliarRetorno({ peso_inicial_kg: 100, peso_atual_kg: 90, semanas_tratamento: 20, semanas_na_dose_eficaz: 4, doses_previstas: 20, doses_aplicadas: 20, eventos: [], dias_desde_ultima_presencial: null, presencial_indicada_pelo_medico: true });
+  assert.ok(r2.acoes.some((a) => a.codigo === "PRESENCIAL_INDICADA"));
   assert.equal(r.rota, "revisao_assincrona");
 });
 
@@ -104,4 +106,19 @@ test("Questionário: interpretação e condições", () => {
 
 test("Nenhum item do questionário pergunta preferência de fármaco", () => {
   assert.ok(!TRIAGEM_INICIAL.itens.some((i) => /prefer/i.test(i.texto)));
+});
+
+import { mapearSite } from "../supabase/functions/_shared/mapa-site.ts";
+import { itensFaltantes } from "../supabase/functions/_shared/questionarios.ts";
+
+test("Site: mapeia respostas, isola preferência de fármaco e lista o que falta", () => {
+  const { respostas, bloqueados } = mapearSite({ idade: "42", sexo: "Feminino", peso: "98,5", altura: "1,65", comorbidades: "has,pre_diabetes", preferencia_medicamento: "Mounjaro" });
+  assert.equal(respostas.altura_cm, 165);
+  assert.equal(respostas.peso_kg, 98.5);
+  assert.deepEqual(respostas.comorbidades, ["has", "pre_diabetes"]);
+  assert.ok(!("preferencia_medicamento" in respostas));
+  assert.equal(bloqueados.preferencia_medicamento, "Mounjaro");
+  const faltam = itensFaltantes(TRIAGEM_INICIAL, respostas).map((i) => i.id);
+  assert.ok(faltam.includes("gestante") && faltam.includes("phq9_9"));
+  assert.ok(!faltam.includes("peso") && !faltam.includes("altura"));
 });

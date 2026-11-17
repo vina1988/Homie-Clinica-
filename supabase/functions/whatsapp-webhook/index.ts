@@ -4,19 +4,22 @@
  * Ordem de decisão em cada mensagem recebida:
  *  1. Sinal de alerta (regra determinística) → urgência humana, sempre.
  *  2. Conversa em modo humano → só registra e mantém a tarefa aberta.
- *  3. Máquina de estados: consentimentos → questionário → avaliação (motor) → fila médica → acompanhamento.
+ *  3. Máquina de estados: paciente vem do questionário do site (intake-site) → consentimento do canal → complemento
+ *     só do que o site não coletou → avaliação (motor) → fila médica → acompanhamento.
  *  4. Texto livre fora de questionário → IA restrita classifica; dúvida clínica vai para a equipe.
  */
 import { db, horasDepois } from "../_shared/db.ts";
 import * as wa from "../_shared/whatsapp.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "../_shared/llm.ts";
-import { avaliarInicial, avaliarRetorno, triarTexto, EVENTOS, type Respostas } from "../_shared/engine.ts";
-import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk } from "../_shared/questionarios.ts";
+import { avaliarRetorno, triarTexto, EVENTOS } from "../_shared/engine.ts";
+import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "../_shared/questionarios.ts";
+import { registrarAvaliacaoInicial } from "../_shared/fluxo.ts";
 
 const VERIFY = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
 const DT = Deno.env.get("DIRETOR_TECNICO_APRESENTACAO") ?? "Diretor técnico: [nome], CRM-[UF] [número]";
 const TERMO_VERSAO = Deno.env.get("TERMOS_VERSAO") ?? "v0-rascunho";
 const LINK_TERMOS = Deno.env.get("LINK_TERMOS") ?? "https://boltsaude.com.br/termos";
+const LINK_QUESTIONARIO_SITE = Deno.env.get("LINK_QUESTIONARIO_SITE") ?? "https://boltsaude.com.br";
 
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number };
 
@@ -98,35 +101,42 @@ async function processar(m: Record<string, any>, contato?: Record<string, any>) 
   // 3) Máquina de estados
   switch (conv.estado) {
     case "inicio": {
-      const msg = `Olá${pac.nome ? `, ${pac.nome.split(" ")[0]}` : ""}! Aqui é a Bolt Med, programa de cuidado contínuo da obesidade com equipe médica, nutrição, psicologia e educação física.\n\n${DT}.\n\nPara começar, preciso do seu consentimento para tratar dados de saúde (LGPD, art. 11). Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê concorda?`;
-      await setEstado("consent_lgpd");
-      return enviar(wa.botoes(waId, msg, [{ id: "lgpd:s", titulo: "Concordo" }, { id: "lgpd:n", titulo: "Não concordo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
+      // Entrada única é o questionário do site. Quem chega direto ao WhatsApp é direcionado para lá.
+      const msg = `Olá! Aqui é a Bolt Med, programa de cuidado contínuo da obesidade com equipe médica, nutrição, psicologia e educação física.\n\n${DT}.\n\nPara começar, responda a avaliação inicial no site (leva poucos minutos): ${LINK_QUESTIONARIO_SITE}\n\nDepois disso, seguimos o acompanhamento por aqui.`;
+      await setEstado("aguardando_site");
+      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
     }
-    case "consent_lgpd": {
-      const ok = idInterativo === "lgpd:s" || /^(sim|concordo|aceito|ok)\b/i.test(textoLivre);
-      const nao = idInterativo === "lgpd:n" || /^(n[aã]o)\b/i.test(textoLivre);
-      if (!ok && !nao) return enviar(wa.botoes(waId, "Por favor, toque em uma das opções para continuar.", [{ id: "lgpd:s", titulo: "Concordo" }, { id: "lgpd:n", titulo: "Não concordo" }]), "reforço consentimento");
-      const evid = { wa_message_id: m.id, termos: LINK_TERMOS, em: new Date().toISOString() };
-      await s.from("consentimentos").insert([
-        { paciente_id: pac.id, tipo: "lgpd_dados_saude", versao_termo: TERMO_VERSAO, aceito: ok, evidencia: evid },
-        { paciente_id: pac.id, tipo: "uso_ia", versao_termo: TERMO_VERSAO, aceito: ok, evidencia: evid },
-        { paciente_id: pac.id, tipo: "comunicacao_whatsapp", versao_termo: TERMO_VERSAO, aceito: ok, evidencia: evid },
-      ]);
-      if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Tudo bem. Sem esse consentimento não consigo seguir com a avaliação. Se mudar de ideia, é só mandar \"oi\"."), "sem consentimento"); }
-      await s.from("pacientes").update({ etapa: "consentimento" }).eq("id", pac.id);
-      const msg = "Obrigado! Agora, o termo de atendimento por telemedicina (Res. CFM 2.314/2022): a avaliação e o acompanhamento serão feitos à distância por médicos, com consulta por vídeo quando necessário e consulta presencial pelo menos a cada 6 meses durante o tratamento. Você autoriza?";
-      await setEstado("consent_tele");
-      return enviar(wa.botoes(waId, msg, [{ id: "tele:s", titulo: "Autorizo" }, { id: "tele:n", titulo: "Não autorizo" }]), msg);
+    case "aguardando_site": {
+      const msg = `Ainda não recebi sua avaliação do site. O link é ${LINK_QUESTIONARIO_SITE}. Se tiver alguma dúvida, posso chamar a equipe.`;
+      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+    }
+    case "boas_vindas_site":
+    case "consent_canal": {
+      // Telessaúde exige consentimento livre e esclarecido (Lei 14.510/2022, art. 26-G, I); IA exige transparência (CFM 2.454/2026).
+      const { data: cons } = await s.from("consentimentos").select("tipo").eq("paciente_id", pac.id).eq("aceito", true);
+      const tem = new Set((cons ?? []).map((c: { tipo: string }) => c.tipo));
+      const falta = ["telessaude", "uso_ia"].filter((t) => !tem.has(t));
+      if (falta.length && conv.estado === "consent_canal") {
+        const ok = idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo)\b/i.test(textoLivre);
+        if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. Sem essa autorização não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
+        await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: true, evidencia: { wa_message_id: m.id } })));
+      } else if (falta.length) {
+        const msg = `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
+        await setEstado("consent_canal");
+        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo" }, { id: "canal:n", titulo: "Não autorizo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
+      }
+      const respostas = ctx.respostas ?? {};
+      const faltam = itensFaltantes(QUESTIONARIOS.triagem_inicial, respostas);
+      if (!faltam.length) {
+        const reg = await registrarAvaliacaoInicial(s, pac.id, ctx.resposta_id!, respostas);
+        await setEstado("aguardando_medico", {});
+        return enviar(wa.texto(waId, reg.msg), reg.msg);
+      }
+      return iniciarQuestionario("triagem_inicial", `Recebemos sua avaliação do site, obrigado! Faltam ${faltam.length} perguntas de segurança que o médico precisa antes de revisar.`, respostas, ctx.resposta_id);
     }
     case "sem_consentimento": {
-      await setEstado("inicio");
-      return processar({ ...m, id: `${m.id}-retry` }, contato);
-    }
-    case "consent_tele": {
-      const ok = idInterativo === "tele:s" || /^(sim|autorizo|aceito|ok)\b/i.test(textoLivre);
-      await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "telemedicina", versao_termo: TERMO_VERSAO, aceito: ok, evidencia: { wa_message_id: m.id } });
-      if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. O atendimento depende dessa autorização. Se quiser conversar com a equipe antes, responda \"equipe\"."), "sem tcle"); }
-      return iniciarQuestionario("triagem_inicial", "São cerca de 40 perguntas rápidas (8 a 10 minutos). Pode responder no seu ritmo; se parar, continuamos de onde parou.");
+      await setEstado("boas_vindas_site");
+      return enviar(wa.texto(waId, "Se quiser retomar, responda \"continuar\"."), "retomar");
     }
     case "questionario":
       return responderQuestionario();
@@ -135,15 +145,21 @@ async function processar(m: Record<string, any>, contato?: Record<string, any>) 
   }
 
   // ---------- helpers que usam o escopo da mensagem ----------
-  async function iniciarQuestionario(qid: string, intro?: string) {
+  async function iniciarQuestionario(qid: string, intro?: string, prefill: Record<string, unknown> = {}, respostaId?: string) {
     const q = QUESTIONARIOS[qid];
-    const { data: resp } = await s.from("respostas_questionario").insert({ paciente_id: pac.id, questionario_id: q.id, questionario_versao: q.versao }).select().single();
-    const novo: Ctx = { qid, idx: proximoItem(q, -1, {}), resposta_id: resp.id, respostas: {}, tentativas: 0 };
+    let rid = respostaId;
+    if (!rid) {
+      const { data: resp } = await s.from("respostas_questionario").insert({ paciente_id: pac.id, questionario_id: q.id, questionario_versao: q.versao, respostas: prefill }).select().single();
+      rid = resp.id;
+    }
+    const novo: Ctx = { qid, idx: proximoItem(q, -1, prefill), resposta_id: rid, respostas: prefill, tentativas: 0 };
+    if (novo.idx === -1) return concluirQuestionario(qid, prefill, rid);
     await setEstado("questionario", novo);
     if (qid === "triagem_inicial") await s.from("pacientes").update({ etapa: "triagem" }).eq("id", pac.id);
     if (intro) await enviar(wa.texto(waId, intro), intro);
     const item = q.itens[novo.idx!];
-    return enviar(wa.perguntar(waId, item, `1/${q.itens.filter((i) => !i.condicao).length}+`), item.texto);
+    const total = q.itens.filter((i) => condicaoOk(i, prefill) && getCampo(prefill, i.campo) === undefined).length;
+    return enviar(wa.perguntar(waId, item, `faltam ~${total}`), item.texto);
   }
 
   async function responderQuestionario() {
@@ -184,36 +200,13 @@ async function processar(m: Record<string, any>, contato?: Record<string, any>) 
     return concluirQuestionario(q.id, respostas);
   }
 
-  async function concluirQuestionario(qid: string, respostas: Record<string, unknown>) {
-    await s.from("respostas_questionario").update({ status: "concluido", concluido_em: new Date().toISOString() }).eq("id", ctx.resposta_id);
+  async function concluirQuestionario(qid: string, respostas: Record<string, unknown>, respostaId = ctx.resposta_id) {
+    await s.from("respostas_questionario").update({ status: "concluido", concluido_em: new Date().toISOString() }).eq("id", respostaId);
 
     if (qid === "triagem_inicial") {
-      const r = avaliarInicial(respostas as unknown as Respostas);
-      await s.from("respostas_questionario").update({ escores: r.escores }).eq("id", ctx.resposta_id);
-      await s.from("medidas").insert({ paciente_id: pac.id, tipo: "peso", valor: respostas.peso_kg, unidade: "kg" });
-      if (respostas.cintura_cm) await s.from("medidas").insert({ paciente_id: pac.id, tipo: "cintura", valor: respostas.cintura_cm, unidade: "cm" });
-      const { data: av } = await s.from("avaliacoes").insert({
-        paciente_id: pac.id, resposta_id: ctx.resposta_id, tipo: "inicial", versao_protocolo: r.versao_protocolo, imc: r.imc,
-        rota: r.rota, prioridade: r.prioridade, nos: r.nos, flags: r.flags, escores: r.escores, cenarios: r.cenarios,
-        sugestao_para_medico: r.sugestao_para_medico, plano_multidisciplinar: r.plano_multidisciplinar,
-      }).select().single();
-      await s.from("pacientes").update({ sexo: respostas.sexo }).eq("id", pac.id);
-
-      const tipoTarefa = { urgencia: "urgencia", consulta_sincrona: "teleconsulta", revisao_assincrona: "revisao_assincrona", bloqueado: "revisao_assincrona", nao_elegivel: "revisao_assincrona" }[r.rota];
-      await criarTarefa({ avaliacao_id: av.id, tipo: tipoTarefa, prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
-        descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}` });
-
-      const etapa = r.rota === "nao_elegivel" || r.rota === "bloqueado" ? "aguardando_medico" : r.rota === "consulta_sincrona" ? "consulta_agendada" : "aguardando_medico";
-      await s.from("pacientes").update({ etapa }).eq("id", pac.id);
+      const reg = await registrarAvaliacaoInicial(s, pac.id, respostaId!, respostas);
       await setEstado("aguardando_medico", {});
-
-      // Nenhuma mensagem promete medicamento ou elegibilidade: quem decide é o médico (e a confirmação de não elegibilidade também passa por ele).
-      const msg = r.rota === "consulta_sincrona"
-        ? "Obrigado! Pelas suas respostas, o próximo passo é uma consulta por vídeo com um médico da equipe. Vamos te enviar opções de horário por aqui em até 24 horas."
-        : r.rota === "urgencia"
-        ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
-        : "Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui, em geral em até 24 horas. Enquanto isso, se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui.";
-      return enviar(wa.texto(waId, msg), msg);
+      return enviar(wa.texto(waId, reg.msg), reg.msg);
     }
 
     if (qid === "seguimento_semanal") {
@@ -251,6 +244,10 @@ async function processar(m: Record<string, any>, contato?: Record<string, any>) 
 
   async function textoLivreForaDeQuestionario() {
     if (/^(check-?in|checkin)$/i.test(textoLivre) || idInterativo === "checkin") return iniciarQuestionario("seguimento_semanal");
+    if (/presencial/i.test(textoLivre)) {
+      await criarTarefa({ tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Paciente pediu atendimento presencial (Lei 14.510/2022, art. 26-A, III): "${textoLivre.slice(0, 200)}"` });
+      return enviar(wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");
+    }
     if (!textoLivre) return enviar(wa.texto(waId, "Recebi seu arquivo. Ele vai para o seu prontuário e a equipe será avisada."), "anexo");
     const resumo = `etapa=${pac.etapa}`;
     const c = await classificar(textoLivre, resumo);

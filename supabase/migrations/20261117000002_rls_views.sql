@@ -84,15 +84,15 @@ left join clinica.avaliacoes a on a.id = t.avaliacao_id
 where t.status in ('aberta','em_andamento')
 order by case t.prioridade when 'urgente' then 0 when 'alta' then 1 when 'normal' then 2 else 3 end, t.sla_ate nulls last;
 
--- Conformidade por paciente em tratamento (OMS C2, C3, C7; CFM 2.314/2022; LGPD art. 11)
+-- Conformidade por paciente em tratamento (OMS C2, C3, C7; Lei 14.510/2022; LGPD art. 11)
 create view clinica.v_conformidade with (security_invoker = true) as
 select p.id as paciente_id, p.nome, p.etapa, p.data_inicio_tratamento,
   exists (select 1 from clinica.consentimentos c where c.paciente_id = p.id and c.tipo = 'lgpd_dados_saude' and c.aceito) as ok_lgpd,
-  exists (select 1 from clinica.consentimentos c where c.paciente_id = p.id and c.tipo = 'telemedicina' and c.aceito) as ok_tcle_telemedicina,
+  exists (select 1 from clinica.consentimentos c where c.paciente_id = p.id and c.tipo = 'telessaude' and c.aceito) as ok_tcle_telessaude,
   exists (select 1 from clinica.consentimentos c where c.paciente_id = p.id and c.tipo = 'uso_ia' and c.aceito) as ok_ciencia_ia,
   exists (select 1 from clinica.planos_cuidado pc where pc.paciente_id = p.id and pc.dominio = 'nutricional' and pc.status = 'ativo') as ok_oms_c3_nutricao,
   exists (select 1 from clinica.planos_cuidado pc where pc.paciente_id = p.id and pc.dominio = 'fisico' and pc.status = 'ativo') as ok_oms_c3_atividade,
-  (p.ultima_presencial_em is not null and p.ultima_presencial_em >= current_date - 180) as ok_presencial_180d,
+  (not p.presencial_indicada or p.ultima_presencial_em is not null) as ok_presencial_quando_indicada,
   (select max(m.medido_em) from clinica.medidas m where m.paciente_id = p.id and m.tipo = 'peso') as ultimo_peso_em,
   ((select max(m.medido_em) from clinica.medidas m where m.paciente_id = p.id and m.tipo = 'peso') >= now() - interval '35 days') as ok_oms_c2_monitoramento
 from clinica.pacientes p

@@ -90,9 +90,9 @@ async function carregar() {
   if (vista === "conformidade") {
     const { data } = await sb.from("v_conformidade").select("*");
     const c = (v) => v ? '<span class="ok">✓</span>' : '<span class="nok">✗</span>';
-    $("#lista").innerHTML = `<b>Conformidade dos pacientes em tratamento</b><p class="muted">OMS C2/C3, CFM 2.314/2022 (presencial ≤ 180 d), LGPD art. 11, CFM 2.454/2026 (ciência de IA).</p>`;
-    $("#detalhe").innerHTML = `<table><tr><th>Paciente</th><th>LGPD</th><th>TCLE</th><th>IA</th><th>Nutrição</th><th>Atividade</th><th>Peso ≤ 35 d</th><th>Presencial ≤ 180 d</th></tr>${(data ?? []).map((p) =>
-      `<tr><td>${esc(p.nome)}</td><td>${c(p.ok_lgpd)}</td><td>${c(p.ok_tcle_telemedicina)}</td><td>${c(p.ok_ciencia_ia)}</td><td>${c(p.ok_oms_c3_nutricao)}</td><td>${c(p.ok_oms_c3_atividade)}</td><td>${c(p.ok_oms_c2_monitoramento)}</td><td>${c(p.ok_presencial_180d)}</td></tr>`).join("")}</table>`;
+    $("#lista").innerHTML = `<b>Conformidade dos pacientes em tratamento</b><p class="muted">OMS C2/C3, Lei 14.510/2022 (consentimento de telessaúde; presencial quando indicado ou pedido), LGPD art. 11, CFM 2.454/2026 (ciência de IA).</p>`;
+    $("#detalhe").innerHTML = `<table><tr><th>Paciente</th><th>LGPD</th><th>TCLE</th><th>IA</th><th>Nutrição</th><th>Atividade</th><th>Peso ≤ 35 d</th><th>Presencial (se indicada)</th></tr>${(data ?? []).map((p) =>
+      `<tr><td>${esc(p.nome)}</td><td>${c(p.ok_lgpd)}</td><td>${c(p.ok_tcle_telessaude)}</td><td>${c(p.ok_ciencia_ia)}</td><td>${c(p.ok_oms_c3_nutricao)}</td><td>${c(p.ok_oms_c3_atividade)}</td><td>${c(p.ok_oms_c2_monitoramento)}</td><td>${c(p.ok_presencial_quando_indicada)}</td></tr>`).join("")}</table>`;
   }
   if (vista === "indicadores") {
     const { data } = await sb.from("v_indicadores").select("*").single();
@@ -130,6 +130,7 @@ async function abrir(pacienteId, tarefaId) {
     <button class="btn" id="bResp">Enviar</button>
     <button class="btn sec" id="bAssumir">${conv.modo === "humano" ? "Devolver para o assistente" : "Assumir conversa"}</button>
     <button class="btn sec" id="bVideo">Iniciar teleconsulta agora</button>
+    ${["medico","diretor_tecnico"].includes(eu.papel) ? '<button class="btn sec" id="bPres">Indicar presencial</button>' : ""}
     <div id="video"></div>
     ${ehMedico && av && !av.revisada_em ? `
     <h3>Decisão médica</h3>
@@ -146,6 +147,7 @@ async function abrir(pacienteId, tarefaId) {
     const r = await fn("teleconsulta", { paciente_id: pacienteId, tarefa_id: tarefaId });
     if (r.sala_medico) $("#video").innerHTML = `<iframe allow="camera; microphone; fullscreen; display-capture" src="${esc(r.sala_medico)}"></iframe>`;
   };
+  if ($("#bPres")) $("#bPres").onclick = async () => { await fn("painel-api/presencial", { paciente_id: pacienteId, indicar: true }); alert("Presencial indicada; a equipe agenda."); };
   if ($("#bDec")) $("#bDec").onclick = async () => {
     const r = await fn("painel-api/decidir", { avaliacao_id: av.id, tarefa_id: tarefaId, decisao: $("#dec").value, concordancia: $("#conc").value, justificativa: $("#just").value || null,
       atendimento: { conduta: $("#cond").value, cid10: $("#cid").value ? $("#cid").value.split(",").map((s) => s.trim()) : null } });

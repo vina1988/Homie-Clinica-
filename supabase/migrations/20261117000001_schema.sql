@@ -1,5 +1,5 @@
 -- Bolt Med Brasil · Jornada clínica · schema v0.1 (17/11/2026)
--- Dados de saúde: LGPD art. 11. Prontuário: Res. CFM 1.821/2007 (guarda) e 2.314/2022 (telemedicina).
+-- Dados de saúde: LGPD art. 11. Prontuário: Res. CFM 1.821/2007 (guarda). Telessaúde: Lei 14.510/2022.
 -- IA auditável: Res. CFM 2.454/2026.
 
 create extension if not exists pgcrypto;
@@ -17,7 +17,7 @@ create type clinica.status_tarefa as enum ('aberta','em_andamento','concluida','
 create type clinica.status_receita as enum ('rascunho','assinada','enviada_farmacia','dispensada','cancelada');
 create type clinica.gravidade as enum ('leve','moderado','grave','sinal_alerta');
 create type clinica.autor as enum ('paciente','ia','sistema','profissional');
-create type clinica.tipo_consentimento as enum ('lgpd_dados_saude','telemedicina','uso_ia','comunicacao_whatsapp','pesquisa_dados_anonimizados');
+create type clinica.tipo_consentimento as enum ('lgpd_dados_saude','telessaude','uso_ia','comunicacao_whatsapp','pesquisa_dados_anonimizados');
 
 -- ---------- Pessoas ----------
 create table clinica.profissionais (
@@ -47,7 +47,8 @@ create table clinica.pacientes (
   etapa clinica.etapa not null default 'novo',
   medico_responsavel uuid references clinica.profissionais(id),
   data_inicio_tratamento date,
-  ultima_presencial_em date,              -- CFM 2.314/2022: ≤ 180 dias em doença crônica
+  ultima_presencial_em date,
+  presencial_indicada boolean not null default false, -- indicação do médico (Lei 14.510/2022, art. 26-C) ou pedido do paciente (art. 26-A, III)
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -145,7 +146,7 @@ create table clinica.tarefas (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references clinica.pacientes(id) on delete cascade,
   avaliacao_id uuid references clinica.avaliacoes(id),
-  tipo text not null check (tipo in ('revisao_assincrona','teleconsulta','urgencia','evento_adverso','retorno','renovacao_receita','presencial_180d','escalonamento_conversa','nutricao','psicologia','educacao_fisica')),
+  tipo text not null check (tipo in ('revisao_assincrona','teleconsulta','urgencia','evento_adverso','retorno','renovacao_receita','presencial','escalonamento_conversa','nutricao','psicologia','educacao_fisica')),
   dominio clinica.dominio not null default 'medico',
   prioridade clinica.prioridade not null default 'normal',
   sla_ate timestamptz,
@@ -262,7 +263,7 @@ create table clinica.planos_cuidado (
 create table clinica.seguimentos (
   id uuid primary key default gen_random_uuid(),
   paciente_id uuid not null references clinica.pacientes(id) on delete cascade,
-  tipo text not null check (tipo in ('checkin_semanal','retorno_medico','presencial_180d','renovacao_receita','conteudo_educativo','reengajamento','nutricao','psicologia','educacao_fisica')),
+  tipo text not null check (tipo in ('checkin_semanal','retorno_medico','presencial','renovacao_receita','conteudo_educativo','reengajamento','nutricao','psicologia','educacao_fisica')),
   agendado_para timestamptz not null,
   template_wa text,
   questionario_id text,
@@ -332,9 +333,9 @@ begin
     raise exception 'Somente médico ativo pode emitir receita';
   end if;
   if new.status in ('assinada','enviada_farmacia') then
-    if not exists (select 1 from clinica.consentimentos c where c.paciente_id = new.paciente_id and c.tipo = 'telemedicina' and c.aceito)
+    if not exists (select 1 from clinica.consentimentos c where c.paciente_id = new.paciente_id and c.tipo = 'telessaude' and c.aceito)
        or not exists (select 1 from clinica.consentimentos c where c.paciente_id = new.paciente_id and c.tipo = 'lgpd_dados_saude' and c.aceito) then
-      raise exception 'Consentimentos de telemedicina e LGPD são obrigatórios antes da receita';
+      raise exception 'Consentimentos de telessaúde (Lei 14.510/2022) e LGPD são obrigatórios antes da receita';
     end if;
     if new.assinada_em is null then new.assinada_em = now(); end if;
   end if;
