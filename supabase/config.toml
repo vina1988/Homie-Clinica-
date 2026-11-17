@@ -1,0 +1,17 @@
+# Configuração mínima para a CLI do Supabase (publicação das funções). O banco é gerido pelas migrations.
+project_id = "homie-clinica"
+
+[functions.prototipo]
+verify_jwt = false
+[functions.kanban]
+verify_jwt = false
+[functions.prontuario]
+verify_jwt = false
+[functions.seguimento]
+verify_jwt = false
+[functions.whatsapp-webhook]
+verify_jwt = false
+[functions.intake-site]
+verify_jwt = false
+[functions.agendador]
+verify_jwt = false
