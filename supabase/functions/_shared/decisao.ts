@@ -72,7 +72,7 @@ export async function registrarDecisao(s: SupabaseClient<any, any, any>, prof: {
   const texto = MSG_DECISAO[b.decisao] ?? "O médico revisou sua avaliação.";
   const { data: dp } = await s.from("pacientes").select("*").eq("id", av.paciente_id).single();
   const pedeDados = !!receitaId && faltantes(dp ?? {}).length > 0;
-  const corpo = `${texto}${pedeDados ? "\n\nPara emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço de entrega. Leva 1 minuto." : ""}\n\n— ${prof.nome}`;
+  const corpo = `${texto}${pedeDados ? "\n\nPara emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço. Leva 1 minuto." : ""}\n\n— ${prof.nome}`;
   const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(pac!.wa_id, corpo, pedeDados ? [{ id: "dados:iniciar", titulo: "Enviar meus dados" }, { id: "menu", titulo: "Menu" }] : [{ id: "menu", titulo: "Menu" }]) : await wa.template(pac!.wa_id, "resultado_avaliacao");
   await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
   await s.from("conversas").update({ estado: "acompanhamento", contexto: {} }).eq("id", conv!.id);

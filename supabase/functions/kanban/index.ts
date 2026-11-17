@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
       return error ? json({ erro: error.message }, 400) : json({ respostas: data });
     }
     if (b.acao === "resposta_salvar") {
-      const campos = ["tipo", "categoria", "volume", "titulo", "pergunta", "palavras_chave", "texto", "canal", "clinico", "observacao"];
+      const campos = ["tipo", "categoria", "volume", "titulo", "pergunta", "palavras_chave", "texto", "canal", "clinico", "observacao", "escopo"];
       const reg: Record<string, unknown> = { id: String(b.id || "").trim() };
       for (const c of campos) if (b[c] !== undefined) reg[c] = b[c];
       if (!/^[a-z0-9_]{3,40}$/.test(reg.id as string)) return json({ erro: "id inválido (use letras minúsculas, números e _)" }, 400);

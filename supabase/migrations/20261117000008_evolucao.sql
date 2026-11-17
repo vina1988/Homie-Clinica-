@@ -211,6 +211,9 @@ declare n int;
 begin
   n := clinica.semear_demo();
   perform clinica.semear_series_demo();
+  -- metade dos pacientes de demonstração vem do parceiro, para testar o filtro por origem
+  update clinica.pacientes set canal = 'bolt', encaminhado_em = created_at
+   where wa_id like '5500099%' and (('x' || substr(md5(wa_id), 1, 2))::bit(8)::int % 2) = 0;
   return n;
 end $$;
 revoke all on function clinica.semear_demo_completo() from public, anon, authenticated;

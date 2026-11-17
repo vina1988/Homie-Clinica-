@@ -15,7 +15,7 @@ export const MENU = {
     { id: "m:checkin", titulo: "Check-in", descricao: "Peso, dose, efeitos, proteína, treino" },
     { id: "m:agendar", titulo: "Agendar consulta", descricao: "Médico, nutrição ou psicologia" },
     { id: "m:sintoma", titulo: "Sintoma ou efeito", descricao: "Contar algo que você está sentindo" },
-    { id: "m:receita", titulo: "Receita e entrega", descricao: "Validade, renovação e pedido" },
+    { id: "m:receita", titulo: "Receita", descricao: "Validade, renovação e onde comprar" },
     { id: "m:aprender", titulo: "Aprender", descricao: "Dicas da sua fase do tratamento" },
     { id: "m:evolucao", titulo: "Minha evolução", descricao: "Peso e marcos" },
     { id: "m:arquivos", titulo: "Enviar exame ou foto", descricao: "Exames, foto da balança, fotos de progresso" },
@@ -125,9 +125,9 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   }
 
   if (id === "m:receita") {
-    const { data: rx } = await s.from("receitas").select("farmaco, status, assinada_em, validade_dias, farmacia_parceira").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: rx } = await s.from("receitas").select("farmaco, status, assinada_em, validade_dias").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
     const msg = rx
-      ? `Sua receita está *${rx.status.replace("_", " ")}*${rx.assinada_em ? `, válida até ${new Date(new Date(rx.assinada_em).getTime() + rx.validade_dias * 86400000).toLocaleDateString("pt-BR")}` : ""}.${rx.farmacia_parceira ? ` Farmácia: ${rx.farmacia_parceira}.` : ""} A renovação é feita pelo médico, depois de revisar seu acompanhamento.`
+      ? `Sua receita está *${rx.status.replace("_", " ")}*${rx.assinada_em ? `, válida até ${new Date(new Date(rx.assinada_em).getTime() + rx.validade_dias * 86400000).toLocaleDateString("pt-BR")}` : ""}. Ela pode ser usada na farmácia de sua escolha. A renovação é feita pelo médico, depois de revisar seu acompanhamento.`
       : "Você ainda não tem receita emitida. Ela sai depois da avaliação médica, se houver indicação.";
     return enviar(wa.botoes(waId, msg, VOLTAR), "receita");
   }

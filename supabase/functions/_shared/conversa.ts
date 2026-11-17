@@ -75,7 +75,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (inicio) {
       const l = pend();
       if (!l.length) { await setEstado("acompanhamento", {}); return enviar(wa.texto(waId, "Seus dados para a receita já estão completos. Obrigado!"), "dados completos"); }
-      return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só na receita e na entrega.\n\n");
+      return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só para emitir sua receita.\n\n");
     }
     const campo = String(ctx.campo ?? ""); const v = textoLivre.trim();
     const upd: Record<string, unknown> = {};
@@ -430,7 +430,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const tipo = c.intencao === "efeito_colateral" ? "evento_adverso" : "escalonamento_conversa";
     await criarTarefa({ tipo, prioridade: c.intencao === "efeito_colateral" ? "alta" : "normal", sla_ate: horasDepois(c.intencao === "efeito_colateral" ? 4 : 8), descricao: c.resumo_para_equipe });
     const msg = c.intencao === "logistica_entrega"
-      ? "Encaminhei sua pergunta sobre a entrega para o suporte, que responde por aqui."
+      ? "A compra e a entrega do medicamento são combinadas com a farmácia onde você comprou. Registrei sua pergunta: se o atraso puder afetar a próxima aplicação, a equipe orienta por aqui."
       : "Encaminhei sua mensagem para a equipe clínica, que responde por aqui. Se for algo urgente (dor forte, vômitos que não param, desmaio), procure o pronto-socorro ou ligue 192.";
     return enviar(wa.texto(waId, msg), msg);
   }

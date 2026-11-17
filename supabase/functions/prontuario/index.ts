@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
     if (b.acao === "pedir_dados") {
       const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
-      const texto = "Para emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço de entrega. Leva 1 minuto.";
+      const texto = "Para emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço. Leva 1 minuto.";
       wa.caixaSaida.length = 0;
       const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(p!.wa_id, texto, [{ id: "dados:iniciar", titulo: "Enviar meus dados" }]) : await wa.template(p!.wa_id, "dados_receita");
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
