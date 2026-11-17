@@ -44,7 +44,7 @@ pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento
 
 ## Protótipo (sem Meta)
 
-Abra `prototipo/index.html` no navegador e informe o token do protótipo no topo (ele não fica no código). Aba **Kanban do funil**: cada paciente é um card, agrupado por estágio de tratamento ou de engajamento (`clinica.v_kanban`), com a próxima melhor ação para a equipe. A página simula o site, o celular do paciente e o painel do médico, falando com o banco real pela função `prototipo` (só números de teste 55000…, nunca enviados à Meta). O token fica em `clinica.prototipo_config`; troque-o com `update clinica.prototipo_config set token = encode(extensions.gen_random_bytes(18),'hex')`.
+Abra `prototipo/index.html` no navegador e informe o token do protótipo no menu lateral (ele não fica no código). O console tem Início (KPIs e prioridades), Tarefas (fila com SLA e decisão médica), Pacientes (tabela ordenável), Kanban, Alertas clínicos, Reengajamento, ficha com gráfico de evolução e o Simulador do site + WhatsApp. O HTML é gerado de `prototipo/console.template.html`. Aba **Kanban do funil**: cada paciente é um card, agrupado por estágio de tratamento ou de engajamento (`clinica.v_kanban`), com a próxima melhor ação para a equipe. A página simula o site, o celular do paciente e o painel do médico, falando com o banco real pela função `prototipo` (só números de teste 55000…, nunca enviados à Meta). O token fica em `clinica.prototipo_config`; troque-o com `update clinica.prototipo_config set token = encode(extensions.gen_random_bytes(18),'hex')`.
 
 ## Rodar
 

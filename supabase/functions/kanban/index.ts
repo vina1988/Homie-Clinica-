@@ -4,7 +4,12 @@
  *  listar                                   → cards (clinica.v_kanban)
  *  reengajar { paciente_id, texto? }        → mensagem de reengajamento no WhatsApp (template fora da janela de 24 h)
  *  mover     { paciente_id, para, motivo }  → muda a etapa (só pausado, encerrado, manutencao, em_tratamento), com motivo e trilha
- *  semear                                   → recria os pacientes de demonstração
+ *  semear                                   → recria os pacientes de demonstração (com séries semanais)
+ *  tarefas   { status? }                    → lista operacional (clinica.v_tarefas)
+ *  concluir  { tarefa_id, resolucao }       → conclui tarefa operacional (não clínica) com registro
+ *  serie     { paciente_id }                → série de peso, humor, doses, sintomas e marcos (gráfico da ficha)
+ *  mensagens { paciente_id }                → histórico da conversa no WhatsApp
+ *  responder { paciente_id, texto }         → mensagem da equipe ao paciente (dentro da janela de 24 h)
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -72,8 +77,45 @@ Deno.serve(async (req) => {
     }
 
     if (b.acao === "semear") {
-      const { data, error } = await s.rpc("semear_demo");
+      const { data, error } = await s.rpc("semear_demo_completo");
       return error ? json({ erro: error.message }, 400) : json({ ok: true, pacientes: data });
+    }
+    if (b.acao === "tarefas") {
+      const { data, error } = await s.from("v_tarefas").select("*").limit(1000);
+      return error ? json({ erro: error.message }, 400) : json({ tarefas: data });
+    }
+
+    if (b.acao === "concluir") {
+      const { data: t } = await s.from("tarefas").select("id, tipo, paciente_id").eq("id", b.tarefa_id).single();
+      if (["revisao_assincrona", "teleconsulta"].includes(t!.tipo)) return json({ erro: "Esta tarefa é concluída pela decisão médica assinada, não por aqui." }, 400);
+      if (!b.resolucao || String(b.resolucao).trim().length < 5) return json({ erro: "Descreva o que foi feito (fica no registro)." }, 400);
+      await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString(), resolucao: { texto: b.resolucao } }).eq("id", t!.id);
+      await s.from("auditoria").insert({ acao: "TAREFA_CONCLUIDA", tabela: "tarefas", registro_id: t!.id, dados: { resolucao: b.resolucao } });
+      return json({ ok: true });
+    }
+
+    if (b.acao === "serie") {
+      const { data, error } = await s.rpc("serie_paciente", { pid: b.paciente_id });
+      return error ? json({ erro: error.message }, 400) : json(data);
+    }
+
+    if (b.acao === "mensagens") {
+      const { data: conv } = await s.from("conversas").select("id, estado, modo, ultima_entrada_em").eq("paciente_id", b.paciente_id).maybeSingle();
+      if (!conv) return json({ mensagens: [] });
+      const { data } = await s.from("mensagens").select("direcao, autor, conteudo, created_at").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(60);
+      return json({ conversa: conv, mensagens: (data ?? []).reverse() });
+    }
+
+    if (b.acao === "responder") {
+      const texto = String(b.texto ?? "").trim();
+      if (!texto) return json({ erro: "mensagem vazia" }, 400);
+      const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
+      const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
+      if (!dentro) return json({ erro: "Fora da janela de 24 h do WhatsApp: use o reengajamento (template aprovado)." }, 400);
+      const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", wa_message_id: r.id, conteudo: texto, payload: { type: "text", text: { body: texto } }, tipo: "text" });
+      return json({ ok: true, erro: r.erro });
     }
     return json({ erro: "ação desconhecida" }, 400);
   } catch (e) {

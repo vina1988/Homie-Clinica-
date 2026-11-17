@@ -11,7 +11,7 @@
 import { db, horasDepois } from "./db.ts";
 import * as wa from "./whatsapp.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
-import { avaliarRetorno, triarTexto, EVENTOS } from "./engine.ts";
+import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
@@ -210,16 +210,33 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const semanas = Math.max(1, Math.round((Date.now() - inicio.getTime()) / (7 * 86400000)));
       const { count: doses } = await s.from("doses").select("id", { count: "exact", head: true }).eq("paciente_id", pac.id);
       if (respostas.dose_aplicada) await s.from("doses").insert({ paciente_id: pac.id, dose_mg: 0, fonte: "checkin" }); // dose exata vem da receita vigente
+      // série de peso: menor peso (nadir) e ritmo das últimas ~4 semanas
+      const { data: serie } = await s.from("medidas").select("valor, medido_em").eq("paciente_id", pac.id).eq("tipo", "peso").order("medido_em");
+      const atual = Number(respostas.peso_kg);
+      const nadir = Math.min(...(serie ?? []).map((m) => Number(m.valor)));
+      const reganho = (serie?.length ?? 0) > 2 && nadir > 0 ? Math.round(((atual - nadir) / nadir) * 1000) / 10 : 0;
+      const ref = [...(serie ?? [])].reverse().find((m) => Date.now() - new Date(m.medido_em).getTime() >= 21 * 86400000);
+      const semRef = ref ? (Date.now() - new Date(ref.medido_em).getTime()) / (7 * 86400000) : 0;
+      const ritmo = ref && semRef > 0 ? Math.round((((Number(ref.valor) - atual) / Number(ref.valor)) * 100 / semRef) * 10) / 10 : undefined;
+      // sintomas gastrointestinais nas 2 semanas anteriores (para persistência)
+      const { data: evAnt } = await s.from("eventos_adversos").select("codigo, created_at").eq("paciente_id", pac.id).gte("created_at", new Date(Date.now() - 20 * 86400000).toISOString()).in("codigo", SINTOMAS_GI);
+      const semanasAnt = new Set((evAnt ?? []).map((e) => Math.floor((Date.now() - new Date(e.created_at).getTime()) / (7 * 86400000)))).size;
+      const eventosAgora = (respostas.eventos as string[]) ?? [];
+      const giAgora = eventosAgora.some((e) => SINTOMAS_GI.includes(e));
+      const intensidade = respostas.intensidade_sintomas as 1 | 2 | 3 | undefined;
       const ultimaPres = pac.ultima_presencial_em ? Math.round((Date.now() - new Date(pac.ultima_presencial_em).getTime()) / 86400000) : null;
       const rr = avaliarRetorno({
         peso_inicial_kg: Number(prim?.valor ?? respostas.peso_kg), peso_atual_kg: Number(respostas.peso_kg),
         semanas_tratamento: semanas, semanas_na_dose_eficaz: Math.max(0, semanas - 16), // aproximação até integrar a receita
         doses_previstas: semanas, doses_aplicadas: (doses ?? 0) + (respostas.dose_aplicada ? 1 : 0),
-        eventos: (respostas.eventos as string[]) ?? [], dias_desde_ultima_presencial: ultimaPres,
+        eventos: eventosAgora, dias_desde_ultima_presencial: ultimaPres,
+        reganho_pct_nadir: reganho, perda_semanal_pct_ultimas_4s: ritmo, intensidade_sintomas: intensidade,
+        semanas_com_sintoma_gi: giAgora ? semanasAnt + 1 : 0, em_pausa: pac.etapa === "pausado",
       });
       for (const e of (respostas.eventos as string[]) ?? []) {
         const ev = EVENTOS[e]; if (!ev) continue;
-        await s.from("eventos_adversos").insert({ paciente_id: pac.id, codigo: e, gravidade: ev.gravidade, conduta: ev.conduta, notificar_vigimed: ["grave", "sinal_alerta"].includes(ev.gravidade) });
+        const grav = ev.gravidade === "leve" && intensidade === 3 ? "moderado" : ev.gravidade;
+        await s.from("eventos_adversos").insert({ paciente_id: pac.id, codigo: e, gravidade: grav, conduta: ev.conduta, intensidade: intensidade ?? null, notificar_vigimed: ["grave", "sinal_alerta"].includes(ev.gravidade) });
       }
       await s.from("seguimentos").update({ status: "respondido", respondido_em: new Date().toISOString() }).eq("paciente_id", pac.id).eq("tipo", "checkin_semanal").eq("status", "enviado");
       await s.from("engajamento").insert({ paciente_id: pac.id, evento: "checkin_respondido", pontos: 10, metadata: { perda_pct: rr.perda_pct } });

@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolt Med · Console clínico</title>
+<style>
+  :root { --bg:#f3f5f7; --card:#fff; --ink:#18212b; --muted:#5f6b78; --line:#e3e7ec; --accent:#0f6e5c; --accent2:#e6f2ef; --side:#0f2a26; --side2:#17403a;
+          --wa:#075e54; --wabg:#efeae2; --out:#d9fdd3; --urg:#c0261b; --alta:#b54708; --norm:#175cd3; --baixa:#667085; --ok:#067647; }
+  [hidden] { display:none !important }
+  * { box-sizing:border-box } body { margin:0; font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink) }
+  .app { display:grid; grid-template-columns: 224px 1fr; height:100vh }
+  /* menu lateral */
+  nav.side { background:var(--side); color:#cfe3de; display:flex; flex-direction:column; padding:14px 10px; gap:2px }
+  nav.side .marca { color:#fff; font-weight:700; font-size:15px; padding:4px 10px 14px } nav.side .marca small { display:block; font-weight:400; color:#8fb5ad; font-size:11px }
+  nav.side a { display:flex; align-items:center; gap:10px; color:#cfe3de; text-decoration:none; padding:8px 10px; border-radius:8px; font-size:13.5px }
+  nav.side a:hover { background:var(--side2) } nav.side a.on { background:#1f5a50; color:#fff; font-weight:600 }
+  nav.side a .ic { width:18px; text-align:center; opacity:.9 } nav.side a .badge { margin-left:auto; background:#e8f3f0; color:var(--side); border-radius:99px; font-size:11px; padding:0 7px; font-weight:700 }
+  nav.side a .badge.r { background:#fda29b; color:#55160c }
+  nav.side .grupo { font-size:10.5px; text-transform:uppercase; letter-spacing:.06em; color:#7fa59d; padding:12px 10px 4px }
+  nav.side .rodape { margin-top:auto; font-size:11px; color:#8fb5ad; padding:8px 10px } nav.side .rodape input { width:100%; margin-top:4px; background:#0b201d; border:1px solid #2c5a52; color:#fff; padding:6px; border-radius:6px; font:inherit }
+  /* conteúdo */
+  .main { overflow:auto; display:flex; flex-direction:column }
+  .topo { display:flex; align-items:center; gap:12px; padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:3 }
+  .topo h1 { font-size:16px; margin:0 } .topo .acoes { margin-left:auto; display:flex; gap:8px; align-items:center }
+  .busca { width:280px } .pag { padding:16px 20px; flex:1 }
+  input, select, textarea { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:7px; background:#fff; color:var(--ink) }
+  textarea { width:100% } label { display:block; font-size:12px; color:var(--muted); margin-top:8px }
+  button { font:inherit; cursor:pointer } .btn { background:var(--accent); color:#fff; border:0; padding:7px 12px; border-radius:7px }
+  .btn.sec { background:#fff; color:var(--accent); border:1px solid #b9d6cf } .btn.sm { padding:4px 9px; font-size:12px } .btn.w { width:100%; margin-top:10px }
+  .btn:disabled { opacity:.5; cursor:default }
+  .muted { color:var(--muted); font-size:12px } .erro { color:var(--urg); font-size:12px; margin-top:6px; white-space:pre-wrap } .okmsg { color:var(--ok); font-size:12px; margin-top:6px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px }
+  h2 { font-size:14px; margin:0 0 8px } h3 { font-size:13px; margin:14px 0 6px }
+  /* KPIs */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:10px; margin-bottom:14px }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer } .kpi:hover { border-color:#b9d6cf }
+  .kpi b { display:block; font-size:22px } .kpi span { color:var(--muted); font-size:12px } .kpi.r b { color:var(--urg) } .kpi.a b { color:var(--alta) }
+  .duas { display:grid; grid-template-columns: 1.2fr 1fr; gap:14px }
+  /* tabelas */
+  .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px }
+  .filtros .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }
+  .filtros .seg button { border:0; background:none; padding:5px 10px; font-size:12px; color:var(--muted) } .filtros .seg button.on { background:var(--accent2); color:var(--accent); font-weight:600 }
+  table.lista { width:100%; border-collapse:separate; border-spacing:0; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:12.5px }
+  table.lista th { text-align:left; font-weight:600; color:var(--muted); font-size:11.5px; padding:8px 10px; background:#f8fafb; border-bottom:1px solid var(--line); cursor:pointer; white-space:nowrap; position:sticky; top:0 }
+  table.lista th.ord::after { content:" ▾" } table.lista th.ord.asc::after { content:" ▴" }
+  table.lista td { padding:8px 10px; border-bottom:1px solid #eef1f4; vertical-align:top }
+  table.lista tr:hover td { background:#f7fbfa; cursor:pointer } table.lista tr.sel td { background:var(--accent2) }
+  table.lista tr:last-child td { border-bottom:0 }
+  .pill { display:inline-block; font-size:11px; padding:1px 7px; border-radius:99px; color:#fff; white-space:nowrap }
+  .urgente{background:var(--urg)} .alta{background:var(--alta)} .normal{background:var(--norm)} .baixa{background:var(--baixa)}
+  .tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:6px; background:#f2f4f7; color:#344054; white-space:nowrap }
+  .eng { display:inline-flex; align-items:center; gap:5px; font-size:12px; white-space:nowrap } .eng::before { content:""; width:8px; height:8px; border-radius:50% }
+  .eng.e1_engajado::before{background:#12b76a} .eng.e2_atencao::before{background:#f79009} .eng.e3_em_risco::before{background:#f04438} .eng.e4_inativo::before{background:#344054} .eng.e5_encerrado::before{background:#d0d5dd}
+  .chip { display:inline-block; font-size:10.5px; padding:1px 6px; border-radius:99px; background:#f2f4f7; margin:2px 3px 0 0; white-space:nowrap } .chip.r{background:#fee4e2;color:#b42318} .chip.a{background:#fef0c7;color:#93370d} .chip.v{background:#d1fadf;color:#05603a}
+  .acao { color:var(--accent); font-weight:600 } .num { text-align:right; font-variant-numeric:tabular-nums } .neg { color:var(--ok) } .pos { color:var(--urg) }
+  .vazio { padding:24px; text-align:center; color:var(--muted) }
+  /* tarefas: lista + detalhe */
+  .split { display:grid; grid-template-columns: minmax(520px,1fr) 440px; gap:14px; align-items:start }
+  .detalhe { position:sticky; top:62px; max-height:calc(100vh - 80px); overflow:auto }
+  .flag { font-size:12px; padding:6px 8px; border-left:3px solid var(--line); margin:4px 0; background:#fafbfc }
+  .flag.urgencia,.flag.bloqueio{border-color:var(--urg)} .flag.fora_fluxo{border-color:var(--alta)} .flag.cautela{border-color:#ca8504} .flag.info{border-color:var(--norm)}
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px } .row2 select, .row2 input { width:100% } #det input, #det select { width:100% }
+  /* ficha */
+  .cab { display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap }
+  .cab .id h2 { font-size:18px; margin:0 } .resumo-n { display:flex; gap:18px; flex-wrap:wrap; margin-left:auto }
+  .resumo-n div { min-width:84px } .resumo-n b { display:block; font-size:17px } .resumo-n > div > span { font-size:11px; color:var(--muted) }
+  .abas { display:flex; gap:4px; border-bottom:1px solid var(--line); margin:14px 0 12px } .abas button { border:0; background:none; padding:8px 12px; color:var(--muted); border-bottom:2px solid transparent }
+  .abas button.on { color:var(--accent); border-color:var(--accent); font-weight:600 }
+  .grafico { width:100% } .grafico text { font-size:10.5px; fill:#667085 } .legenda { display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); margin-top:4px }
+  .legenda i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px }
+  .conversa { max-height:440px; overflow:auto; background:var(--wabg); border-radius:8px; padding:10px }
+  .msg { max-width:80%; margin:4px 0; padding:6px 9px; border-radius:8px; background:#fff; white-space:pre-wrap; font-size:12.5px } .msg.in { margin-left:0 } .msg.out { margin-left:auto; background:var(--out) }
+  .msg small { display:block; color:#667781; font-size:10.5px; text-align:right }
+  /* kanban */
+  .board { display:flex; gap:10px; overflow-x:auto; align-items:flex-start; padding-bottom:8px }
+  .kcol { min-width:240px; max-width:240px; background:#e7ebef; border-radius:10px; padding:8px; max-height:calc(100vh - 190px); overflow:auto } .kcol.alvo { outline:2px dashed var(--accent) }
+  .kcol h4 { margin:2px 4px 8px; font-size:12px; display:flex; justify-content:space-between } .kcol h4 small { color:var(--muted); font-weight:400 }
+  .kcard { background:#fff; border-radius:8px; padding:8px 9px; margin-bottom:8px; border-left:4px solid #98a2b3; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.06); font-size:12px }
+  .kcard .lin { display:flex; justify-content:space-between; color:var(--muted); margin-top:2px } .kcard .acao { margin-top:6px; padding:4px 6px; background:#f1f8f6; border-radius:5px }
+  .kcard.e1_engajado{border-left-color:#12b76a} .kcard.e2_atencao{border-left-color:#f79009} .kcard.e3_em_risco{border-left-color:#f04438} .kcard.e4_inativo{border-left-color:#344054} .kcard.e5_encerrado{border-left-color:#d0d5dd}
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; place-items:center; z-index:9 } .modal.on { display:grid } .modal > div { background:#fff; border-radius:10px; padding:16px; width:400px }
+  /* simulador (reaproveitado) */
+  #pSimulador .simgrid { display:grid; grid-template-columns: 340px 400px; gap:14px; height:calc(100vh - 100px) }
+  .col { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; overflow:auto } .col input, .col select { width:100% }
+  .chips label { display:inline-flex; gap:5px; align-items:center; margin:4px 8px 0 0; color:var(--ink) } .chips input { width:auto }
+  .phone { display:flex; flex-direction:column; padding:0; overflow:hidden; background:var(--wabg) }
+  .phone .top { background:var(--wa); color:#fff; padding:10px 14px; display:flex; align-items:center; gap:10px }
+  .phone .top .av { width:34px; height:34px; border-radius:50%; background:#25d366; display:grid; place-items:center; font-weight:700 }
+  .chat { flex:1; overflow:auto; padding:12px } .chat .msg { max-width:86%; box-shadow:0 1px 0 rgba(0,0,0,.08); font-size:13.5px } .chat .msg .hora { font-size:10.5px; color:#667781; text-align:right }
+  .chat .msg.sys { margin:8px auto; background:#fff8c5; font-size:12px; text-align:center }
+  .bts { display:flex; flex-direction:column; gap:4px; margin-top:6px } .bts button { background:#fff; border:0; border-top:1px solid #e9edef; color:#027eb5; padding:7px; font-weight:600 }
+  .lista summary { color:#027eb5; font-weight:600; text-align:center; padding:6px; border-top:1px solid #e9edef; cursor:pointer; list-style:none }
+  .lista .op { display:block; width:100%; text-align:left; background:#fff; border:0; border-top:1px solid #f0f2f5; padding:8px } .lista .op small { display:block; color:#667781 }
+  .comp { display:flex; gap:6px; padding:8px; background:#f0f2f5 } .comp input { border-radius:20px; flex:1 } .comp button { border:0; background:var(--wa); color:#fff; border-radius:50%; width:38px }
+  .tools { padding:6px 10px; background:#f7f7f7; border-top:1px solid #e3e3e3 } .tools .btn { margin:4px 4px 0 0 }
+  .passos { font-size:12px; color:var(--muted); margin:6px 0 0; padding-left:18px } #ficha table { width:100%; font-size:12px } #ficha td { padding:3px 4px; border-bottom:1px solid var(--line) }
+  .col .btn { margin-top:10px } .col form .btn { width:100% }
+  kbd { font-size:10.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; color:var(--muted); background:#fff }
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="side">
+  <div class="marca">Bolt Med<small>Console clínico · protótipo</small></div>
+  <a href="#/inicio" data-p="inicio"><span class="ic">◧</span>Início</a>
+  <a href="#/tarefas" data-p="tarefas"><span class="ic">☑</span>Tarefas<span class="badge" id="bTarefas">–</span></a>
+  <a href="#/pacientes" data-p="pacientes"><span class="ic">☰</span>Pacientes<span class="badge" id="bPac">–</span></a>
+  <a href="#/kanban" data-p="kanban"><span class="ic">▥</span>Kanban do funil</a>
+  <div class="grupo">Acompanhamento</div>
+  <a href="#/alertas" data-p="alertas"><span class="ic">⚑</span>Alertas clínicos<span class="badge r" id="bAlertas">–</span></a>
+  <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
+  <div class="grupo">Ferramentas</div>
+  <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
+  <div class="rodape">Banco real · WhatsApp simulado<br>Atalhos: <kbd>/</kbd> buscar · <kbd>g</kbd><kbd>t</kbd> tarefas · <kbd>g</kbd><kbd>p</kbd> pacientes
+    <label style="color:#8fb5ad">Token do protótipo</label><input id="tok" type="password" placeholder="cole o token"></div>
+</nav>
+
+<div class="main">
+  <div class="topo">
+    <h1 id="titulo">Início</h1>
+    <div class="acoes">
+      <input id="busca" class="busca" placeholder="Buscar paciente (nome ou final do WhatsApp)  /">
+      <span class="muted" id="atualizado"></span>
+      <button class="btn sec sm" id="bAtualizar">Atualizar</button>
+    </div>
+  </div>
+
+  <!-- INÍCIO -->
+  <section class="pag" id="pInicio">
+    <div class="kpis" id="kpis"></div>
+    <div class="duas">
+      <div class="card"><h2>Prioridades agora</h2><p class="muted">Tarefas abertas por prioridade e prazo (SLA).</p><div id="iniTarefas"></div></div>
+      <div class="card"><h2>Alertas de evolução</h2><p class="muted">Reganho, perda rápida, sintoma persistente ou intenso e humor baixo.</p><div id="iniAlertas"></div></div>
+    </div>
+  </section>
+
+  <!-- TAREFAS -->
+  <section class="pag" id="pTarefas" hidden>
+    <div class="filtros">
+      <div class="seg" id="tStatus"><button data-v="abertas" class="on">Abertas</button><button data-v="sla">SLA estourado</button><button data-v="concluidas">Concluídas (7 dias)</button></div>
+      <select id="tTipo"><option value="">Todos os tipos</option></select>
+      <select id="tPrior"><option value="">Todas as prioridades</option><option>urgente</option><option>alta</option><option>normal</option><option>baixa</option></select>
+      <span class="muted" id="tN"></span>
+    </div>
+    <div class="split">
+      <div id="tLista"></div>
+      <div class="card detalhe" id="det"><p class="muted">Selecione uma tarefa. Use <kbd>↑</kbd><kbd>↓</kbd> para navegar.</p></div>
+    </div>
+  </section>
+
+  <!-- PACIENTES / ALERTAS / ENGAJAMENTO (mesma tabela, filtros diferentes) -->
+  <section class="pag" id="pPacientes" hidden>
+    <div class="filtros">
+      <select id="fFase"><option value="">Todas as fases</option></select>
+      <select id="fEng"><option value="">Todo engajamento</option></select>
+      <div class="seg" id="fAlerta"><button data-v="" class="on">Todos</button><button data-v="clinico">Com alerta clínico</button><button data-v="tarefa">Com tarefa aberta</button><button data-v="tratamento">Em tratamento</button></div>
+      <span class="muted" id="pN"></span>
+    </div>
+    <div id="pLista"></div>
+  </section>
+
+  <!-- FICHA -->
+  <section class="pag" id="pFicha" hidden></section>
+
+  <!-- KANBAN -->
+  <section class="pag" id="pKanban" hidden>
+    <div class="filtros">
+      <div class="seg" id="kGrupo"><button data-v="fase" class="on">Estágio de tratamento</button><button data-v="engajamento">Estágio de engajamento</button></div>
+      <select id="kFiltro"><option value="">Todo engajamento</option></select>
+      <button class="btn sec sm" id="kSemear">Recriar pacientes de demonstração</button>
+    </div>
+    <div class="board" id="board"></div>
+    <p class="muted">Arraste entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar (com motivo na auditoria). Mudança de fase clínica vem da decisão médica; o engajamento é calculado.</p>
+  </section>
+
+  <!-- SIMULADOR -->
+  <section class="pag" id="pSimulador" hidden>
+    <div class="simgrid">
+{{SIM_HTML}}
+    </div>
+  </section>
+</div>
+</div>
+<div class="modal" id="modal"><div><b id="mTitulo"></b><label id="mLabel">Motivo (vai para a auditoria)</label><textarea id="mMotivo" rows="3"></textarea><div id="mErro" class="erro"></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="mOk">Confirmar</button><button class="btn sec" id="mCancel">Cancelar</button></div></div></div>
+
+<script>
+const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
+const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban";
+let TOKEN = ""; try { TOKEN = localStorage.getItem("bolt_proto_token") || ""; } catch {}
+const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const fmt = (s) => esc(s).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
+const dataBR = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
+const relTempo = (d) => { if (!d) return "—"; const m = (Date.now() - new Date(d)) / 60000; if (m < 0) { const h = -m / 60; return h < 1 ? `em ${Math.round(-m)} min` : h < 48 ? `em ${Math.round(h)} h` : `em ${Math.round(h / 24)} d`; } return m < 60 ? `há ${Math.round(m)} min` : m < 2880 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
+
+async function api(body, url = URL_FN) {
+  if (!TOKEN) { $("#tok").focus(); $("#tok").style.outline = "2px solid #f04438"; throw new Error("Informe o token do protótipo (menu lateral, embaixo)."); }
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-prototipo-token": TOKEN }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ erro: "resposta inválida" }));
+  if (!r.ok) throw new Error(j.erro || r.status);
+  return j;
+}
+
+// ---------- dicionários ----------
+const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médica", "3_consulta": "Consulta agendada", "4_inicio": "Início (sem. 0–3)", "5_titulacao": "Titulação (sem. 4–15)", "6_resposta": "Resposta (sem. 16+)", "7_manutencao": "Manutenção", "8_pausado": "Pausado", "9_sem_farmaco": "Sem fármaco", "10_encerrado": "Encerrado" };
+const ENG = { "1_engajado": "Engajado", "2_atencao": "Atenção", "3_em_risco": "Em risco", "4_inativo": "Inativo", "5_encerrado": "Encerrado" };
+const FASE_ETAPA = { "4_inicio": "em_tratamento", "5_titulacao": "em_tratamento", "6_resposta": "em_tratamento", "7_manutencao": "manutencao", "8_pausado": "pausado", "10_encerrado": "encerrado" };
+const FARM = { tirzepatida: "Tirzepatida", semaglutida_2_4: "Semaglutida", liraglutida_3: "Liraglutida" };
+const TIPOS = { revisao_assincrona: "Revisão médica", teleconsulta: "Teleconsulta", urgencia: "Urgência", evento_adverso: "Evento adverso", retorno: "Retorno/seguimento", renovacao_receita: "Renovar receita", presencial: "Presencial", escalonamento_conversa: "Conversa com a equipe", nutricao: "Nutrição", psicologia: "Psicologia", educacao_fisica: "Educação física" };
+const SINT = { nausea_leve: "Náusea", constipacao: "Constipação", diarreia_leve: "Diarreia", vomitos_persistentes: "Vômitos persistentes", dor_abdominal_intensa: "Dor abdominal intensa", dor_hipocondrio_ictericia: "Icterícia", hipoglicemia: "Hipoglicemia", perda_visual_subita: "Alteração visual", reacao_local: "Reação local", ideacao_suicida: "Ideação suicida", gravidez: "Gravidez", desidratacao: "Desidratação", nodulo_cervical: "Nódulo cervical" };
+const INT = { 1: "pouco", 2: "atrapalhou o dia", 3: "impediu a rotina" };
+const ORDEM_P = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
+for (const [k, v] of Object.entries(FASES)) $("#fFase").insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`);
+for (const [k, v] of Object.entries(ENG)) { $("#fEng").insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`); $("#kFiltro").insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`); }
+for (const [k, v] of Object.entries(TIPOS)) $("#tTipo").insertAdjacentHTML("beforeend", `<option value="${k}">${v}</option>`);
+
+// ---------- estado ----------
+let cards = [], tarefas = [], tarefaSel = null, pagina = "inicio";
+const ord = { pac: { col: "prioridade", asc: true } };
+
+function alertas(c) {
+  const a = [];
+  if (c.prioridade_max === "urgente") a.push(["r", "Urgência aberta"]);
+  if (c.sla_estourado) a.push(["r", "SLA estourado"]);
+  if ((c.intensidade_max_14d ?? 0) >= 3) a.push(["r", "Sintoma impediu a rotina"]);
+  if (c.alerta_reganho) a.push(["r", `Reganho +${c.reganho_pct}% do menor peso`]);
+  if (c.alerta_perda_rapida) a.push(["a", `Perda rápida ${c.ritmo_pct_semana}%/sem`]);
+  if ((c.semanas_sintoma_gi_21d ?? 0) >= 2) a.push(["a", `Sintoma GI ${c.semanas_sintoma_gi_21d} semanas`]);
+  if (c.modo_conversa === "humano") a.push(["a", "Conversa com a equipe"]);
+  if (c.checkins_perdidos_28d > 0) a.push(["a", `${c.checkins_perdidos_28d} check-in perdido`]);
+  if (c.humor != null && c.humor <= 4) a.push(["a", `Humor ${c.humor}/10`]);
+  if (c.receita_vence_em && new Date(c.receita_vence_em) < new Date(Date.now() + 10 * 864e5)) a.push(["a", "Receita vence ≤ 10 d"]);
+  if (c.semanas_tratamento >= 12 && (c.perda_pct ?? 0) < 5 && c.etapa === "em_tratamento") a.push(["a", "Perda < 5% com ≥ 12 sem."]);
+  if ((c.perda_pct ?? 0) >= 10) a.push(["v", `Perda ${c.perda_pct}%`]);
+  if (!c.consentimentos_ok) a.push(["r", "Consentimento faltando"]);
+  return a;
+}
+const alertaClinico = (c) => c.alerta_reganho || c.alerta_perda_rapida || c.alerta_sintoma || (c.humor != null && c.humor <= 4) || (c.semanas_tratamento >= 12 && (c.perda_pct ?? 0) < 5 && c.etapa === "em_tratamento");
+const prioridadeCard = (c) => (c.prioridade_max === "urgente" ? 0 : c.sla_estourado ? 1 : alertaClinico(c) ? 2 : c.prioridade_max === "alta" ? 3 : c.engajamento >= "3" ? 4 : 5);
+const perdaHTML = (c) => c.perda_pct == null || !c.peso_inicial ? "—" : c.perda_pct > 0 ? `<span class="neg">−${c.perda_pct}%</span>` : c.perda_pct < 0 ? `<span class="pos">+${Math.abs(c.perda_pct)}%</span>` : "0%";
+const farmHTML = (c) => c.farmaco ? `${esc(FARM[c.farmaco] || c.farmaco)}${c.dose_atual_mg ? ` ${String(c.dose_atual_mg).replace(".", ",")} mg` : ""}` : "—";
+
+// ---------- carga ----------
+async function carregar() {
+  try {
+    const [k, t] = await Promise.all([api({ acao: "listar" }, URL_K), api({ acao: "tarefas" }, URL_K)]);
+    cards = k.cards || []; tarefas = t.tarefas || [];
+    $("#atualizado").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  } catch (e) { $("#atualizado").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+  badges(); render();
+}
+function badges() {
+  const abertas = tarefas.filter((t) => ["aberta", "em_andamento"].includes(t.status));
+  $("#bTarefas").textContent = abertas.length; $("#bTarefas").className = "badge" + (abertas.some((t) => t.sla_estourado || t.prioridade === "urgente") ? " r" : "");
+  $("#bPac").textContent = cards.filter((c) => !["10_encerrado", "9_sem_farmaco"].includes(c.fase)).length;
+  $("#bAlertas").textContent = cards.filter(alertaClinico).length;
+  $("#bEng").textContent = cards.filter((c) => ["3_em_risco", "4_inativo"].includes(c.engajamento)).length;
+}
+function render() {
+  if (pagina === "inicio") renderInicio();
+  if (pagina === "tarefas") renderTarefas();
+  if (["pacientes", "alertas", "engajamento"].includes(pagina)) renderPacientes();
+  if (pagina === "kanban") renderKanban();
+}
+
+// ---------- roteamento ----------
+const TITULOS = { inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", ficha: "Ficha do paciente" };
+function rota() {
+  const [, p, id] = (location.hash || "#/inicio").split("/");
+  pagina = p || "inicio";
+  $$("section.pag").forEach((s) => (s.hidden = true));
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha" }[pagina] || "#pInicio";
+  $(sec).hidden = false;
+  $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === pagina));
+  $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
+  if (pagina === "paciente") abrirFicha(id); else render();
+  if (pagina === "simulador") { carregarConversa().catch(() => {}); carregarFicha(); }
+}
+window.addEventListener("hashchange", rota);
+
+// ---------- INÍCIO ----------
+function renderInicio() {
+  const ativos = cards.filter((c) => !["10_encerrado", "9_sem_farmaco"].includes(c.fase));
+  const ab = tarefas.filter((t) => ["aberta", "em_andamento"].includes(t.status));
+  const K = [
+    ["", ativos.length, "pacientes ativos", "#/pacientes"],
+    [ab.some((t) => t.prioridade === "urgente") ? "r" : "", ab.filter((t) => t.prioridade === "urgente").length, "urgências abertas", "#/tarefas"],
+    [ab.some((t) => t.sla_estourado) ? "r" : "", ab.filter((t) => t.sla_estourado).length, "tarefas com SLA estourado", "#/tarefas"],
+    ["", cards.filter((c) => c.fase === "2_avaliacao_medica").length, "aguardando revisão médica", "#/tarefas"],
+    ["a", cards.filter(alertaClinico).length, "com alerta de evolução", "#/alertas"],
+    ["a", cards.filter((c) => ["3_em_risco", "4_inativo"].includes(c.engajamento)).length, "em risco ou inativos", "#/engajamento"],
+    ["", ativos.filter((c) => c.etapa === "em_tratamento" && (c.perda_pct ?? 0) >= 5).length + "/" + ativos.filter((c) => c.etapa === "em_tratamento").length, "em tratamento com perda ≥ 5%", "#/pacientes"],
+  ];
+  $("#kpis").innerHTML = K.map(([c, n, t, h]) => `<div class="kpi ${c}" onclick="location.hash='${h}'"><b>${n}</b><span>${t}</span></div>`).join("");
+  const top = ab.sort(ordTarefa).slice(0, 8);
+  $("#iniTarefas").innerHTML = top.length ? tabelaTarefas(top, true) : '<div class="vazio">Nenhuma tarefa aberta.</div>';
+  ligarLinhasTarefa("#iniTarefas", true);
+  const al = cards.filter(alertaClinico).sort((a, b) => prioridadeCard(a) - prioridadeCard(b)).slice(0, 8);
+  $("#iniAlertas").innerHTML = al.length ? `<table class="lista"><tr><th>Paciente</th><th>Alerta</th><th>Próxima ação</th></tr>${al.map((c) => `<tr data-pid="${c.id}"><td><b>${esc(c.nome)}</b><div class="muted">${esc(FASES[c.fase])}</div></td><td>${alertas(c).filter(([k]) => k !== "v").slice(0, 3).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("")}</td><td class="acao">${esc(c.proxima_acao)}</td></tr>`).join("")}</table>` : '<div class="vazio">Nenhum alerta.</div>';
+  $$("#iniAlertas tr[data-pid]").forEach((tr) => (tr.onclick = () => (location.hash = "#/paciente/" + tr.dataset.pid)));
+}
+
+// ---------- TAREFAS ----------
+let tStatus = "abertas";
+const ordTarefa = (a, b) => ORDEM_P[a.prioridade] - ORDEM_P[b.prioridade] || (Number(b.sla_estourado) - Number(a.sla_estourado)) || new Date(a.sla_ate || 8.64e15) - new Date(b.sla_ate || 8.64e15);
+function filtrarTarefas() {
+  const q = $("#busca").value.toLowerCase().trim(), tp = $("#tTipo").value, pr = $("#tPrior").value;
+  return tarefas.filter((t) => (tStatus === "concluidas" ? t.status === "concluida" : ["aberta", "em_andamento"].includes(t.status) && (tStatus !== "sla" || t.sla_estourado))
+    && (!tp || t.tipo === tp) && (!pr || t.prioridade === pr) && (!q || (t.nome || "").toLowerCase().includes(q) || String(t.wa_id).endsWith(q))).sort(ordTarefa);
+}
+function tabelaTarefas(lista, compacta) {
+  return `<table class="lista"><tr><th>Prioridade</th><th>Paciente</th><th>Tarefa</th>${compacta ? "" : "<th>Criada</th>"}<th>Prazo</th></tr>${lista.map((t) => `<tr data-id="${t.id}" class="${t.id === tarefaSel ? "sel" : ""}">
+    <td><span class="pill ${t.prioridade}">${t.prioridade}</span></td>
+    <td><b>${esc(t.nome || "Sem nome")}</b><div class="muted">${esc(t.etapa)}</div></td>
+    <td>${esc(TIPOS[t.tipo] || t.tipo)}<div class="muted" style="max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc((t.descricao || "").split("\n")[0])}</div></td>
+    ${compacta ? "" : `<td class="muted">${relTempo(t.created_at)}</td>`}
+    <td>${t.status === "concluida" ? `<span class="muted">concluída ${relTempo(t.concluida_em)}</span>` : t.sla_estourado ? `<span class="pill urgente">vencido ${relTempo(t.sla_ate)}</span>` : `<span class="muted">${relTempo(t.sla_ate)}</span>`}</td></tr>`).join("")}</table>`;
+}
+function ligarLinhasTarefa(sel, irPara) {
+  $$(sel + " tr[data-id]").forEach((tr) => (tr.onclick = () => { const t = tarefas.find((x) => x.id === tr.dataset.id); if (irPara) { location.hash = "#/tarefas"; setTimeout(() => abrirTarefa(t), 50); } else abrirTarefa(t); }));
+}
+function renderTarefas() {
+  const l = filtrarTarefas();
+  $("#tN").textContent = `${l.length} tarefa(s)`;
+  $("#tLista").innerHTML = l.length ? tabelaTarefas(l) : '<div class="vazio card">Nada aqui. 🎉</div>';
+  ligarLinhasTarefa("#tLista");
+}
+$$("#tStatus button").forEach((b) => (b.onclick = () => { $$("#tStatus button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); tStatus = b.dataset.v; renderTarefas(); }));
+["#tTipo", "#tPrior"].forEach((s) => ($(s).onchange = renderTarefas));
+
+async function abrirTarefa(t) {
+  if (!t) return;
+  tarefaSel = t.id; renderTarefas();
+  if (["revisao_assincrona", "teleconsulta"].includes(t.tipo) || (t.avaliacao_id && t.tipo === "urgencia")) return abrir(t); // decisão médica (reaproveitada)
+  const c = cards.find((x) => x.id === t.paciente_id);
+  $("#det").innerHTML = `<div style="display:flex;justify-content:space-between;gap:8px"><div><b style="font-size:15px">${esc(t.nome)}</b><div class="muted">${esc(TIPOS[t.tipo] || t.tipo)} · <span class="pill ${t.prioridade}">${t.prioridade}</span> · prazo ${relTempo(t.sla_ate)}</div></div>
+      <a class="btn sec sm" href="#/paciente/${t.paciente_id}" style="text-decoration:none;height:fit-content">Abrir ficha</a></div>
+    <h3>Motivo</h3>${(t.descricao || "").split("\n").map((l) => `<div class="flag">${esc(l)}</div>`).join("")}
+    ${c ? `<h3>Contexto</h3><div>${alertas(c).map(([k, x]) => `<span class="chip ${k}">${esc(x)}</span>`).join("")}</div>
+      <table style="width:100%;font-size:12px;margin-top:6px"><tr><td class="muted">Fase</td><td>${esc(FASES[c.fase])} · sem. ${c.semanas_tratamento ?? "—"}</td></tr><tr><td class="muted">Fármaco</td><td>${farmHTML(c)}</td></tr>
+      <tr><td class="muted">Peso</td><td>${c.peso_inicial ?? "—"} → ${c.peso_atual ?? "—"} kg (${perdaHTML(c)})</td></tr><tr><td class="muted">Última resposta</td><td>${c.dias_sem_resposta} dia(s)</td></tr></table>
+      <div id="miniGraf" style="margin-top:8px"></div>` : ""}
+    ${t.status === "concluida" ? `<p class="okmsg">Concluída ${relTempo(t.concluida_em)}.</p>` : `
+      ${t.tipo === "escalonamento_conversa" || t.tipo === "urgencia" ? `<button class="btn sec w" id="bDev">Atendimento concluído: devolver a conversa ao assistente</button>` : ""}
+      <h3>Concluir tarefa</h3><textarea id="res" rows="3" placeholder="O que foi feito (ex.: liguei, paciente relata melhora; mantido o degrau)"></textarea>
+      <button class="btn w" id="bConc">Concluir e registrar</button><div id="cRes" class="erro"></div>`}`;
+  if ($("#bConc")) $("#bConc").onclick = async () => { try { await api({ acao: "concluir", tarefa_id: t.id, resolucao: $("#res").value }, URL_K); $("#cRes").className = "okmsg"; $("#cRes").textContent = "Concluída e registrada."; await carregar(); } catch (e) { $("#cRes").textContent = e.message; } };
+  if ($("#bDev")) $("#bDev").onclick = async () => { await api({ acao: "devolver", paciente_id: t.paciente_id }); await carregar(); $("#det").innerHTML = '<p class="okmsg">Conversa devolvida ao assistente.</p>'; };
+  if (c) api({ acao: "serie", paciente_id: c.id }, URL_K).then((s) => { if (tarefaSel === t.id) $("#miniGraf").innerHTML = grafico(s, { altura: 170, compacto: true, largura: $("#miniGraf").clientWidth }); }).catch(() => {});
+}
+
+// ---------- PACIENTES ----------
+let fAlerta = "";
+const COLS = [
+  ["prioridade", "Paciente", (c) => `<b>${esc(c.nome || "Sem nome")}</b><div class="muted">•••${esc(String(c.wa_id).slice(-4))}${c.medico ? " · " + esc(c.medico.replace(" (simulação)", "")) : ""}</div>`],
+  ["fase", "Fase", (c) => `${esc(FASES[c.fase])}${c.semanas_tratamento != null && c.farmaco ? `<div class="muted">semana ${c.semanas_tratamento}</div>` : ""}`],
+  ["engajamento", "Engajamento", (c) => `<span class="eng e${c.engajamento}">${esc(ENG[c.engajamento])}</span><div class="muted">resposta há ${c.dias_sem_resposta} d</div>`],
+  ["farmaco", "Fármaco e dose", farmHTML],
+  ["perda_pct", "Peso", (c) => c.peso_inicial ? `${c.peso_inicial} → <b>${c.peso_atual}</b> kg<div>${perdaHTML(c)}${c.ritmo_pct_semana != null ? ` <span class="muted">· ${c.ritmo_pct_semana > 0 ? "−" : "+"}${Math.abs(c.ritmo_pct_semana)}%/sem</span>` : ""}</div>` : "—"],
+  ["alertas", "Alertas", (c) => alertas(c).slice(0, 4).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("") || '<span class="muted">—</span>'],
+  ["tarefas_abertas", "Tarefas", (c) => c.tarefas_abertas > 0 ? `<span class="pill ${c.prioridade_max}">${c.tarefas_abertas}</span>` : '<span class="muted">0</span>'],
+  ["proxima_acao", "Próxima ação", (c) => `<span class="acao">${esc(c.proxima_acao)}</span>`],
+];
+const CHAVE = { prioridade: prioridadeCard, fase: (c) => parseInt(c.fase), engajamento: (c) => c.engajamento, farmaco: (c) => c.farmaco || "~", perda_pct: (c) => c.perda_pct ?? -99, alertas: (c) => -alertas(c).filter(([k]) => k !== "v").length, tarefas_abertas: (c) => -c.tarefas_abertas, proxima_acao: (c) => c.proxima_acao };
+function renderPacientes() {
+  const q = $("#busca").value.toLowerCase().trim(), fa = $("#fFase").value, fe = $("#fEng").value;
+  let l = cards.filter((c) => (!fa || c.fase === fa) && (!fe || c.engajamento === fe) && (!q || (c.nome || "").toLowerCase().includes(q) || String(c.wa_id).endsWith(q)));
+  if (pagina === "alertas") l = l.filter(alertaClinico);
+  if (pagina === "engajamento") l = l.filter((c) => ["2_atencao", "3_em_risco", "4_inativo"].includes(c.engajamento) && c.fase !== "10_encerrado");
+  if (fAlerta === "clinico") l = l.filter(alertaClinico);
+  if (fAlerta === "tarefa") l = l.filter((c) => c.tarefas_abertas > 0);
+  if (fAlerta === "tratamento") l = l.filter((c) => ["4_inicio", "5_titulacao", "6_resposta", "7_manutencao"].includes(c.fase));
+  const { col, asc } = ord.pac, f = CHAVE[col];
+  l.sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
+  $("#pN").textContent = `${l.length} paciente(s)`;
+  $("#pLista").innerHTML = l.length ? `<table class="lista"><tr>${COLS.map(([k, t]) => `<th data-k="${k}" class="${k === col ? "ord" + (asc ? " asc" : "") : ""}">${t}</th>`).join("")}${pagina === "engajamento" ? "<th></th>" : ""}</tr>
+    ${l.map((c) => `<tr data-pid="${c.id}">${COLS.map(([, , fn]) => `<td>${fn(c)}</td>`).join("")}${pagina === "engajamento" ? `<td><button class="btn sm" data-reeng="${c.id}">Reengajar</button></td>` : ""}</tr>`).join("")}</table>` : '<div class="vazio card">Nenhum paciente com esses filtros.</div>';
+  $$("#pLista th[data-k]").forEach((th) => (th.onclick = () => { ord.pac = { col: th.dataset.k, asc: ord.pac.col === th.dataset.k ? !ord.pac.asc : true }; renderPacientes(); }));
+  $$("#pLista tr[data-pid]").forEach((tr) => (tr.onclick = (e) => { if (e.target.dataset.reeng) return; location.hash = "#/paciente/" + tr.dataset.pid; }));
+  $$("#pLista [data-reeng]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api({ acao: "reengajar", paciente_id: b.dataset.reeng }, URL_K); b.textContent = `Enviado (${r.via})`; carregar(); } catch (e) { b.textContent = "Erro"; b.title = e.message; } }));
+}
+["#fFase", "#fEng"].forEach((s) => ($(s).onchange = renderPacientes));
+$$("#fAlerta button").forEach((b) => (b.onclick = () => { $$("#fAlerta button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); fAlerta = b.dataset.v; renderPacientes(); }));
+
+// ---------- GRÁFICO DE EVOLUÇÃO ----------
+function grafico(s, op = {}) {
+  const pesos = (s.pesos || []).map((p) => ({ t: new Date(p.t), v: Number(p.v) }));
+  if (pesos.length < 2) return '<div class="vazio">Ainda não há pesagens suficientes para o gráfico (o check-in semanal registra o peso).</div>';
+  const W = Math.max(380, Math.round(op.largura || 760)), H = op.altura || 300, L = 44, R = 44, T = 14, faixaS = op.compacto ? 0 : 26, faixaD = op.compacto ? 18 : 34, B = 22 + faixaD + faixaS;
+  const t0 = new Date(s.inicio || pesos[0].t), t1 = new Date(Math.max(Date.now(), +pesos.at(-1).t));
+  const sem = (t) => (t - t0) / 6048e5, maxS = Math.max(sem(t1), 1);
+  const X = (t) => L + (sem(t) / maxS) * (W - L - R);
+  const vs = pesos.map((p) => p.v), ini = vs[0], mn = Math.min(...vs), mx = Math.max(...vs), pad = Math.max((mx - mn) * 0.15, 1);
+  const y0 = mn - pad, y1 = mx + pad, hP = H - T - B, Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * hP;
+  let g = `<svg class="grafico" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto">`;
+  // grade + eixos
+  const passoY = (y1 - y0) > 12 ? 4 : (y1 - y0) > 6 ? 2 : 1;
+  for (let v = Math.ceil(y0 / passoY) * passoY; v <= y1; v += passoY) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#eef1f4"/><text x="${L - 6}" y="${Y(v) + 3}" text-anchor="end">${v}</text>`;
+  const passoX = maxS > 30 ? 8 : maxS > 12 ? 4 : maxS > 6 ? 2 : 1;
+  for (let w = 0; w <= maxS; w += passoX) g += `<text x="${L + (w / maxS) * (W - L - R)}" y="${H - 6}" text-anchor="middle">sem ${w}</text>`;
+  // faixas de referência: −5% e −10% do peso inicial
+  for (const [pct, cor] of [[5, "#12b76a"], [10, "#067647"]]) { const v = ini * (1 - pct / 100); if (v > y0) g += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${cor}" stroke-dasharray="4 4" opacity=".7"/><text x="${W - R + 4}" y="${Y(v) + 3}" fill="${cor}">−${pct}%</text>`; }
+  // nadir e reganho
+  const iMin = vs.indexOf(mn), reg = ((vs.at(-1) - mn) / mn) * 100;
+  if (iMin < vs.length - 1 && reg >= 2) g += `<line x1="${X(pesos[iMin].t)}" x2="${X(pesos.at(-1).t)}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="#f04438" stroke-dasharray="2 3"/><text x="${W - R}" y="${Y(mn) + 13}" text-anchor="end" fill="#c0261b">menor peso ${mn} kg · reganho +${reg.toFixed(1)}%</text>`;
+  // linha de peso
+  g += `<polyline fill="none" stroke="#0f6e5c" stroke-width="2.2" points="${pesos.map((p) => `${X(p.t)},${Y(p.v)}`).join(" ")}"/>`;
+  g += pesos.map((p) => `<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="2.8" fill="#0f6e5c"><title>${dataBR(p.t)}: ${p.v} kg (${(((p.v - ini) / ini) * 100).toFixed(1)}%)</title></circle>`).join("");
+  g += `<text x="${X(pesos.at(-1).t) + 5}" y="${Y(vs.at(-1)) - 6}" fill="#0f6e5c" font-weight="700">${vs.at(-1)} kg</text>`;
+  // faixa de sintomas
+  if (!op.compacto) {
+    const yS = H - B + 8;
+    g += `<text x="${L - 6}" y="${yS + 9}" text-anchor="end">sint.</text><line x1="${L}" x2="${W - R}" y1="${yS + 6}" y2="${yS + 6}" stroke="#f2f4f7" stroke-width="12"/>`;
+    for (const e of s.sintomas || []) { const cor = ["sinal_alerta", "grave"].includes(e.gravidade) ? "#c0261b" : e.intensidade === 3 ? "#d92d20" : e.intensidade === 2 ? "#f79009" : "#fdb022"; g += `<circle cx="${X(new Date(e.t))}" cy="${yS + 6}" r="${e.intensidade === 3 || ["grave", "sinal_alerta"].includes(e.gravidade) ? 6 : e.intensidade === 2 ? 5 : 4}" fill="${cor}" opacity=".9"><title>${dataBR(e.t)}: ${esc(SINT[e.codigo] || e.codigo)}${e.intensidade ? ` (${INT[e.intensidade]})` : ""}</title></circle>`; }
+  }
+  // faixa de doses (degraus) e doses faltantes
+  const doses = (s.doses || []).filter((d) => d.mg > 0).map((d) => ({ t: new Date(d.t), mg: Number(d.mg) }));
+  if (doses.length) {
+    const yD = H - 22 - faixaD + 2, mxD = Math.max(...doses.map((d) => d.mg));
+    g += `<text x="${L - 6}" y="${yD + faixaD / 2 + 3}" text-anchor="end">dose</text>`;
+    let ant = null;
+    doses.forEach((d, i) => { const x0 = X(d.t), x1 = i < doses.length - 1 ? X(doses[i + 1].t) : x0 + (W - L - R) / maxS; const h = Math.max(3, (d.mg / mxD) * (faixaD - 6));
+      g += `<rect x="${x0}" y="${yD + faixaD - 4 - h}" width="${Math.max(1, Math.min(x1, x0 + (W - L - R) / maxS) - x0 - 1)}" height="${h}" fill="#9fd3c7"><title>${dataBR(d.t)}: ${String(d.mg).replace(".", ",")} mg</title></rect>`;
+      if (d.mg !== ant && !op.compacto) g += `<text x="${x0 + 2}" y="${yD + 8}" fill="#0f6e5c">${String(d.mg).replace(".", ",")}</text>`; ant = d.mg; });
+    if (!op.compacto) { const semanas = new Set(doses.map((d) => Math.round(sem(d.t)))); for (let w = 1; w < Math.round(sem(doses.at(-1).t)); w++) if (!semanas.has(w)) g += `<text x="${L + (w / maxS) * (W - L - R)}" y="${yD + faixaD - 6}" text-anchor="middle" fill="#c0261b" font-weight="700">✕<title>Semana ${w}: dose não aplicada</title></text>`; }
+  }
+  g += "</svg>";
+  if (!op.compacto) g += `<div class="legenda"><span><i style="background:#0f6e5c"></i>Peso (kg)</span><span><i style="background:#9fd3c7"></i>Dose semanal (mg)</span><span style="color:#c0261b">✕ dose não aplicada</span><span><i style="background:#fdb022;border-radius:50%"></i>Sintoma leve</span><span><i style="background:#f79009;border-radius:50%"></i>Atrapalhou o dia</span><span><i style="background:#d92d20;border-radius:50%"></i>Impediu a rotina / grave</span><span>--- metas de −5% e −10%</span></div>`;
+  return g;
+}
+function graficoHumor(s, largura) {
+  const h = (s.humor || []).map((p) => ({ t: new Date(p.t), v: Number(p.v) }));
+  if (h.length < 2) return '<div class="muted">Sem registros suficientes de humor.</div>';
+  const W = Math.max(380, Math.round(largura || 760)), H = 90, L = 44, R = 44, t0 = new Date(s.inicio || h[0].t), maxS = Math.max((Date.now() - t0) / 6048e5, 1);
+  const X = (t) => L + (((t - t0) / 6048e5) / maxS) * (W - L - R), Y = (v) => 8 + (1 - v / 10) * (H - 22);
+  return `<svg class="grafico" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto"><rect x="${L}" y="${Y(4)}" width="${W - L - R}" height="${Y(0) - Y(4)}" fill="#fef3f2"/><text x="${L - 6}" y="${Y(10) + 4}" text-anchor="end">10</text><text x="${L - 6}" y="${Y(4) + 4}" text-anchor="end">4</text><text x="${L - 6}" y="${Y(0)}" text-anchor="end">0</text>
+    <polyline fill="none" stroke="#7a5af8" stroke-width="2" points="${h.map((p) => `${X(p.t)},${Y(p.v)}`).join(" ")}"/>${h.map((p) => `<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="2.5" fill="#7a5af8"><title>${dataBR(p.t)}: humor ${p.v}/10</title></circle>`).join("")}</svg>`;
+}
+function tabelaSemanal(s) {
+  const t0 = new Date(s.inicio || (s.pesos[0] || {}).t || Date.now()); const semOf = (t) => Math.floor((new Date(t) - t0) / 6048e5);
+  const sem = {};
+  const put = (w) => (sem[w] ||= { peso: null, dose: null, sint: [], humor: null });
+  (s.pesos || []).forEach((p) => (put(semOf(p.t)).peso = Number(p.v)));
+  (s.doses || []).forEach((d) => (put(semOf(d.t)).dose = Number(d.mg)));
+  (s.humor || []).forEach((h) => (put(semOf(h.t)).humor = Number(h.v)));
+  (s.sintomas || []).forEach((e) => put(semOf(e.t)).sint.push(e));
+  const ws = Object.keys(sem).map(Number).sort((a, b) => b - a); if (!ws.length) return "";
+  const ini = (s.pesos[0] || {}).v; let prev = null;
+  const linhas = ws.slice().reverse().map((w) => { const r = sem[w]; const dif = r.peso != null && prev != null ? r.peso - prev : null; if (r.peso != null) prev = r.peso; return { w, ...r, dif }; }).reverse();
+  return `<table class="lista"><tr><th>Semana</th><th class="num">Peso</th><th class="num">Δ semana</th><th class="num">Desde o início</th><th>Dose</th><th>Sintomas</th><th class="num">Humor</th></tr>${linhas.map((r) => `<tr style="cursor:default">
+    <td>${r.w}</td><td class="num">${r.peso ?? "—"}</td><td class="num">${r.dif == null ? "—" : `<span class="${r.dif > 0 ? "pos" : "neg"}">${r.dif > 0 ? "+" : ""}${r.dif.toFixed(1)}</span>`}</td>
+    <td class="num">${r.peso != null && ini ? `${(((r.peso - ini) / ini) * 100).toFixed(1)}%` : "—"}</td><td>${r.dose != null ? String(r.dose).replace(".", ",") + " mg" : '<span class="pos">não aplicada</span>'}</td>
+    <td>${r.sint.map((e) => `<span class="chip ${e.intensidade >= 3 || ["grave", "sinal_alerta"].includes(e.gravidade) ? "r" : e.intensidade === 2 ? "a" : ""}">${esc(SINT[e.codigo] || e.codigo)}${e.intensidade ? " · " + INT[e.intensidade] : ""}</span>`).join("") || '<span class="muted">—</span>'}</td>
+    <td class="num">${r.humor ?? "—"}</td></tr>`).join("")}</table>`;
+}
+
+// ---------- FICHA ----------
+let fichaAba = "evolucao";
+async function abrirFicha(pid) {
+  if (!cards.length) await carregar();
+  const c = cards.find((x) => x.id === pid);
+  if (!c) { $("#pFicha").innerHTML = '<div class="vazio">Paciente não encontrado.</div>'; return; }
+  $("#titulo").textContent = c.nome;
+  $("#pFicha").innerHTML = `<div class="card"><div class="cab">
+      <div class="id"><a href="javascript:history.back()" class="muted" style="text-decoration:none">← voltar</a><h2>${esc(c.nome)}</h2>
+        <div class="muted">${esc(FASES[c.fase])} · <span class="eng e${c.engajamento}">${esc(ENG[c.engajamento])}</span> · WhatsApp •••${esc(String(c.wa_id).slice(-4))} · ${esc(c.medico || "sem médico")}</div>
+        <div style="margin-top:6px">${alertas(c).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("")}</div></div>
+      <div class="resumo-n">
+        <div><b>${c.peso_atual ?? "—"}</b><span>kg atual (início ${c.peso_inicial ?? "—"})</span></div>
+        <div><b>${perdaHTML(c)}</b><span>desde o início</span></div>
+        <div><b>${c.ritmo_pct_semana != null ? (c.ritmo_pct_semana > 0 ? "−" : "+") + Math.abs(c.ritmo_pct_semana) + "%" : "—"}</b><span>por semana (últ. ~4 sem.)</span></div>
+        <div><b>${c.reganho_pct > 0 ? "+" + c.reganho_pct + "%" : "—"}</b><span>acima do menor peso</span></div>
+        <div><b>${farmHTML(c)}</b><span>sem. ${c.semanas_tratamento ?? "—"}</span></div>
+      </div></div>
+      <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
+        <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
+    </div>
+    <div class="abas" id="fAbas"><button data-a="evolucao">Evolução</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
+  $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
+  $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
+  $("#fPausar").onclick = () => pedirMovimento(c, "pausado", "Pausado");
+  $("#fEncerrar").onclick = () => pedirMovimento(c, "encerrado", "Encerrado");
+  const alvo = $("#fConteudo");
+  try {
+    if (fichaAba === "evolucao") {
+      const s = await api({ acao: "serie", paciente_id: c.id }, URL_K), lg = alvo.clientWidth - 30;
+      alvo.innerHTML = `<div class="card"><h2>Peso, dose e sintomas por semana</h2>${grafico(s, { largura: lg })}</div>
+        <div class="card" style="margin-top:12px"><h2>Humor (0–10)</h2>${graficoHumor(s, lg)}</div>
+        <div style="margin-top:12px">${tabelaSemanal(s)}</div>`;
+    } else if (fichaAba === "conversa") {
+      const m = await api({ acao: "mensagens", paciente_id: c.id }, URL_K);
+      const dentro = m.conversa?.ultima_entrada_em && Date.now() - new Date(m.conversa.ultima_entrada_em) < 23.5 * 36e5;
+      alvo.innerHTML = `<div class="card"><div class="muted" style="margin-bottom:6px">Estado: ${esc(m.conversa?.estado || "—")} · modo ${esc(m.conversa?.modo || "—")} · ${dentro ? "dentro da janela de 24 h" : "fora da janela de 24 h (só template)"}</div>
+        <div class="conversa" id="fConv">${(m.mensagens || []).map((x) => `<div class="msg ${x.direcao === "entrada" ? "in" : "out"}">${fmt(x.conteudo)}<small>${x.autor === "profissional" ? "equipe · " : x.autor === "sistema" || x.autor === "ia" ? "assistente · " : ""}${new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></div>`).join("") || '<div class="muted">Sem mensagens.</div>'}</div>
+        <div style="display:flex;gap:8px;margin-top:8px"><input id="fTxt" style="flex:1" placeholder="${dentro ? "Responder como equipe…" : "Fora da janela: use Reengajar (template)"}" ${dentro ? "" : "disabled"}><button class="btn" id="fEnv" ${dentro ? "" : "disabled"}>Enviar</button></div><div id="fEnvRes" class="erro"></div></div>`;
+      $("#fConv").scrollTop = 1e6;
+      if ($("#fEnv")) $("#fEnv").onclick = async () => { try { await api({ acao: "responder", paciente_id: c.id, texto: $("#fTxt").value }, URL_K); abrirFicha(pid); } catch (e) { $("#fEnvRes").textContent = e.message; } };
+    } else if (fichaAba === "tarefas") {
+      const l = tarefas.filter((t) => t.paciente_id === c.id).sort(ordTarefa);
+      alvo.innerHTML = l.length ? tabelaTarefas(l) : '<div class="vazio card">Sem tarefas abertas ou recentes.</div>';
+      ligarLinhasTarefa("#fConteudo", true);
+    } else {
+      const j = await api({ acao: "paciente", paciente_id: c.id });
+      const av = j.avaliacao;
+      alvo.innerHTML = `<div class="duas"><div class="card"><h2>Avaliação e protocolo</h2><table class="lista" style="border:0">
+        <tr><td class="muted">IMC inicial</td><td>${c.imc ?? "—"}</td></tr><tr><td class="muted">Rota do motor</td><td>${esc(c.rota || "—")}</td></tr>
+        <tr><td class="muted">Cenários</td><td>${esc((c.cenarios || []).join(", ") || "—")}</td></tr><tr><td class="muted">Decisão médica</td><td>${av?.revisada_em ? `${esc(av.decisao_medica || "")} em ${dataBR(av.revisada_em)}` : "pendente"}</td></tr>
+        <tr><td class="muted">Receita</td><td>${(j.receitas || []).map((r) => `${esc(FARM[r.farmaco] || r.farmaco)} (${esc(r.status)})`).join(", ") || "—"}${c.receita_vence_em ? ` · vence ${dataBR(c.receita_vence_em)}` : ""}</td></tr>
+        <tr><td class="muted">Planos (OMS C3)</td><td>${(j.planos || []).map((x) => esc(x.dominio)).join(", ") || "—"}</td></tr></table></div>
+        <div class="card"><h2>Conformidade e agenda</h2><table class="lista" style="border:0">
+        <tr><td class="muted">Consentimentos</td><td>${(j.consentimentos || []).map((x) => esc(x.tipo) + (x.aceito ? " ✓" : " ✗")).join("<br>") || "—"}</td></tr>
+        <tr><td class="muted">Eventos (VigiMed)</td><td>${(j.eventos || []).filter((e) => e.notificar_vigimed).map((e) => esc(SINT[e.codigo] || e.codigo)).join(", ") || "nenhum a notificar"}</td></tr>
+        <tr><td class="muted">Próximos contatos</td><td>${(j.seguimentos || []).filter((x) => x.status === "agendado").map((x) => `${esc(x.tipo)} ${dataBR(x.agendado_para)}`).join("<br>") || "—"}</td></tr></table></div></div>`;
+    }
+  } catch (e) { alvo.innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
+}
+
+// ---------- KANBAN ----------
+let kGrupo = "fase", arrastando = null;
+function cardHTML(c) {
+  return `<div class="kcard e${c.engajamento}" draggable="true" data-id="${c.id}">
+    <div style="display:flex;justify-content:space-between"><b>${esc(c.nome || "Sem nome")}</b><span class="muted">•••${esc(String(c.wa_id).slice(-4))}</span></div>
+    <div class="lin"><span>${kGrupo === "fase" ? esc(ENG[c.engajamento]) : esc(FASES[c.fase])}</span><span>${c.semanas_tratamento != null && c.farmaco ? `sem. ${c.semanas_tratamento}` : ""}</span></div>
+    <div class="lin"><span>${farmHTML(c)}</span><span>${c.imc ? `IMC ${c.imc}` : ""}</span></div>
+    ${c.peso_inicial ? `<div class="lin"><span>${c.peso_inicial} → ${c.peso_atual} kg</span><span>${perdaHTML(c)}</span></div>` : ""}
+    <div class="lin"><span>Resposta há ${c.dias_sem_resposta} d</span><span>Check-ins ${c.checkins_respondidos_28d}/${Number(c.checkins_respondidos_28d) + Number(c.checkins_perdidos_28d)}</span></div>
+    <div>${alertas(c).slice(0, 4).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("")}</div>
+    <div class="acao">→ ${esc(c.proxima_acao)}</div></div>`;
+}
+function renderKanban() {
+  const f = $("#kFiltro").value, q = $("#busca").value.toLowerCase().trim();
+  const l = cards.filter((c) => (!f || c.engajamento === f) && (!q || (c.nome || "").toLowerCase().includes(q)));
+  const cols = kGrupo === "fase" ? FASES : ENG;
+  $("#board").innerHTML = Object.entries(cols).map(([k, v]) => { const cs = l.filter((c) => c[kGrupo] === k).sort((a, b) => prioridadeCard(a) - prioridadeCard(b)); return `<div class="kcol" data-col="${k}"><h4>${v} <small>${cs.length}</small></h4>${cs.map(cardHTML).join("")}</div>`; }).join("");
+  $$(".kcard").forEach((el) => { el.onclick = () => (location.hash = "#/paciente/" + el.dataset.id); el.ondragstart = () => (arrastando = el.dataset.id); });
+  if (kGrupo === "fase") $$(".kcol").forEach((col) => {
+    col.ondragover = (e) => { if (FASE_ETAPA[col.dataset.col]) { e.preventDefault(); col.classList.add("alvo"); } };
+    col.ondragleave = () => col.classList.remove("alvo");
+    col.ondrop = (e) => { e.preventDefault(); col.classList.remove("alvo"); const c = cards.find((x) => x.id === arrastando); if (c && c.fase !== col.dataset.col) pedirMovimento(c, FASE_ETAPA[col.dataset.col], FASES[col.dataset.col]); };
+  });
+}
+$$("#kGrupo button").forEach((b) => (b.onclick = () => { $$("#kGrupo button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); kGrupo = b.dataset.v; renderKanban(); }));
+$("#kFiltro").onchange = renderKanban;
+$("#kSemear").onclick = async () => { $("#kSemear").disabled = true; await api({ acao: "semear" }, URL_K).catch((e) => alert(e.message)); $("#kSemear").disabled = false; carregar(); };
+function pedirMovimento(c, para, rotulo) {
+  $("#mTitulo").textContent = `Mover ${c.nome} para "${rotulo}"`; $("#mMotivo").value = ""; $("#mErro").textContent = ""; $("#modal").classList.add("on"); $("#mMotivo").focus();
+  $("#mOk").onclick = async () => { try { await api({ acao: "mover", paciente_id: c.id, para, motivo: $("#mMotivo").value }, URL_K); $("#modal").classList.remove("on"); await carregar(); if (pagina === "paciente") abrirFicha(c.id); } catch (e) { $("#mErro").textContent = e.message; } };
+}
+$("#mCancel").onclick = () => $("#modal").classList.remove("on");
+
+// ---------- busca, atalhos, token ----------
+$("#busca").oninput = () => { if (["inicio", "paciente", "simulador"].includes(pagina)) location.hash = "#/pacientes"; else render(); };
+let gPend = false;
+document.addEventListener("keydown", (e) => {
+  const digitando = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+  if (e.key === "Escape") { $("#modal").classList.remove("on"); document.activeElement.blur(); }
+  if (digitando) return;
+  if (e.key === "/") { e.preventDefault(); $("#busca").focus(); return; }
+  if (gPend) { gPend = false; const m = { t: "tarefas", p: "pacientes", k: "kanban", i: "inicio", a: "alertas", s: "simulador" }[e.key]; if (m) location.hash = "#/" + m; return; }
+  if (e.key === "g") { gPend = true; setTimeout(() => (gPend = false), 800); return; }
+  if (pagina === "tarefas" && ["ArrowDown", "ArrowUp", "j", "k"].includes(e.key)) {
+    e.preventDefault(); const l = filtrarTarefas(); if (!l.length) return;
+    const i = l.findIndex((t) => t.id === tarefaSel), n = ["ArrowDown", "j"].includes(e.key) ? Math.min(i + 1, l.length - 1) : Math.max(i - 1, 0); abrirTarefa(l[n]);
+  }
+});
+$("#bAtualizar").onclick = carregar;
+if (TOKEN) $("#tok").value = "••••••••";
+$("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("bolt_proto_token", TOKEN); } catch {} $("#tok").style.outline = ""; $("#tok").value = "••••••••"; carregar(); };
+
+// ---------- SIMULADOR e decisão médica (reaproveitados da v0.3) ----------
+let waId = (() => { try { return localStorage.getItem("bolt_proto_wa"); } catch { return null; } })() || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
+$("#tel").value = waId;
+async function carregarFila() { await carregar(); }
+{{SIM_JS}}
+{{DEC_JS}}
+
+rota();
+if (TOKEN) carregar();
+setInterval(() => { if (TOKEN && !document.hidden && $("#modal").classList.contains("on") === false && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) carregar(); }, 30000);
+</script>
+</body>
+</html>

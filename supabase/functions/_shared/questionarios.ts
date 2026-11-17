@@ -5,7 +5,7 @@
  */
 
 export type TipoItem = "numero" | "sim_nao" | "escolha" | "multipla" | "texto";
-export interface Condicao { campo: string; op: "eq" | "gte" | "lte" | "in"; valor: unknown }
+export interface Condicao { campo: string; op: "eq" | "gte" | "lte" | "in" | "naovazio"; valor?: unknown }
 export interface Opcao { id: string; titulo: string; valor: unknown }
 export interface Item {
   id: string;
@@ -138,6 +138,9 @@ export const SEGUIMENTO_SEMANAL: Questionario = {
       { id: "7", titulo: "Tontura/suor frio (hipoglicemia)", valor: "hipoglicemia" }, { id: "8", titulo: "Alteração súbita da visão", valor: "perda_visual_subita" },
       { id: "9", titulo: "Reação no local da aplicação", valor: "reacao_local" },
     ], bloco: "B7" },
+    { id: "intensidade", campo: "intensidade_sintomas", texto: "Quanto esses sintomas atrapalharam a sua semana?", tipo: "escolha", opcoes: [
+      { id: "1", titulo: "Pouco", valor: 1 }, { id: "2", titulo: "Atrapalhou o dia", valor: 2 }, { id: "3", titulo: "Impediu a rotina", valor: 3 },
+    ], condicao: [{ campo: "eventos", op: "naovazio" }], bloco: "B7" },
     { id: "proteina", campo: "proteina_refeicoes", texto: "Em quantas refeições ontem você comeu uma fonte de proteína (ovo, carne, frango, peixe, laticínio, leguminosa)?", tipo: "numero", min: 0, max: 8, bloco: "ABESO R2" },
     { id: "treino", campo: "treinos_semana", texto: "Quantos treinos de força você fez nesta semana?", tipo: "numero", min: 0, max: 14, bloco: "ABESO R3" },
     { id: "humor", campo: "humor_0_10", texto: "De 0 a 10, como está o seu humor nesta semana?", tipo: "numero", min: 0, max: 10, bloco: "B3" },
@@ -168,6 +171,7 @@ export function condicaoOk(item: Item, resp: Record<string, unknown>): boolean {
     if (c.op === "gte") return typeof v === "number" && v >= (c.valor as number);
     if (c.op === "lte") return typeof v === "number" && v <= (c.valor as number);
     if (c.op === "in") return Array.isArray(v) && v.includes(c.valor);
+    if (c.op === "naovazio") return Array.isArray(v) && v.length > 0;
     return true;
   });
 }

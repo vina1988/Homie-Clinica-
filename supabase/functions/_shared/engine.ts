@@ -316,7 +316,19 @@ export interface DadosRetorno {
   presencial_indicada_pelo_medico?: boolean; // Lei 14.510/2022, art. 26-C: decisão do médico, sem intervalo fixo
   perda_semanal_pct_ultimas_4s?: number;
   phq9?: number[];
+  /** Ganho desde o menor peso registrado (%, positivo = ganho). */
+  reganho_pct_nadir?: number;
+  /** Quanto os sintomas atrapalharam a semana: 1 pouco, 2 atrapalhou o dia, 3 impediu a rotina. */
+  intensidade_sintomas?: 1 | 2 | 3;
+  /** Semanas (contando a atual) com sintoma gastrointestinal nas últimas 3. */
+  semanas_com_sintoma_gi?: number;
+  /** Paciente estava pausado (sem fármaco) no período. */
+  em_pausa?: boolean;
 }
+
+/** Limiares de seguimento de peso e sintomas (propostos; validar com a direção clínica antes do lançamento). */
+export const LIMIARES = { reganho_pct: 2, perda_rapida_pct_semana: 1.5, semanas_sintoma_persistente: 2 };
+export const SINTOMAS_GI = ["nausea_leve", "constipacao", "diarreia_leve", "vomitos_persistentes"];
 
 export const EVENTOS: Record<string, { gravidade: "leve" | "moderado" | "grave" | "sinal_alerta"; conduta: string }> = {
   nausea_leve: { gravidade: "leve", conduta: "Medidas dietéticas, hidratação, manter o degrau; reavaliar em 1–2 semanas." },
@@ -357,7 +369,11 @@ export function avaliarRetorno(d: DadosRetorno): ResultadoRetorno {
   if (d.phq9 && escorePHQ9(d.phq9).ideacao) acoes.push({ codigo: "IDEACAO", descricao: EVENTOS.ideacao_suicida.conduta, prioridade: "urgente", referencias: ["B7"] });
   if (adesao < 80) acoes.push({ codigo: "ADESAO_BAIXA", descricao: `Adesão ${adesao}%: investigar barreira (custo, efeito, técnica) antes de mudar dose.`, prioridade: "normal", referencias: ["B6", "ABESO"] });
   if (d.semanas_na_dose_eficaz >= 12 && perda < 5) acoes.push({ codigo: "RESPOSTA_INSUFICIENTE", descricao: `Perda ${perda}% após ≥ 12 semanas na dose eficaz: checar adesão e dose; subir, trocar de molécula ou encaminhar. Gatilho de revisão, não de suspensão automática.`, prioridade: "alta", referencias: ["B6", "ABESO R7"] });
-  if ((d.perda_semanal_pct_ultimas_4s ?? 0) > 1.5) acoes.push({ codigo: "PERDA_RAPIDA", descricao: "Perda > 1,5%/semana sustentada: rever dose, proteína e resistido (massa magra).", prioridade: "alta", referencias: ["B7", "ABESO R28"] });
+  if ((d.perda_semanal_pct_ultimas_4s ?? 0) > LIMIARES.perda_rapida_pct_semana) acoes.push({ codigo: "PERDA_RAPIDA", descricao: "Perda > 1,5%/semana sustentada: rever dose, proteína e resistido (massa magra).", prioridade: "alta", referencias: ["B7", "ABESO R28"] });
+  const gi = d.eventos.filter((e) => SINTOMAS_GI.includes(e));
+  if (gi.length && d.intensidade_sintomas === 3) acoes.push({ codigo: "EA_INTENSIDADE_ALTA", descricao: "Sintoma gastrointestinal impediu a rotina: falar com o paciente; considerar manter ou reduzir o degrau e checar hidratação.", prioridade: "alta", referencias: ["B7"] });
+  else if (gi.length && (d.semanas_com_sintoma_gi ?? 1) >= LIMIARES.semanas_sintoma_persistente) acoes.push({ codigo: "SINTOMA_PERSISTENTE", descricao: `Sintoma gastrointestinal em ${d.semanas_com_sintoma_gi} semanas seguidas${d.intensidade_sintomas === 2 ? ", atrapalhando o dia a dia" : ""}: não subir o degrau agora; reforçar medidas e reavaliar em 1–2 semanas.`, prioridade: "normal", referencias: ["B6", "B7"] });
+  if ((d.reganho_pct_nadir ?? 0) >= LIMIARES.reganho_pct) acoes.push({ codigo: "REGANHO", descricao: `Reganho de ${d.reganho_pct_nadir}% desde o menor peso${d.em_pausa ? " durante a pausa" : ""}: checar adesão, falta do medicamento, alimentação e sono; considerar revisão médica.`, prioridade: "alta", referencias: ["B6", "B8", "ABESO R12"] });
   if (d.presencial_indicada_pelo_medico) acoes.push({ codigo: "PRESENCIAL_INDICADA", descricao: "Médico indicou atendimento presencial (Lei 14.510/2022, art. 26-C). Agendar.", prioridade: "normal", referencias: ["Lei 14.510/2022", "B9"] });
   if (perda >= 10) acoes.push({ codigo: "OBESIDADE_CONTROLADA", descricao: "Perda ≥ 10%: obesidade controlada; discutir manutenção (ABESO R12) — manter ou reduzir com regra de resgate.", prioridade: "baixa", referencias: ["ABESO R7", "ABESO R8", "ABESO R12", "B8"] });
 

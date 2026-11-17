@@ -122,3 +122,35 @@ test("Site: mapeia respostas, isola preferência de fármaco e lista o que falta
   assert.ok(faltam.includes("gestante") && faltam.includes("phq9_9"));
   assert.ok(!faltam.includes("peso") && !faltam.includes("altura"));
 });
+
+import { avaliarRetorno as ret } from "../supabase/functions/_shared/engine.ts";
+import { SEGUIMENTO_SEMANAL, condicaoOk } from "../supabase/functions/_shared/questionarios.ts";
+const baseR = { peso_inicial_kg: 100, peso_atual_kg: 95, semanas_tratamento: 10, semanas_na_dose_eficaz: 0, doses_previstas: 10, doses_aplicadas: 10, eventos: [] as string[], dias_desde_ultima_presencial: null };
+
+test("Seguimento: reganho ≥ 2% desde o nadir gera revisão de prioridade alta", () => {
+  const r = ret({ ...baseR, reganho_pct_nadir: 2.4 });
+  assert.ok(r.acoes.some((a) => a.codigo === "REGANHO" && a.prioridade === "alta"));
+  assert.equal(r.rota, "revisao_assincrona");
+  assert.ok(!ret({ ...baseR, reganho_pct_nadir: 1.2 }).acoes.some((a) => a.codigo === "REGANHO"));
+});
+
+test("Seguimento: perda rápida sustentada gera alerta", () => {
+  assert.ok(ret({ ...baseR, perda_semanal_pct_ultimas_4s: 1.8 }).acoes.some((a) => a.codigo === "PERDA_RAPIDA"));
+  assert.ok(!ret({ ...baseR, perda_semanal_pct_ultimas_4s: 1.0 }).acoes.some((a) => a.codigo === "PERDA_RAPIDA"));
+});
+
+test("Seguimento: náusea persistente orienta não subir o degrau; intensa pede consulta", () => {
+  const p = ret({ ...baseR, eventos: ["nausea_leve"], semanas_com_sintoma_gi: 2, intensidade_sintomas: 2 });
+  assert.ok(p.acoes.some((a) => a.codigo === "SINTOMA_PERSISTENTE" && /não subir/.test(a.descricao)));
+  const i = ret({ ...baseR, eventos: ["nausea_leve"], semanas_com_sintoma_gi: 1, intensidade_sintomas: 3 });
+  assert.equal(i.rota, "consulta_sincrona");
+  const leve = ret({ ...baseR, eventos: ["nausea_leve"], semanas_com_sintoma_gi: 1, intensidade_sintomas: 1 });
+  assert.ok(!leve.acoes.some((a) => ["SINTOMA_PERSISTENTE", "EA_INTENSIDADE_ALTA"].includes(a.codigo)));
+});
+
+test("Check-in: pergunta de intensidade só aparece se houve sintoma", () => {
+  const it = SEGUIMENTO_SEMANAL.itens.find((i) => i.id === "intensidade")!;
+  assert.equal(condicaoOk(it, { eventos: [] }), false);
+  assert.equal(condicaoOk(it, { eventos: ["nausea_leve"] }), true);
+  assert.ok(it.opcoes!.every((o) => o.titulo.length <= 20)); // limite de botão do WhatsApp
+});
