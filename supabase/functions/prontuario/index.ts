@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
       if (!rx?.link_receita && !rx?.codigo_receita) return json({ erro: "Receita sem link ou código." }, 400);
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", rx.paciente_id).single();
       const nome = String(rx.pacientes?.nome ?? "").split(" ")[0];
-      const texto = `${nome ? nome + ", s" : "S"}ua receita digital está pronta e assinada ✓\n\n${rx.apresentacao}\n${rx.posologia}\n\n${rx.link_receita ? "Acesse: " + rx.link_receita + "\n" : ""}${rx.codigo_receita ? "Código da receita: " + rx.codigo_receita + "\n" : ""}\nA receita vale 90 dias e fica retida na farmácia. A entrega pela farmácia parceira será combinada por aqui.`;
+      const texto = `${nome ? nome + ", s" : "S"}ua receita digital está pronta e assinada ✓\n\n${rx.apresentacao}\n${rx.posologia}\n\n${rx.link_receita ? "Acesse: " + rx.link_receita + "\n" : ""}${rx.codigo_receita ? "Código da receita: " + rx.codigo_receita + "\n" : ""}\nA receita vale 90 dias, fica retida na farmácia e pode ser usada na farmácia de sua escolha.`;
       wa.caixaSaida.length = 0;
       const dentro = wa.dentroJanela24h(conv?.ultima_entrada_em);
       const r = dentro ? await wa.texto(rx.pacientes.wa_id, texto) : await wa.template(rx.pacientes.wa_id, "receita_pronta");
