@@ -80,3 +80,4 @@ begin
 end $$;
 revoke all on function clinica.semear_demo() from public, anon, authenticated;
 select clinica.semear_demo();
+grant execute on function clinica.semear_demo() to service_role;
