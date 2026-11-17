@@ -8,6 +8,7 @@
  */
 import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
 import * as wa from "../_shared/whatsapp.ts";
+import { MARCA } from "../_shared/marca.ts";
 
 const PROVEDOR = Deno.env.get("VIDEO_PROVEDOR") ?? "jitsi";
 
@@ -30,7 +31,7 @@ async function criarSala(minutosValidade: number, inicio: Date) {
     };
     return { url: sala.url as string, url_paciente: `${sala.url}?t=${await tok(false)}`, url_medico: `${sala.url}?t=${await tok(true)}` };
   }
-  const nome = `boltmed-${crypto.randomUUID()}`;
+  const nome = `${MARCA.prefixoSala}-${crypto.randomUUID()}`;
   const url = `https://meet.jit.si/${nome}`;
   return { url, url_paciente: url, url_medico: url };
 }
@@ -56,7 +57,7 @@ Deno.serve(async (req) => {
 
   const quandoTxt = quando.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", paciente_id).single();
-  const msg = `Sua consulta por vídeo com ${prof.nome} (${prof.registro ? `CRM ${prof.registro}-${prof.uf}` : "equipe Bolt Med"}) está marcada para ${quandoTxt}.\n\nNo horário, toque no link (não precisa instalar nada): ${sala.url_paciente}\n\nTenha à mão uma balança e, se possível, fita métrica.`;
+  const msg = `Sua consulta por vídeo com ${prof.nome} (${prof.registro ? `${prof.conselho ?? "CRM"} ${prof.registro}-${prof.uf}` : `equipe ${MARCA.nome}`}) está marcada para ${quandoTxt}.\n\nNo horário, toque no link (não precisa instalar nada): ${sala.url_paciente}\n\nTenha à mão uma balança e, se possível, fita métrica.`;
   const r = wa.dentroJanela24h(conv?.ultima_entrada_em)
     ? await wa.texto(pac.wa_id, msg)
     : await wa.template(pac.wa_id, "teleconsulta_agendada", [prof.nome, quandoTxt, sala.url_paciente]);

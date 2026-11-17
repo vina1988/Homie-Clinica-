@@ -7,6 +7,7 @@
  * Desligável com LLM_HABILITADO=false: a jornada continua funcionando só com regras.
  */
 import type { Item } from "./questionarios.ts";
+import { MARCA } from "./marca.ts";
 
 // deno-lint-ignore no-explicit-any
 const env = (k: string): string | undefined => (globalThis as any).Deno?.env.get(k);
@@ -56,7 +57,7 @@ const FAQ = `Informações aprovadas pela direção técnica (únicas que você 
 
 /** Classifica a mensagem e, se for dúvida coberta pelo FAQ, propõe resposta curta. */
 export async function classificar(textoPaciente: string, resumoContexto: string, faqAprovada = "") {
-  const system = `Você é o assistente de atendimento do programa de cuidado da obesidade da Bolt Med Brasil no WhatsApp.
+  const system = `Você é o assistente de atendimento da ${MARCA.nome} (${MARCA.descricao}) no WhatsApp.
 Você NÃO é médico e NÃO é um assistente de uso geral. Você não dá diagnóstico, não indica, não ajusta nem comenta doses, não diz se a pessoa é elegível a remédio, não fala de preços de medicamento e não recomenda marcas.
 ${FAQ}
 ${faqAprovada ? "FAQ aprovada (pode usar o texto destas respostas):\n" + faqAprovada + "\n" : ""}Tarefa: classifique a mensagem e, apenas se for "duvida_servico" respondível pelo FAQ, escreva uma resposta curta (máx. 3 frases), cordial, em português do Brasil, terminando com "Se quiser, posso chamar alguém da equipe."

@@ -1,5 +1,5 @@
 /**
- * Mapeamento do questionário do site boltsaude.com.br → Respostas do motor.
+ * Mapeamento do questionário do site do parceiro Bolt Med (canal "bolt") → Respostas do motor.
  *
  * O schema real do site ainda não foi recebido: os nomes à esquerda são PROVISÓRIOS.
  * Ao receber o payload real, ajuste só este arquivo e rode os testes.

@@ -3,7 +3,10 @@
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
-select cron.schedule('bolt-agendador-15min', '*/15 * * * *', $$
+-- Se o job antigo (nome anterior da plataforma) já estiver agendado, remova antes para não rodar em dobro:
+select cron.unschedule(jobid) from cron.job where jobname = 'bolt-agendador-15min';
+
+select cron.schedule('homie-agendador-15min', '*/15 * * * *', $$
   select net.http_post(
     url := 'https://<REF>.supabase.co/functions/v1/agendador',
     headers := jsonb_build_object('Content-Type','application/json','x-cron-secret','<CRON_SECRET>'),

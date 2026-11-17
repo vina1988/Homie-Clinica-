@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bolt Med · Console clínico</title>
+<title>Homie · Console clínico</title>
 <style>
   :root { --bg:#f3f5f7; --card:#fff; --ink:#18212b; --muted:#5f6b78; --line:#e3e7ec; --accent:#0f6e5c; --accent2:#e6f2ef; --side:#0f2a26; --side2:#17403a;
           --wa:#075e54; --wabg:#efeae2; --out:#d9fdd3; --urg:#c0261b; --alta:#b54708; --norm:#175cd3; --baixa:#667085; --ok:#067647; }
@@ -127,7 +127,7 @@
 <body>
 <div class="app">
 <nav class="side">
-  <div class="marca">Bolt Med<small>Console clínico · protótipo</small></div>
+  <div class="marca">Homie<small>Console clínico · protótipo</small></div>
   <a href="#/inicio" data-p="inicio"><span class="ic">◧</span>Início</a>
   <a href="#/tarefas" data-p="tarefas"><span class="ic">☑</span>Tarefas<span class="badge" id="bTarefas">–</span></a>
   <a href="#/pacientes" data-p="pacientes"><span class="ic">☰</span>Pacientes<span class="badge" id="bPac">–</span></a>
@@ -137,8 +137,10 @@
   <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
   <div class="grupo">Ferramentas</div>
   <a href="#/respostas" data-p="respostas"><span class="ic">✎</span>Respostas prontas<span class="badge" id="bResp">–</span></a>
+  <a href="#/equipe" data-p="equipe"><span class="ic">⚕</span>Equipe e acessos</a>
   <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
   <div class="rodape">Banco real · WhatsApp simulado<br>Atalhos: <kbd>/</kbd> buscar · <kbd>g</kbd><kbd>t</kbd> tarefas · <kbd>g</kbd><kbd>p</kbd> pacientes
+    <label style="color:#8fb5ad">Origem do paciente</label><select id="fCanal" style="width:100%;margin-bottom:8px"><option value="">Todas as origens</option></select>
     <label style="color:#8fb5ad">Token do protótipo</label><input id="tok" type="password" placeholder="cole o token"></div>
 </nav>
 
@@ -200,6 +202,21 @@
     <p class="muted">Arraste entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar (com motivo na auditoria). Mudança de fase clínica vem da decisão médica; o engajamento é calculado.</p>
   </section>
 
+  <!-- EQUIPE -->
+  <section class="pag" id="pEquipe" hidden>
+    <div class="card"><h3 style="margin-top:0">Quem registra o quê</h3>
+      <table class="lista"><tr><th>Profissão</th><th>Conselho</th><th>Registra no prontuário único</th><th>Restrições</th></tr>
+        <tr style="cursor:default"><td>Medicina</td><td>CRM</td><td>Área médica: avaliação, conduta, parecer</td><td>Única que emite receita de medicamento</td></tr>
+        <tr style="cursor:default"><td>Enfermagem</td><td>Coren</td><td>Área de enfermagem: consulta, monitoramento, educação em saúde</td><td>Registro ativo no Coren (Res. Cofen 696/2022)</td></tr>
+        <tr style="cursor:default"><td>Nutrição</td><td>CRN</td><td>Área nutricional e plano alimentar</td><td>Telenutrição só com TCLE aceito (Res. CFN 760/2023)</td></tr>
+        <tr style="cursor:default"><td>Psicologia</td><td>CRP</td><td>Resumo necessário à equipe</td><td>Registro completo em arquivo sigiloso, visível só para psicólogos (Res. CFP 5/2025)</td></tr>
+        <tr style="cursor:default"><td>Educação física</td><td>CREF</td><td>Área física e plano de exercício</td><td>Registro ativo no sistema Confef/CREFs (Res. Confef 542/2024)</td></tr>
+        <tr style="cursor:default"><td>Atendimento administrativo</td><td>—</td><td>Nada</td><td>Sem acesso a avaliação, exames, condutas e receitas</td></tr>
+      </table>
+      <p class="muted">Todos os profissionais de saúde leem o prontuário único. Cada um escreve só na própria área. Parceiros que encaminham pacientes não têm acesso à plataforma.</p></div>
+    <div class="card"><h3 style="margin-top:0">Profissionais cadastrados</h3><div id="eLista" class="muted">Carregando…</div></div>
+  </section>
+
   <!-- RESPOSTAS PRONTAS -->
   <section class="pag" id="pRespostas" hidden>
     <div class="filtros">
@@ -227,7 +244,7 @@
 <script>
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
 const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
-let TOKEN = ""; try { TOKEN = localStorage.getItem("bolt_proto_token") || ""; } catch {}
+let TOKEN = ""; try { TOKEN = localStorage.getItem("homie_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 const fmt = (s) => esc(s).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
@@ -257,6 +274,14 @@ for (const [k, v] of Object.entries(TIPOS)) $("#tTipo").insertAdjacentHTML("befo
 
 // ---------- estado ----------
 let cards = [], tarefas = [], respostas = [], tarefaSel = null, pagina = "inicio";
+// Filtro global por origem (direto ou parceiro): aplicado na carga, vale para todas as telas
+let todosCards = [], todasTarefas = [], canais = [], filtroCanal = (() => { try { return localStorage.getItem("homie_canal") || ""; } catch { return ""; } })();
+const nomeCanal = (cod) => (canais.find((x) => x.codigo === cod) || {}).nome || cod || "—";
+const tagCanal = (cod) => cod && cod !== "direto" ? `<span class="tag" title="Origem do paciente">${esc(nomeCanal(cod))}</span>` : "";
+function aplicarCanal() {
+  cards = filtroCanal ? todosCards.filter((c) => c.canal === filtroCanal) : todosCards;
+  tarefas = filtroCanal ? todasTarefas.filter((t) => t.canal === filtroCanal) : todasTarefas;
+}
 const ord = { pac: { col: "prioridade", asc: true } };
 
 function alertas(c) {
@@ -285,7 +310,9 @@ const farmHTML = (c) => c.farmaco ? `${esc(FARM[c.farmaco] || c.farmaco)}${c.dos
 async function carregar() {
   try {
     const [k, t, rp] = await Promise.all([api({ acao: "listar" }, URL_K), api({ acao: "tarefas" }, URL_K), api({ acao: "respostas" }, URL_K).catch(() => ({ respostas: [] }))]);
-    cards = k.cards || []; tarefas = t.tarefas || []; respostas = rp.respostas || [];
+    todosCards = k.cards || []; todasTarefas = t.tarefas || []; respostas = rp.respostas || []; canais = k.canais || [];
+    const sel = $("#fCanal"); sel.innerHTML = '<option value="">Todas as origens</option>' + canais.map((x) => `<option value="${esc(x.codigo)}" ${x.codigo === filtroCanal ? "selected" : ""}>${esc(x.nome)}</option>`).join("");
+    aplicarCanal();
     $("#atualizado").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   } catch (e) { $("#atualizado").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
   badges(); render();
@@ -304,15 +331,22 @@ function render() {
   if (["pacientes", "alertas", "engajamento"].includes(pagina)) renderPacientes();
   if (pagina === "kanban") renderKanban();
   if (pagina === "respostas") renderRespostas();
+  if (pagina === "equipe") renderEquipe();
+}
+async function renderEquipe() {
+  try {
+    const { equipe } = await api({ acao: "equipe" }, URL_K);
+    $("#eLista").innerHTML = equipe.length ? `<table class="lista"><tr><th>Nome</th><th>Profissão</th><th>Registro</th><th>Conferência</th><th>Situação</th></tr>${equipe.map((p) => `<tr style="cursor:default"><td><b>${esc(p.nome)}</b></td><td>${esc(p.profissao)}</td><td>${p.conselho ? `${esc(p.conselho)} ${esc(p.registro || "—")}-${esc(p.uf || "")}` : "—"}</td><td>${p.registro_pendente_conferencia ? '<span class="chip a">conferir no conselho</span>' : p.registro_verificado_em ? "conferido " + dataBR(p.registro_verificado_em) : "—"}</td><td>${p.ativo ? "ativo" : "inativo"}</td></tr>`).join("")}</table>` : "Nenhum profissional cadastrado.";
+  } catch (e) { $("#eLista").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
 }
 
 // ---------- roteamento ----------
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", ficha: "Ficha do paciente" };
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", equipe: "#pEquipe" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === pagina));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -397,7 +431,7 @@ async function abrirTarefa(t) {
 // ---------- PACIENTES ----------
 let fAlerta = "";
 const COLS = [
-  ["prioridade", "Paciente", (c) => `<b>${esc(c.nome || "Sem nome")}</b><div class="muted">•••${esc(String(c.wa_id).slice(-4))}${c.medico ? " · " + esc(c.medico.replace(" (simulação)", "")) : ""}</div>`],
+  ["prioridade", "Paciente", (c) => `<b>${esc(c.nome || "Sem nome")}</b> ${tagCanal(c.canal)}<div class="muted">•••${esc(String(c.wa_id).slice(-4))}${c.medico ? " · " + esc(c.medico.replace(" (simulação)", "")) : ""}</div>`],
   ["fase", "Fase", (c) => `${esc(FASES[c.fase])}${c.semanas_tratamento != null && c.farmaco ? `<div class="muted">semana ${c.semanas_tratamento}</div>` : ""}`],
   ["engajamento", "Engajamento", (c) => `<span class="eng e${c.engajamento}">${esc(ENG[c.engajamento])}</span><div class="muted">resposta há ${c.dias_sem_resposta} d</div>`],
   ["farmaco", "Fármaco e dose", farmHTML],
@@ -650,9 +684,9 @@ function renderRespostas() {
     && (!q || (r.titulo + " " + r.texto + " " + (r.palavras_chave || []).join(" ")).toLowerCase().includes(q))).sort((a, b) => OV[a.volume] - OV[b.volume] || a.categoria.localeCompare(b.categoria));
   const pend = respostas.filter((r) => r.tipo === rTipo && r.pendencias > 0).length;
   $("#rN").innerHTML = `${l.length} item(ns)${pend ? ` · <span class="erro" style="display:inline">${pend} com campos a definir</span>` : ""}`;
-  $("#rLista").innerHTML = l.length ? `<table class="lista"><tr><th>Volume</th><th>${rTipo === "faq" ? "Pergunta" : "Modelo"}</th><th>Categoria</th><th>Canal</th><th>Status</th><th class="num">Usos 30 d</th></tr>${l.map((r) => `<tr data-id="${r.id}" class="${r.id === rSel ? "sel" : ""}">
+  $("#rLista").innerHTML = l.length ? `<table class="lista"><tr><th>Volume</th><th>${rTipo === "faq" ? "Pergunta" : "Modelo"}</th><th>Categoria</th><th>Para quem</th><th>Canal</th><th>Status</th><th class="num">Usos 30 d</th></tr>${l.map((r) => `<tr data-id="${r.id}" class="${r.id === rSel ? "sel" : ""}">
     <td><span class="vol ${r.volume}">${r.volume === "media" ? "média" : r.volume}</span></td><td><b>${esc(r.titulo)}</b>${r.clinico ? ' <span class="tag">clínico</span>' : ""}${r.pendencias > 0 ? ` <span class="chip r">${r.pendencias} a definir</span>` : ""}<div class="muted" style="max-width:380px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.texto.split("\n")[0])}</div></td>
-    <td class="muted">${esc(r.categoria)}</td><td>${r.tipo === "modelo" ? "Equipe" : r.canal === "bot" ? "Robô" : "Robô + equipe"}</td><td class="st-${r.status}">${r.status}</td><td class="num">${r.usos_30d}${r.uteis ? ` <span class="muted">(${r.uteis} 👍)</span>` : ""}</td></tr>`).join("")}</table>` : '<div class="vazio card">Nada encontrado.</div>';
+    <td class="muted">${esc(r.categoria)}</td><td>${!r.escopo || r.escopo === "clinica" ? "Todos" : r.escopo === "direto" ? "Pacientes diretos" : "Pacientes " + esc(nomeCanal(r.escopo))}</td><td>${r.tipo === "modelo" ? "Equipe" : r.canal === "bot" ? "Robô" : "Robô + equipe"}</td><td class="st-${r.status}">${r.status}</td><td class="num">${r.usos_30d}${r.uteis ? ` <span class="muted">(${r.uteis} 👍)</span>` : ""}</td></tr>`).join("")}</table>` : '<div class="vazio card">Nada encontrado.</div>';
   $$("#rLista tr[data-id]").forEach((tr) => (tr.onclick = () => abrirResposta(respostas.find((x) => x.id === tr.dataset.id))));
 }
 function abrirResposta(r) {
@@ -697,7 +731,7 @@ function varsPaciente(c) {
 function montarPicker(alvo, input, c) {
   alvo.innerHTML = `<button class="btn sec" id="pkBtn" title="Respostas prontas">✎ Respostas</button><div class="pop" id="pkPop" hidden><input id="pkQ" placeholder="Buscar resposta (ex.: enjoo, entrega, receita)" style="width:100%;margin-bottom:6px"><div id="pkL"></div></div>`;
   const OV = { alta: 0, media: 1, baixa: 2 };
-  const lista = () => { const q = $("#pkQ").value.toLowerCase(); const l = respostas.filter((r) => r.status !== "arquivado" && (!q || (r.titulo + " " + r.texto + " " + r.categoria).toLowerCase().includes(q))).sort((a, b) => (a.tipo === "modelo" ? 0 : 1) - (b.tipo === "modelo" ? 0 : 1) || OV[a.volume] - OV[b.volume]).slice(0, 30);
+  const lista = () => { const q = $("#pkQ").value.toLowerCase(); const l = respostas.filter((r) => r.status !== "arquivado" && (!r.escopo || r.escopo === "clinica" || r.escopo === (c.canal || "direto")) && (!q || (r.titulo + " " + r.texto + " " + r.categoria).toLowerCase().includes(q))).sort((a, b) => (a.tipo === "modelo" ? 0 : 1) - (b.tipo === "modelo" ? 0 : 1) || OV[a.volume] - OV[b.volume]).slice(0, 30);
     $("#pkL").innerHTML = l.map((r) => `<div class="op" data-id="${r.id}"><b>${esc(r.titulo)}</b> <span class="muted">· ${esc(r.categoria)}${r.status !== "aprovado" ? " · rascunho" : ""}</span><small>${esc(r.texto.split("\n")[0])}</small></div>`).join("") || '<div class="muted">Nada encontrado.</div>';
     $$("#pkL .op").forEach((o) => (o.onclick = () => { const r = respostas.find((x) => x.id === o.dataset.id); input.value = preencherTxt(r.texto, varsPaciente(c)); $("#pkPop").hidden = true; input.focus(); api({ acao: "resposta_usar", id: r.id, paciente_id: c.id }, URL_K).catch(() => {}); })); };
   $("#pkBtn").onclick = () => { $("#pkPop").hidden = !$("#pkPop").hidden; if (!$("#pkPop").hidden) { lista(); $("#pkQ").focus(); } };
@@ -815,7 +849,7 @@ async function renderPrescricao(alvo, c) {
     </div></div>
     <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Pacote para a plataforma</h2>
         <span><span class="seg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden"><button class="btn sm ${pkPlat === "memed" ? "" : "sec"}" data-plat="memed" style="border-radius:0">Memed</button><button class="btn sm ${pkPlat === "mevo" ? "" : "sec"}" data-plat="mevo" style="border-radius:0">Mevo</button><button class="btn sm ${pkPlat === "cfm" ? "" : "sec"}" data-plat="cfm" style="border-radius:0">CFM</button></span> <button class="btn sec sm" id="pkTudo">Copiar tudo</button></span></div>
-      <p class="refs">Preencha na ordem abaixo. A receita é emitida e assinada (ICP-Brasil) pelo médico na plataforma integrada ao SNCR; a Bolt não emite receita. Não aceite sugestões complementares da plataforma sem decisão médica.</p>
+      <p class="refs">Preencha na ordem abaixo. A receita é emitida e assinada (ICP-Brasil) pelo médico na plataforma integrada ao SNCR; a plataforma não emite receita. Não aceite sugestões complementares da plataforma sem decisão médica.</p>
       <div id="pkBox"></div></div>
     <div class="duas" style="margin-top:14px">
       <div class="card"><h2>Registrar receita emitida</h2>
@@ -826,7 +860,7 @@ async function renderPrescricao(alvo, c) {
       <div class="card"><h2>Receitas</h2>${(j.receitas || []).map((r) => `<div class="flag"><b>${esc(r.apresentacao || r.farmaco)}</b> · <span class="${r.status === "assinada" ? "st-aprovado" : "st-rascunho"}">${esc(r.status)}</span>${r.plataforma_externa ? " · " + esc(r.plataforma_externa) : ""}
           <div class="muted">${r.posologia ? esc(r.posologia) : esc(JSON.stringify(r.esquema || {}))}</div>
           <div class="muted">${r.codigo_receita ? "Código " + esc(r.codigo_receita) : ""}${r.numero_sncr ? " · SNCR " + esc(r.numero_sncr) : ""}${r.assinada_em ? " · emitida " + dataBR(r.assinada_em) + " · vence " + dataBR(new Date(new Date(r.assinada_em).getTime() + (r.validade_dias || 90) * 864e5)) : ""}${r.enviada_paciente_em ? " · enviada ao paciente " + relTempo(r.enviada_paciente_em) : ""}</div>
-          ${r.status === "assinada" && (r.link_receita || r.codigo_receita) ? `<button class="btn sec sm" data-env="${r.id}" style="margin-top:4px">${r.enviada_paciente_em ? "Reenviar" : "Enviar"} ao paciente pelo WhatsApp da Bolt</button>` : ""}</div>`).join("") || '<div class="muted">Nenhuma receita.</div>'}</div>
+          ${r.status === "assinada" && (r.link_receita || r.codigo_receita) ? `<button class="btn sec sm" data-env="${r.id}" style="margin-top:4px">${r.enviada_paciente_em ? "Reenviar" : "Enviar"} ao paciente pelo WhatsApp da clínica</button>` : ""}</div>`).join("") || '<div class="muted">Nenhuma receita.</div>'}</div>
     </div>`;
   const doseSel = () => { const f = $("#iFarm").value; const doses = [...new Set(AP.filter((a) => a.farmaco === f).flatMap((a) => a.doses_permitidas_mg))].sort((a, b) => a - b);
     $("#iDose").innerHTML = doses.map((d) => `<option value="${d}" ${d == sug.dose_mg && f === apSug.farmaco ? "selected" : ""}>${String(d).replace(".", ",")} mg</option>`).join("");
@@ -869,7 +903,7 @@ async function renderPrescricao(alvo, c) {
 let kGrupo = "fase", arrastando = null;
 function cardHTML(c) {
   return `<div class="kcard e${c.engajamento}" draggable="true" data-id="${c.id}">
-    <div style="display:flex;justify-content:space-between"><b>${esc(c.nome || "Sem nome")}</b><span class="muted">•••${esc(String(c.wa_id).slice(-4))}</span></div>
+    <div style="display:flex;justify-content:space-between"><b>${esc(c.nome || "Sem nome")} ${tagCanal(c.canal)}</b><span class="muted">•••${esc(String(c.wa_id).slice(-4))}</span></div>
     <div class="lin"><span>${kGrupo === "fase" ? esc(ENG[c.engajamento]) : esc(FASES[c.fase])}</span><span>${c.semanas_tratamento != null && c.farmaco ? `sem. ${c.semanas_tratamento}` : ""}</span></div>
     <div class="lin"><span>${farmHTML(c)}</span><span>${c.imc ? `IMC ${c.imc}` : ""}</span></div>
     ${c.peso_inicial ? `<div class="lin"><span>${c.peso_inicial} → ${c.peso_atual} kg</span><span>${perdaHTML(c)}</span></div>` : ""}
@@ -915,10 +949,11 @@ document.addEventListener("keydown", (e) => {
 });
 $("#bAtualizar").onclick = carregar;
 if (TOKEN) $("#tok").value = "••••••••";
-$("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("bolt_proto_token", TOKEN); } catch {} $("#tok").style.outline = ""; $("#tok").value = "••••••••"; carregar(); };
+$("#fCanal").onchange = () => { filtroCanal = $("#fCanal").value; try { localStorage.setItem("homie_canal", filtroCanal); } catch {} aplicarCanal(); badges(); render(); };
+$("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("homie_proto_token", TOKEN); } catch {} $("#tok").style.outline = ""; $("#tok").value = "••••••••"; carregar(); };
 
 // ---------- SIMULADOR e decisão médica (reaproveitados da v0.3) ----------
-let waId = (() => { try { return localStorage.getItem("bolt_proto_wa"); } catch { return null; } })() || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
+let waId = (() => { try { return localStorage.getItem("homie_proto_wa"); } catch { return null; } })() || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
 $("#tel").value = waId;
 async function carregarFila() { await carregar(); }
 function anexarNoCelular() {

@@ -14,7 +14,7 @@
  *  pedir_dados  { paciente_id }                                   → inicia a coleta pelo WhatsApp
  *  item         { apresentacao_id, dose_mg, semanas, paciente_id } → posologia, quantidade, bloqueios e pacote (Memed/Mevo)
  *  receita_registrar { paciente_id, receita_id?, plataforma, codigo?, link?, numero_sncr?, apresentacao_id, dose_mg, semanas }
- *  receita_enviar { receita_id }                                  → envia o link pelo WhatsApp da Bolt
+ *  receita_enviar { receita_id }                                  → envia o link pelo WhatsApp da clínica
  */
 import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";

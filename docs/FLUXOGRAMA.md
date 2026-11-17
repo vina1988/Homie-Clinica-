@@ -6,7 +6,7 @@ Legenda de responsabilidade: **[Regra]** motor determinístico · **[IA]** assis
 
 ```mermaid
 flowchart TD
-  S0([Paciente responde o questionário em boltsaude.com.br<br/>consentimentos LGPD, telessaúde, IA e opt-in de WhatsApp]) --> I[intake-site: mapeia respostas<br/>isola preferência de remédio · auditoria]
+  S0([Paciente responde o questionário no site do parceiro<br/>consentimentos LGPD, telessaúde, IA e opt-in de WhatsApp]) --> I[intake-site: mapeia respostas<br/>isola preferência de remédio · auditoria]
   I --> I2{Site coletou tudo<br/>o que o motor exige?}
   I2 -- sim --> N1
   I2 -- não --> T0[Template de boas-vindas no WhatsApp<br/>diretor técnico e CRM · aviso de IA]

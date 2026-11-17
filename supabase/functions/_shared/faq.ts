@@ -1,7 +1,7 @@
 // Base de respostas prontas (FAQ + modelos). O robô usa só FAQs APROVADAS pela direção técnica e sem pendências.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 
-export interface Resposta { id: string; tipo: "faq" | "modelo"; categoria: string; titulo: string; pergunta: string; palavras_chave: string[]; texto: string; canal: "bot" | "equipe"; clinico: boolean; status: string }
+export interface Resposta { id: string; tipo: "faq" | "modelo"; categoria: string; titulo: string; pergunta: string; palavras_chave: string[]; texto: string; canal: "bot" | "equipe"; clinico: boolean; status: string; escopo?: string }
 
 export const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
 
@@ -13,6 +13,12 @@ export async function faqsAprovadas(s: SupabaseClient<any, any, any>): Promise<R
   cache = { em: Date.now(), lista: (data ?? []).filter((r: Resposta) => !r.texto.includes("[A DEFINIR")) };
   return cache.lista;
 }
+
+/**
+ * Só as respostas que valem para o canal do paciente: as clínicas (todos) e as do próprio canal.
+ * Paciente de parceiro não recebe a política comercial da clínica, e paciente direto não recebe texto de parceiro.
+ */
+export const paraCanal = (l: Resposta[], canal: string) => l.filter((r) => (r.escopo ?? "clinica") === "clinica" || r.escopo === canal);
 
 /** Casamento por palavras-chave (determinístico). Devolve a melhor FAQ se a pontuação for clara. */
 export function buscarFAQ(texto: string, lista: Resposta[]): Resposta | null {

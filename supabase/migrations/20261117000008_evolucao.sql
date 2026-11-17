@@ -10,7 +10,8 @@ alter table clinica.eventos_adversos add column if not exists intensidade smalli
 drop view if exists clinica.v_kanban;
 create view clinica.v_kanban with (security_invoker = true) as
 with b as (
-  select p.id, p.nome, p.wa_id, p.etapa, p.created_at, p.data_inicio_tratamento, p.presencial_indicada,
+  select p.id, p.nome, p.wa_id, p.etapa, p.created_at, p.data_inicio_tratamento, p.presencial_indicada, p.canal,
+    (select cn.nome from clinica.canais cn where cn.codigo = p.canal) as canal_nome,
     (select pr.nome from clinica.profissionais pr where pr.id = p.medico_responsavel) as medico,
     (select max(m.created_at) from clinica.mensagens m join clinica.conversas c on c.id = m.conversa_id
        where c.paciente_id = p.id and m.direcao = 'entrada') as ultima_resposta,
@@ -65,7 +66,7 @@ with b as (
       / greatest(extract(epoch from r.ultimo_peso_em - r.peso_ref_em) / 604800, 1), 2) end as ritmo_pct_semana
   from r
 )
-select c.id, c.nome, c.wa_id, c.etapa, c.created_at, c.data_inicio_tratamento, c.presencial_indicada, c.medico, c.ultima_resposta, c.ultima_mensagem,
+select c.id, c.nome, c.wa_id, c.etapa, c.canal, c.canal_nome, c.created_at, c.data_inicio_tratamento, c.presencial_indicada, c.medico, c.ultima_resposta, c.ultima_mensagem,
   c.modo_conversa, c.estado_conversa, c.checkins_respondidos_28d, c.checkins_perdidos_28d, c.imc, c.rota, c.cenarios, c.peso_inicial, c.peso_atual,
   c.ultimo_peso_em, c.peso_nadir, c.humor, c.farmaco, c.dose_atual_mg, c.receita_vence_em, c.tarefas_abertas, c.prioridade_max, c.sla_estourado,
   c.eventos_30d, c.semanas_sintoma_gi_21d, c.intensidade_max_14d, c.pontos, c.proximo, c.consentimentos_ok,
@@ -120,7 +121,7 @@ grant all on clinica.v_kanban to service_role;
 create or replace view clinica.v_tarefas with (security_invoker = true) as
 select t.id, t.tipo, t.dominio, t.prioridade, t.status, t.sla_ate, t.created_at, t.concluida_em, t.descricao, t.avaliacao_id,
   (t.sla_ate < now() and t.status in ('aberta','em_andamento')) as sla_estourado,
-  pr.nome as responsavel, p.id as paciente_id, p.nome, p.etapa, p.wa_id
+  pr.nome as responsavel, p.id as paciente_id, p.nome, p.etapa, p.wa_id, p.canal
 from clinica.tarefas t
 join clinica.pacientes p on p.id = t.paciente_id
 left join clinica.profissionais pr on pr.id = t.atribuida_a

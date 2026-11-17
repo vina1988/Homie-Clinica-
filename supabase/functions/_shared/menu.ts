@@ -6,6 +6,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import * as wa from "./whatsapp.ts";
 import { horasDepois } from "./db.ts";
 import { EVENTOS } from "./engine.ts";
+import { MARCA } from "./marca.ts";
 
 export const MENU = {
   texto: "O que você quer fazer agora? Escolha uma opção. (Digite *menu* a qualquer momento para voltar aqui.)",
@@ -157,7 +158,7 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
       { id: "m:priv_termos", titulo: "Ver termos" }, { id: "m:priv_copia", titulo: "Pedir cópia dos dados" }, { id: "m:priv_excluir", titulo: "Pedir exclusão" },
     ]), "privacidade");
   }
-  if (id === "m:priv_termos") return enviar(wa.botoes(waId, `Termos de uso e privacidade: ${Deno.env.get("LINK_TERMOS") ?? "https://boltsaude.com.br/termos"}`, VOLTAR), "termos");
+  if (id === "m:priv_termos") return enviar(wa.botoes(waId, `Termos de uso e privacidade: ${MARCA.linkTermos}`, VOLTAR), "termos");
   if (id === "m:priv_copia" || id === "m:priv_excluir") {
     await tarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(72), descricao: `Pedido LGPD: ${id === "m:priv_copia" ? "cópia dos dados" : "exclusão (atenção: prontuário tem guarda obrigatória)"}` });
     return enviar(wa.botoes(waId, "Pedido registrado. O encarregado de dados responde por aqui em até 15 dias.", VOLTAR), "pedido LGPD");

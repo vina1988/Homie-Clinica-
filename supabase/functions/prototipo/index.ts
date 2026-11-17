@@ -46,11 +46,13 @@ Deno.serve(async (req) => {
       case "site": {
         const tel = String(b.telefone ?? "").replace(/\D/g, "");
         if (!teste(tel)) return json({ erro: "use um número de teste começando com 55000" }, 400);
+        const { data: canal } = await s.from("canais").select("*").eq("codigo", b.canal ?? "bolt").eq("ativo", true).maybeSingle();
+        if (!canal || canal.tipo !== "parceiro") return json({ erro: "canal parceiro desconhecido ou inativo" }, 400);
         const r = await receberSite({
           lead_id: `proto-${Date.now()}`, telefone: tel, nome: b.nome, email: b.email,
           consentimentos: b.consentimentos ?? { lgpd_dados_saude: true, comunicacao_whatsapp: true, telessaude: true, uso_ia: true, versao_termos: "prototipo", aceito_em: new Date().toISOString() },
           respostas: b.respostas ?? {},
-        });
+        }, canal);
         return json({ ...r.body, whatsapp: wa.caixaSaida }, r.status);
       }
       case "mensagem": {

@@ -1,12 +1,14 @@
 # Fonte única das respostas prontas (FAQ + modelos). Gera respostas.json, que alimenta o banco (migration) e o console.
 # status: todas nascem como "rascunho": o robô só usa o que a direção técnica aprovar no console.
 # [A DEFINIR: ...] marca dado comercial ou operacional que ainda não existe (não inventar).
+# escopo: "clinica" (vale para todos os pacientes), "direto" (pacientes da própria clínica) ou o código de um canal parceiro
+# (ex.: "bolt"). Assunto comercial de parceiro (plano, pagamento, entrega do medicamento) é do parceiro: a clínica só orienta onde resolver.
 import json
 F=[]; M=[]
-def faq(id,cat,vol,pergunta,chaves,texto,canal="bot",clinico=False,obs=""):
-    F.append(dict(id=id,tipo="faq",categoria=cat,volume=vol,titulo=pergunta,pergunta=pergunta,palavras_chave=chaves,texto=texto,canal=canal,clinico=clinico,observacao=obs))
-def mac(id,cat,vol,titulo,texto,quando,clinico=False):
-    M.append(dict(id=id,tipo="modelo",categoria=cat,volume=vol,titulo=titulo,pergunta=quando,palavras_chave=[],texto=texto,canal="equipe",clinico=clinico,observacao=""))
+def faq(id,cat,vol,pergunta,chaves,texto,canal="bot",clinico=False,obs="",escopo="clinica"):
+    F.append(dict(id=id,tipo="faq",categoria=cat,volume=vol,titulo=pergunta,pergunta=pergunta,palavras_chave=chaves,texto=texto,canal=canal,clinico=clinico,observacao=obs,escopo=escopo))
+def mac(id,cat,vol,titulo,texto,quando,clinico=False,escopo="clinica"):
+    M.append(dict(id=id,tipo="modelo",categoria=cat,volume=vol,titulo=titulo,pergunta=quando,palavras_chave=[],texto=texto,canal="equipe",clinico=clinico,observacao="",escopo=escopo))
 ALERTA="Se tiver dor forte na barriga, vômitos que não param, pele ou olhos amarelados, desmaio ou alteração súbita da visão, procure o pronto-socorro ou ligue 192 e nos avise."
 
 # ---------- SINTOMAS E EFEITOS (volume alto nas primeiras 8 semanas e a cada subida de dose) ----------
@@ -59,13 +61,13 @@ faq("med_generico","Medicação e aplicação","media","Qual é a diferença ent
 
 # ---------- CONSULTA, MÉDICO E RECEITA ----------
 faq("cons_como_funciona","Consulta e receita","alta","Como funciona a avaliação médica?",["como funciona","avaliação","avaliacao","consulta","médico","medico"],
- "Funciona assim:\n1. Você responde o questionário de saúde\n2. Um médico revisa suas respostas; em alguns casos pede mais informações ou uma consulta por vídeo\n3. Se houver indicação, o médico monta seu plano e a receita\n\nPreencher o questionário não garante a prescrição: a decisão é sempre médica. Você também pode pedir atendimento presencial quando quiser.",obs="Fonte: site boltsaude.com.br.")
+ "Funciona assim:\n1. Você responde o questionário de saúde\n2. Um médico revisa suas respostas; em alguns casos pede mais informações ou uma consulta por vídeo\n3. Se houver indicação, o médico monta seu plano e a receita\n\nPreencher o questionário não garante a prescrição: a decisão é sempre médica. Você também pode pedir atendimento presencial quando quiser.")
 faq("cons_prazo","Consulta e receita","alta","Quanto tempo demora a resposta do médico?",["quanto tempo","demora","prazo","resposta do médico","quando vou ter resposta"],
  "A revisão médica é feita em até [A DEFINIR: prazo, ex.: 24 h úteis]. Se o médico precisar de mais informações ou de uma consulta por vídeo, você recebe as opções por aqui.")
 faq("cons_presencial","Consulta e receita","baixa","Posso ter consulta presencial?",["presencial","pessoalmente","consultório","consultorio"],
  "Sim. Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Me diga sua cidade que eu verifico as opções para você.",canal="equipe")
 faq("cons_receita","Consulta e receita","alta","Como recebo a receita?",["receita","prescrição","prescricao","receita digital"],
- "A receita é digital, assinada pelo médico, e chega por aqui [A DEFINIR: e por e-mail?]. Ela vale por 90 dias e fica retida na farmácia na hora da compra. Antes de vencer, o médico revisa seu acompanhamento para renovar.")
+ "A receita é digital, assinada pelo médico, e chega por aqui [A DEFINIR: e por e-mail?]. Ela vale por 90 dias, pode ser usada na farmácia de sua escolha e fica retida lá na hora da compra. Antes de vencer, o médico revisa seu acompanhamento para renovar.")
 faq("cons_renovar","Consulta e receita","media","Minha receita vai vencer",["renovar","receita vencida","vencer","venceu"],
  "Vou avisar a equipe médica para revisar seu acompanhamento e renovar a receita. Para isso, é importante o seu check-in estar em dia. Faça agora, se ainda não fez esta semana.")
 faq("cons_falar_medico","Consulta e receita","media","Quero falar com o médico",["falar com o médico","falar com medico","médico responsável","atendente","humano","pessoa"],
@@ -73,37 +75,40 @@ faq("cons_falar_medico","Consulta e receita","media","Quero falar com o médico"
 faq("cons_exames","Consulta e receita","media","Preciso fazer exames?",["exame","exames","exame de sangue","laboratório"],
  "Alguns exames ajudam o médico a montar e acompanhar seu tratamento com segurança (por exemplo, glicemia, função renal e outros, conforme o caso). Se o médico pedir, a guia chega por aqui. Se você já tem exames recentes, pode enviar a foto ou o PDF nesta conversa.")
 
-# ---------- PAGAMENTO E PLANO ----------
+# ---------- PAGAMENTO E PLANO (direto: cobrança da própria clínica) ----------
 faq("pag_preco","Pagamento e plano","alta","Quanto custa?",["preço","preco","valor","quanto custa","custo"],
- "Os planos começam a partir de R$ 298,00. A composição do plano, o preço inicial e o valor após a promoção aparecem antes de você decidir [A DEFINIR: link dos planos]. Lembrando: a escolha do plano é uma preferência e não confirma que o tratamento é indicado para você; isso depende da avaliação médica.",obs="Fonte: site boltsaude.com.br, consultado em 17/11/2026. Revisar sempre que o preço mudar.")
+ "[A DEFINIR: valores da consulta e do acompanhamento na clínica]. O valor aparece antes de você contratar. Lembrando: contratar o acompanhamento não garante a prescrição de medicamento; isso depende da avaliação médica.",escopo="direto")
 faq("pag_formas","Pagamento e plano","alta","Quais as formas de pagamento?",["forma de pagamento","pix","cartão","cartao","boleto","parcelar","parcela"],
- "[A DEFINIR: formas aceitas (Pix, cartão, parcelamento)]. O pagamento é feito pelo link seguro [A DEFINIR: link]. Nunca pedimos senha ou dados de cartão pelo WhatsApp.")
+ "[A DEFINIR: formas aceitas (Pix, cartão, parcelamento)]. O pagamento é feito pelo link seguro [A DEFINIR: link]. Nunca pedimos senha ou dados de cartão pelo WhatsApp.",escopo="direto")
 faq("pag_assinatura","Pagamento e plano","media","É assinatura? Vou ser cobrado todo mês?",["assinatura","mensalidade","cobrança mensal","cobrado todo mês","recorrente"],
- "Hoje o pagamento é único, sem assinatura [A DEFINIR: confirmar o modelo vigente e o que acontece ao fim do período do plano].",obs="Site diz 'Pagamento único, sem assinatura'; o resumo do projeto fala em assinatura B2C. Confirmar com a AIOS.")
+ "[A DEFINIR: modelo de cobrança da clínica (por consulta ou acompanhamento mensal) e como funciona a renovação].",escopo="direto")
 faq("pag_reembolso","Pagamento e plano","media","Se o médico não indicar o tratamento, tenho reembolso?",["reembolso","devolução","devolucao","estorno","dinheiro de volta","não indicado"],
- "[A DEFINIR: política de reembolso quando não há indicação médica e prazo de estorno]. Se precisar, posso abrir uma solicitação com o suporte agora.",canal="equipe")
+ "[A DEFINIR: política de reembolso quando não há indicação médica e prazo de estorno]. Se precisar, posso abrir uma solicitação com o suporte agora.",canal="equipe",escopo="direto")
 faq("pag_cancelar","Pagamento e plano","media","Como cancelo?",["cancelar","cancelamento","desistir do plano"],
- "[A DEFINIR: política de cancelamento e arrependimento]. Antes de cancelar, se o motivo for algum efeito ou dificuldade com o tratamento, posso chamar a equipe para ajudar. Quer que eu abra a solicitação de cancelamento?",canal="equipe",obs="Código de Defesa do Consumidor: direito de arrependimento em 7 dias para contratação a distância (art. 49). Validar com o jurídico.")
+ "[A DEFINIR: política de cancelamento e arrependimento]. Antes de cancelar, se o motivo for algum efeito ou dificuldade com o tratamento, posso chamar a equipe para ajudar. Quer que eu abra a solicitação de cancelamento?",canal="equipe",obs="Código de Defesa do Consumidor: direito de arrependimento em 7 dias para contratação a distância (art. 49). Validar com o jurídico.",escopo="direto")
 faq("pag_nota","Pagamento e plano","baixa","Preciso de nota fiscal ou recibo",["nota fiscal","recibo","comprovante","reembolso do plano de saúde"],
- "[A DEFINIR: como emitir nota/recibo]. Para pedir reembolso ao seu plano de saúde, a nota da consulta pode ajudar; cada operadora tem regras próprias.")
+ "[A DEFINIR: como emitir nota/recibo]. Para pedir reembolso ao seu plano de saúde, a nota da consulta pode ajudar; cada operadora tem regras próprias.",escopo="direto")
 faq("pag_falhou","Pagamento e plano","media","Meu pagamento não foi aprovado",["pagamento recusado","não aprovado","nao aprovado","deu erro","cartão recusado"],
- "Isso pode acontecer por limite, dados digitados ou bloqueio do banco. Tente de novo pelo link [A DEFINIR: link] ou use outra forma de pagamento. Se o problema continuar, me avise que o suporte verifica.")
+ "Isso pode acontecer por limite, dados digitados ou bloqueio do banco. Tente de novo pelo link [A DEFINIR: link] ou use outra forma de pagamento. Se o problema continuar, me avise que o suporte verifica.",escopo="direto")
 
-# ---------- ENTREGA E FARMÁCIA ----------
-faq("ent_prazo","Entrega e farmácia","alta","Qual o prazo de entrega?",["prazo de entrega","quando chega","entrega","demora a chegar"],
- "O medicamento é entregue pela farmácia parceira [A DEFINIR: nome] em [A DEFINIR: prazo por região]. Assim que for despachado, você recebe aqui o código de rastreio.")
-faq("ent_rastrear","Entrega e farmácia","alta","Onde está meu pedido?",["rastreio","rastrear","código","codigo","onde está","pedido"],
- "Vou verificar com a farmácia. Se você já recebeu o código de rastreio, pode acompanhar em [A DEFINIR: link de rastreio]. Me mande o número do pedido, se tiver.",canal="equipe")
-faq("ent_regioes","Entrega e farmácia","media","Entregam na minha cidade?",["entregam","minha cidade","região","regiao","frete","cep"],
- "[A DEFINIR: regiões atendidas e frete]. Me diga seu CEP que eu confirmo para você.")
-faq("ent_temperatura","Entrega e farmácia","media","O remédio chegou quente / a embalagem estava aberta",["chegou quente","gelo derreteu","embalagem aberta","chegou violado","danificado"],
- "Não use a caneta por enquanto. Guarde-a na geladeira e me envie uma foto da embalagem e do que veio dentro. A equipe vai falar com a farmácia para resolver [A DEFINIR: política de troca].",canal="equipe",clinico=True)
-faq("ent_ausente","Entrega e farmácia","baixa","Não vou estar em casa na entrega",["não vou estar","nao vou estar","ausente","outro endereço","mudar endereço"],
- "[A DEFINIR: como reagendar ou alterar o endereço]. Como o medicamento precisa de refrigeração, é importante alguém receber e guardar na geladeira assim que chegar.")
+# ---------- MEDICAMENTO: COMPRA E ENTREGA ----------
+# A clínica não vende nem entrega medicamento e não indica farmácia (Res. CFM 2.299/2021; Código de Ética Médica, art. 68).
+faq("ent_onde_comprar","Medicamento: compra e entrega","alta","Onde compro o medicamento?",["onde comprar","onde compro","qual farmácia","qual farmacia","comprar o remédio","comprar o remedio","farmácia","farmacia"],
+ "A receita é sua e pode ser usada na farmácia de sua escolha, presencial ou on-line. Como esse tipo de medicamento tem a receita retida, leve ou envie a receita digital no momento da compra. A clínica não vende medicamentos.",obs="Não citar farmácia específica.")
+faq("ent_entrega_direto","Medicamento: compra e entrega","media","Qual o prazo de entrega do remédio?",["prazo de entrega","quando chega","entrega","rastreio","rastrear","pedido","frete","não chegou","nao chegou"],
+ "Prazo, frete e rastreio são combinados com a farmácia onde você comprou. Se a entrega atrasar e a sua próxima aplicação estiver chegando, me avise: a equipe médica orienta como ajustar o dia, sem prejuízo ao tratamento.",escopo="direto")
+faq("ent_temperatura","Medicamento: compra e entrega","media","O remédio chegou quente / a embalagem estava aberta",["chegou quente","gelo derreteu","embalagem aberta","chegou violado","danificado"],
+ "Não use a caneta por enquanto. Guarde-a na geladeira e me envie uma foto da embalagem e do que veio dentro: a equipe avalia se é seguro usar. A troca é feita com a farmácia onde você comprou.",canal="equipe",clinico=True)
+
+# ---------- PARCEIRO BOLT MED (escopo "bolt"): assuntos comerciais são do parceiro ----------
+faq("bolt_plano","Parceiro","alta","Dúvidas de plano, pagamento ou cancelamento (Bolt Med)",["preço","preco","valor","quanto custa","pagamento","pagar","pix","cartão","cartao","boleto","assinatura","mensalidade","cancelar","cancelamento","reembolso","estorno","nota fiscal","cobrança","cobranca","plano"],
+ "Plano, pagamento, cancelamento e reembolso são tratados pela Bolt Med, onde você contratou: [A DEFINIR: canal de atendimento da Bolt Med]. A Homie é a clínica que cuida do seu acompanhamento de saúde: dúvidas sobre sintomas, medicação, receita e consultas são comigo.",obs="Depende do contrato de parceria (quem cobra a consulta do paciente e o canal de atendimento do parceiro).",escopo="bolt")
+faq("bolt_entrega","Parceiro","alta","Onde está meu pedido? (Bolt Med)",["prazo de entrega","quando chega","entrega","rastreio","rastrear","pedido","frete","não chegou","nao chegou"],
+ "Se você comprou o medicamento por meio da Bolt Med, prazo, rastreio e entrega são tratados por ela: [A DEFINIR: canal de atendimento da Bolt Med]. Se a entrega atrasar e a sua próxima aplicação estiver chegando, me avise: a equipe médica orienta como ajustar o dia.",obs="Depende do contrato de parceria.",escopo="bolt")
 
 # ---------- CONTA, PRIVACIDADE E PROGRAMA ----------
 faq("prog_inclui","Programa e acompanhamento","alta","O que está incluído no programa?",["o que inclui","incluso","programa","acompanhamento","nutricionista","psicólogo","psicologo"],
- "O programa é um acompanhamento médico contínuo da obesidade: avaliação e seguimento médico, check-in semanal por aqui, orientação de alimentação e atividade física e apoio psicológico quando necessário [A DEFINIR: o que cada plano inclui].")
+ "A Homie faz o acompanhamento contínuo da obesidade com equipe multiprofissional: avaliação e seguimento médico, check-in semanal por aqui e, conforme o seu plano de cuidado, enfermagem, nutrição, psicologia e educação física [A DEFINIR: o que cada modalidade de acompanhamento inclui].")
 faq("prog_checkin","Programa e acompanhamento","alta","Para que serve o check-in semanal?",["check-in","checkin","questionário semanal","por que responder"],
  "O check-in leva 1 minuto e mostra ao médico seu peso, a dose aplicada, os sintomas e o humor. Com isso, ele decide o momento certo de ajustar a dose e percebe cedo qualquer problema. Para fazer agora, digite *check-in*.")
 faq("prog_alimentacao","Programa e acompanhamento","media","O que devo comer?",["o que comer","dieta","alimentação","alimentacao","cardápio","cardapio","proteína","proteina"],
@@ -111,9 +116,9 @@ faq("prog_alimentacao","Programa e acompanhamento","media","O que devo comer?",[
 faq("prog_exercicio","Programa e acompanhamento","media","Preciso fazer exercício?",["exercício","exercicio","academia","musculação","musculacao","treino","caminhada"],
  "Sim, ajuda muito, principalmente o treino de força (musculação ou exercícios com o peso do corpo) 2 a 3 vezes por semana, para preservar os músculos enquanto você perde peso. Caminhar no dia a dia também conta. Comece no seu ritmo.")
 faq("conta_dados","Conta e privacidade","baixa","Meus dados estão seguros?",["dados","privacidade","lgpd","sigilo","segurança","seguranca"],
- "Sim. Seus dados de saúde são protegidos pela LGPD e pelo sigilo médico, usados só para o seu cuidado, com o seu consentimento. Você pode pedir acesso, correção ou exclusão a qualquer momento [A DEFINIR: canal do encarregado de dados].")
+ "Sim. A Homie é a responsável pelos seus dados de saúde, protegidos pela LGPD e pelo sigilo profissional, e usados só para o seu cuidado, com o seu consentimento. Parceiros que encaminharam você não têm acesso ao seu prontuário. Você pode pedir acesso, correção ou exclusão a qualquer momento [A DEFINIR: canal do encarregado de dados].")
 faq("conta_ia","Conta e privacidade","baixa","Estou falando com um robô?",["robô","robo","ia","inteligência artificial","é uma pessoa","bot"],
- "Sou o assistente digital do programa e respondo dúvidas gerais e organizo seus check-ins. As decisões sobre o seu tratamento são sempre de um médico. Se quiser falar com uma pessoa da equipe, é só digitar *equipe*.")
+ "Sou o assistente digital da Homie: respondo dúvidas gerais e organizo seus check-ins. As decisões sobre o seu tratamento são sempre da equipe de saúde. Se quiser falar com uma pessoa da equipe, é só digitar *equipe*.")
 
 # ---------- MODELOS PARA A EQUIPE (variáveis: {nome} {farmaco} {dose} {data} {link}) ----------
 mac("m_boas_vindas","Jornada","alta","Boas-vindas após aprovação","Olá, {nome}! Seu plano de tratamento está pronto. Você vai usar {farmaco} {dose}, uma vez por semana, sempre no mesmo dia. A receita e o vídeo de aplicação seguem por aqui. Toda semana faremos um check-in rápido. Qualquer dúvida, é só chamar.","Médico aprovou e a receita foi emitida.")
@@ -127,16 +132,15 @@ mac("m_manter_dose","Conduta","alta","Comunicar manutenção da dose","{nome}, r
 mac("m_subir_dose","Conduta","alta","Comunicar aumento de dose","{nome}, você está tolerando bem o tratamento. A partir da próxima aplicação, a dose passa para {dose}. A nova receita segue por aqui. Se tiver enjoo forte ou dor na barriga, me avise.","Médico decidiu subir o degrau.",clinico=True)
 mac("m_reduzir_dose","Conduta","media","Comunicar redução de dose","{nome}, pelo que você relatou, vamos voltar para {dose} por enquanto, para aliviar os sintomas. A nova receita segue por aqui. Me conte na próxima semana como você está.","Médico decidiu reduzir.",clinico=True)
 mac("m_suspender","Conduta","baixa","Orientar suspensão urgente","{nome}, pelo que você contou, *não aplique a próxima dose*. A equipe médica vai falar com você agora. Se piorar, procure o pronto-socorro ou ligue 192.","Sinal de alerta.",clinico=True)
-mac("m_receita_enviada","Receita e entrega","alta","Receita enviada","{nome}, sua receita foi emitida e assinada digitalmente. Ela vale por 90 dias e fica retida na farmácia. {link}","Receita assinada.")
+mac("m_receita_enviada","Receita e entrega","alta","Receita enviada","{nome}, sua receita foi emitida e assinada digitalmente. Ela vale por 90 dias, pode ser usada na farmácia de sua escolha e fica retida na compra. {link}","Receita assinada.")
 mac("m_receita_renovar","Receita e entrega","alta","Aviso de renovação de receita","{nome}, sua receita vence em {data}. Para o médico renovar, faça o check-in desta semana (digite *check-in*).","10 dias antes do vencimento.")
-mac("m_pedido_despachado","Receita e entrega","alta","Pedido despachado","{nome}, seu medicamento foi despachado! Código de rastreio: {link}. Ao receber, guarde a caneta na geladeira (2 a 8 °C), sem congelar.","Farmácia confirmou o envio.")
-mac("m_atraso_entrega","Receita e entrega","media","Atraso na entrega","{nome}, pedimos desculpas: sua entrega atrasou. Já acionamos a farmácia e a nova previsão é {data}. Se a sua dose for antes disso, me avise que o médico orienta como ajustar o dia da aplicação.","Atraso confirmado pela farmácia.")
-mac("m_pagamento_pendente","Pagamento","media","Pagamento pendente","Oi, {nome}! Seu pagamento ainda aparece como pendente. Você pode concluir pelo link seguro: {link}. Nunca pedimos dados de cartão pelo WhatsApp.","Cobrança em aberto.")
-mac("m_pagamento_confirmado","Pagamento","media","Pagamento confirmado","{nome}, recebemos seu pagamento. Obrigado! O próximo passo é {data}.","Pagamento aprovado.")
+mac("m_sem_medicacao","Receita e entrega","media","Medicamento ainda não chegou","{nome}, entendi que o medicamento ainda não chegou. Se a próxima aplicação for antes de você recebê-lo, me avise: a equipe médica orienta como ajustar o dia, sem prejuízo ao tratamento.","Paciente relata atraso na compra ou entrega.",clinico=True)
+mac("m_pagamento_pendente","Pagamento","media","Pagamento pendente","Oi, {nome}! Seu pagamento ainda aparece como pendente. Você pode concluir pelo link seguro: {link}. Nunca pedimos dados de cartão pelo WhatsApp.","Cobrança em aberto.",escopo="direto")
+mac("m_pagamento_confirmado","Pagamento","media","Pagamento confirmado","{nome}, recebemos seu pagamento. Obrigado! O próximo passo é {data}.","Pagamento aprovado.",escopo="direto")
 mac("m_presencial","Consulta","baixa","Agendar presencial","{nome}, o médico recomendou um atendimento presencial para avaliar melhor o seu caso. Me diga sua cidade e os melhores dias e horários que vamos te enviar as opções.","Presencial indicada ou pedida.")
 mac("m_teleconsulta","Consulta","media","Convite para consulta por vídeo","{nome}, o médico gostaria de conversar com você por vídeo. Escolha um horário: {link}. A consulta leva cerca de 15 minutos e acontece aqui pelo celular.","Rota consulta síncrona.")
 mac("m_nao_indicado","Consulta","baixa","Tratamento não indicado","{nome}, o médico revisou sua avaliação com cuidado. Neste momento, o tratamento com medicação não é indicado para o seu caso, pelos critérios das diretrizes médicas. Podemos te ajudar com orientação de alimentação e atividade física. Quer saber mais?","Decisão: não elegível.",clinico=True)
-mac("m_psicologia","Multidisciplinar","media","Oferecer psicologia","{nome}, percebi que esta semana não foi fácil. O programa tem apoio psicológico e acho que pode te ajudar. Quer que eu agende uma conversa?","Humor ≤ 4.",clinico=True)
+mac("m_psicologia","Multidisciplinar","media","Oferecer psicologia","{nome}, percebi que esta semana não foi fácil. A equipe da Homie tem psicologia e acho que pode te ajudar. Quer que eu agende uma conversa?","Humor ≤ 4.",clinico=True)
 mac("m_nutricao","Multidisciplinar","media","Oferecer nutrição","{nome}, quer uma orientação individual de alimentação com a nossa nutrição? Ajuda bastante a ajustar as refeições ao seu dia a dia e a garantir a proteína.","Perda rápida, queda de cabelo ou dúvida alimentar.")
 mac("m_devolver_assistente","Atendimento","alta","Encerrar atendimento humano","{nome}, fico à disposição! Vou te devolver ao assistente, que continua com seus check-ins. Se precisar da equipe, é só digitar *equipe*.","Fim do atendimento humano.")
 mac("m_fora_horario","Atendimento","alta","Fora do horário","Oi, {nome}! Recebemos sua mensagem. Nossa equipe responde [A DEFINIR: horário]. Se for urgente (dor forte, vômitos que não param, pele amarelada, desmaio), procure o pronto-socorro ou ligue 192.","Mensagem fora do expediente.")

@@ -23,18 +23,19 @@ Tempo estimado: 1 a 2 horas, mais a verificação da empresa (1 a 5 dias úteis)
 ```bash
 supabase secrets set \
   WA_PHONE_NUMBER_ID=... WA_ACCESS_TOKEN=... WA_APP_SECRET=... WA_VERIFY_TOKEN=<texto-aleatório> \
+  CLINICA_NOME=Homie CLINICA_CNES=... CLINICA_ENDERECO="Rua ..., nº, bairro, cidade/UF, CEP" CLINICA_TELEFONE=... \
   DIRETOR_TECNICO_APRESENTACAO="Diretor técnico: Dr. Nome Sobrenome, CRM-SP 000000" \
-  LINK_TERMOS=https://... TERMOS_VERSAO=v1-2026-12 LINK_QUESTIONARIO_SITE=https://boltsaude.com.br/... SITE_WEBHOOK_SECRET=<texto-aleatório> \
+  LINK_TERMOS=https://... TERMOS_VERSAO=v1-2026-12 LINK_AVALIACAO=https://... WEBHOOK_SECRET_BOLT=<texto-aleatório> \
   ANTHROPIC_API_KEY=... LLM_MODELO=claude-haiku-5-5 \
   VIDEO_PROVEDOR=daily DAILY_API_KEY=... CRON_SECRET=<texto-aleatório> CONSOLE_ORIGIN=https://console...
 ```
-Sem `WA_ACCESS_TOKEN`, as funções rodam em **modo simulação**: registram as mensagens no log sem enviar.
+Sem `WA_ACCESS_TOKEN`, as funções rodam em **modo simulação**: registram as mensagens no log sem enviar. Sem as variáveis `CLINICA_*`, `LINK_TERMOS` e `LINK_AVALIACAO`, as mensagens mostram "[configurar ...]" no lugar do dado (de propósito, para não inventar link). O número de WhatsApp deve estar em nome da Homie, que é quem trata os dados de saúde.
 
 ## 5. Templates para aprovar (categoria Utilidade, idioma pt_BR)
 
 | Nome | Texto sugerido | Variáveis |
 |---|---|---|
-| `boas_vindas_site` | Olá, {{1}}! Recebemos sua avaliação da Bolt Med e vamos seguir seu acompanhamento por aqui. {{2}}. Usamos um assistente com IA para organizar as perguntas; as decisões clínicas são sempre de um médico. Botão: Continuar | primeiro nome; diretor técnico e CRM |
+| `boas_vindas_parceiro` | Olá, {{1}}! Aqui é a Homie, clínica responsável pelo seu acompanhamento de saúde. Recebemos a avaliação que você preencheu com {{2}} e vamos seguir por aqui. {{3}}. Usamos um assistente com IA para organizar as perguntas; as decisões clínicas são sempre da equipe de saúde. Botão: Continuar | primeiro nome; nome do parceiro (ou "nosso parceiro", se o contrato não permitir citar); diretor técnico e CRM |
 | `checkin_semanal` | Olá! Está na hora do seu check-in semanal do acompanhamento. Leva 1 minuto. Botão: Fazer check-in | — |
 | `teleconsulta_agendada` | Sua consulta por vídeo com {{1}} está marcada para {{2}}. Acesse pelo link: {{3}} | profissional, data, link |
 | `mensagem_equipe` | {{1}}, da equipe de cuidado, enviou uma mensagem para você. Responda aqui para ver. | profissional |
@@ -58,7 +59,7 @@ Botão de resposta rápida: "Ver orientações".
 
 ### Template `dados_receita` (utilidade)
 Fora da janela de 24 h, para pedir os dados da receita.
-> Olá! Para emitir sua receita, precisamos de alguns dados (CPF, data de nascimento e endereço de entrega). Responda esta mensagem para começar.
+> Olá! Para emitir sua receita, precisamos de alguns dados (CPF, data de nascimento e endereço). Responda esta mensagem para começar.
 Botão de resposta rápida: "Enviar meus dados" (payload `dados:iniciar`).
 
 ### Template `receita_pronta` (utilidade)

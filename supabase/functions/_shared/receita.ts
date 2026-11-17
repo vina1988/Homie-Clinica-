@@ -1,11 +1,12 @@
 /**
  * Receita: dados obrigatórios do paciente, catálogo de apresentações por degrau e "pacote de prescrição"
- * para emissão em plataforma integrada ao SNCR (Memed/Mevo). A Bolt NÃO emite a receita: prepara, confere e registra o retorno.
+ * para emissão em plataforma integrada ao SNCR (Memed/Mevo). A plataforma NÃO emite a receita: prepara, confere e registra o retorno.
  *
  * Referências: RDC 973/2025 + IN 360/2025 (GLP-1: receita retida, validade de 90 dias); RDC 1.000/2025 (CPF obrigatório;
  * numeração SNCR obrigatória nas receitas RET eletrônicas a partir de 04/03/2027, conforme prorrogação de 29/10/2026).
  * As apresentações abaixo seguem as bulas de referência e PRECISAM ser conferidas pela direção técnica antes do uso.
  */
+import { MARCA } from "./marca.ts";
 
 // ---------- Validação de dados ----------
 export function validarCPF(v: string): string | null {
@@ -154,7 +155,7 @@ export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" |
       { rotulo: "Endereço: número", valor: p.numero ?? "" }, { rotulo: "Endereço: UF", valor: p.uf ?? "" }, { rotulo: "Endereço: complemento", valor: p.complemento ?? "" }, { rotulo: "Endereço: bairro", valor: p.bairro ?? "" }, { rotulo: "Endereço: cidade", valor: p.cidade ?? "" },
       { rotulo: "Receita: tipo", valor: "Receita Sujeita à Retenção (RET)" }, { rotulo: "Nome do medicamento ou substância", valor: `${a.marcas[0]} (${a.farmaco.startsWith("semaglutida") ? "semaglutida" : a.farmaco === "tirzepatida" ? "tirzepatida" : "liraglutida"})` },
       { rotulo: "Forma farmacêutica", valor: a.forma ?? "" }, { rotulo: "Dosagem/Concentração", valor: a.concentracao ?? "" }, { rotulo: "Quantidade", valor: `${item.quantidade} ${item.quantidade === 1 ? a.unidade_qtd : a.unidade_qtd + "s"}` },
-      { rotulo: "Administração e posologia", valor: item.posologia + (item.observacao ? " " + item.observacao : "") }, { rotulo: "Local de atendimento", valor: "Estabelecimento da Bolt (teleconsulta) — cadastrar em Locais de Atendimento" }, { rotulo: "Assinatura", valor: "Salvar e Assinar (certificado ICP-Brasil)" }];
+      { rotulo: "Administração e posologia", valor: item.posologia + (item.observacao ? " " + item.observacao : "") }, { rotulo: "Local de atendimento", valor: `${MARCA.nome} · CNES ${MARCA.cnes} · ${MARCA.endereco} · ${MARCA.telefone}` }, { rotulo: "Assinatura", valor: "Salvar e Assinar (certificado ICP-Brasil)" }];
   }
   return plataforma === "memed"
     ? [{ rotulo: "Nome do paciente", valor: p.nome ?? "" }, { rotulo: "CPF", valor: p.cpf ?? "" }, ...comum,

@@ -14,6 +14,8 @@
  *  resposta_salvar { id, ...campos }         → cria/edita (editar texto aprovado volta para rascunho)
  *  resposta_status { id, status }            → aprovar / arquivar / voltar a rascunho (aprovação: médico; bloqueia pendências)
  *  resposta_usar { id, paciente_id? }        → registra uso de modelo pela equipe
+ *  equipe                                    → profissionais por profissão e conferência de registro
+ *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 
@@ -44,9 +46,11 @@ Deno.serve(async (req) => {
 
   try {
     if (b.acao === "listar") {
-      const { data, error } = await s.from("v_kanban").select("*").limit(500);
+      let q = s.from("v_kanban").select("*").limit(500);
+      if (b.canal) q = q.eq("canal", b.canal); // filtro por origem do paciente (direto ou parceiro)
+      const [{ data, error }, { data: canais }] = await Promise.all([q, s.from("canais").select("codigo, nome, tipo, ativo").order("tipo")]);
       if (error) return json({ erro: error.message }, 400);
-      return json({ cards: data });
+      return json({ cards: data, canais });
     }
 
     if (b.acao === "reengajar") {
@@ -84,8 +88,15 @@ Deno.serve(async (req) => {
       const { data, error } = await s.rpc("semear_demo_completo");
       return error ? json({ erro: error.message }, 400) : json({ ok: true, pacientes: data });
     }
+    if (b.acao === "equipe") {
+      const { data, error } = await s.from("v_equipe").select("*").order("papel").order("nome");
+      return error ? json({ erro: error.message }, 400) : json({ equipe: data });
+    }
+
     if (b.acao === "tarefas") {
-      const { data, error } = await s.from("v_tarefas").select("*").limit(1000);
+      let q = s.from("v_tarefas").select("*").limit(1000);
+      if (b.canal) q = q.eq("canal", b.canal);
+      const { data, error } = await q;
       return error ? json({ erro: error.message }, 400) : json({ tarefas: data });
     }
 

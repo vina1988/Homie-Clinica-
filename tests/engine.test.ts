@@ -198,16 +198,29 @@ test("Seguimento: perda ≥ 10% com 24+ semanas → discutir manutenção", () =
   assert.equal(avaliarSeguimento({ ...S, dose_atual_mg: 15, perda_total_pct: 12, semanas_tratamento: 26, semanas_na_dose_eficaz: 20 }).conduta, "discutir_manutencao");
 });
 
-import { buscarFAQ, preencher } from "../supabase/functions/_shared/faq.ts";
+import { buscarFAQ, preencher, paraCanal } from "../supabase/functions/_shared/faq.ts";
 import { readFileSync } from "node:fs";
 const BASE = JSON.parse(readFileSync(new URL("../conteudo/respostas.json", import.meta.url), "utf8")).filter((r: { tipo: string }) => r.tipo === "faq");
-test("FAQ: encontra a resposta certa pelas palavras do paciente", () => {
-  const casos: [string, string | null][] = [
-    ["estou muito enjoada desde ontem", "sint_nausea"], ["Esqueci de aplicar na segunda!", "med_esqueci"], ["quanto custa o plano?", "pag_preco"],
-    ["qual o prazo de entrega?", "ent_prazo"], ["meu intestino preso não melhora", "sint_constipacao"], ["dá pra pagar no pix?", "pag_formas"],
-    ["posso tomar cerveja no fim de semana", "med_alcool"], ["oi, bom dia", null],
+test("FAQ: encontra a resposta certa pelas palavras do paciente, conforme a origem", () => {
+  const DIRETO = paraCanal(BASE, "direto"), BOLT = paraCanal(BASE, "bolt");
+  const casos: [string, string | null, string | null][] = [   // [texto, paciente direto, paciente da Bolt]
+    ["estou muito enjoada desde ontem", "sint_nausea", "sint_nausea"], ["Esqueci de aplicar na segunda!", "med_esqueci", "med_esqueci"],
+    ["quanto custa o plano?", "pag_preco", "bolt_plano"], ["qual o prazo de entrega?", "ent_entrega_direto", "bolt_entrega"],
+    ["meu intestino preso não melhora", "sint_constipacao", "sint_constipacao"], ["dá pra pagar no pix?", "pag_formas", "bolt_plano"],
+    ["onde compro o remédio?", "ent_onde_comprar", "ent_onde_comprar"],
+    ["posso tomar cerveja no fim de semana", "med_alcool", "med_alcool"], ["oi, bom dia", null, null],
   ];
-  for (const [t, esperado] of casos) assert.equal(buscarFAQ(t, BASE)?.id ?? null, esperado, t);
+  for (const [t, d, b] of casos) {
+    assert.equal(buscarFAQ(t, DIRETO)?.id ?? null, d, "direto: " + t);
+    assert.equal(buscarFAQ(t, BOLT)?.id ?? null, b, "bolt: " + t);
+  }
+});
+test("FAQ: paciente de parceiro não recebe política comercial da clínica e vice-versa", () => {
+  assert.ok(!paraCanal(BASE, "bolt").some((r: { escopo: string }) => r.escopo === "direto"));
+  assert.ok(!paraCanal(BASE, "direto").some((r: { escopo: string }) => r.escopo === "bolt"));
+  // nenhum texto indica farmácia específica nem traz preço de parceiro (Res. CFM 2.299/2021; CEM art. 68)
+  const todos = JSON.parse(readFileSync(new URL("../conteudo/respostas.json", import.meta.url), "utf8"));
+  for (const r of todos) assert.ok(!/farmácia parceira|R\$ ?298|boltsaude/i.test(r.texto + r.observacao), r.id);
 });
 test("FAQ: todas têm texto, categoria e palavras-chave; modelos preenchem variáveis", () => {
   for (const r of BASE) { assert.ok(r.texto.length > 30 && r.categoria && r.palavras_chave.length, r.id); }

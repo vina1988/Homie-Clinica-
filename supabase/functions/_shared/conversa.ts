@@ -13,17 +13,18 @@ import * as wa from "./whatsapp.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
-import { faqsAprovadas, buscarFAQ, faqParaIA } from "./faq.ts";
+import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
+import { MARCA, CANAL_DIRETO } from "./marca.ts";
 
-const DT = Deno.env.get("DIRETOR_TECNICO_APRESENTACAO") ?? "Diretor técnico: [nome], CRM-[UF] [número]";
+const DT = MARCA.diretorTecnico;
 const TERMO_VERSAO = Deno.env.get("TERMOS_VERSAO") ?? "v0-rascunho";
-const LINK_TERMOS = Deno.env.get("LINK_TERMOS") ?? "https://boltsaude.com.br/termos";
-const LINK_QUESTIONARIO_SITE = Deno.env.get("LINK_QUESTIONARIO_SITE") ?? "https://boltsaude.com.br";
+const LINK_TERMOS = MARCA.linkTermos;
+const LINK_AVALIACAO = MARCA.linkAvaliacao;
 
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string };
 
@@ -231,12 +232,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   switch (conv.estado) {
     case "inicio": {
       // Entrada única é o questionário do site. Quem chega direto ao WhatsApp é direcionado para lá.
-      const msg = `Olá! Aqui é a Bolt Med, programa de cuidado contínuo da obesidade com equipe médica, nutrição, psicologia e educação física.\n\n${DT}.\n\nPara começar, responda a avaliação inicial no site (leva poucos minutos): ${LINK_QUESTIONARIO_SITE}\n\nDepois disso, seguimos o acompanhamento por aqui.`;
+      const msg = `Olá! Aqui é a ${MARCA.nome}, ${MARCA.descricao}.\n\n${DT}.\n\nPara começar, responda a avaliação inicial (leva poucos minutos): ${LINK_AVALIACAO}\n\nDepois disso, seguimos o acompanhamento por aqui.`;
       await setEstado("aguardando_site");
       return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
     }
     case "aguardando_site": {
-      const msg = `Ainda não recebi sua avaliação do site. O link é ${LINK_QUESTIONARIO_SITE}. Se tiver alguma dúvida, posso chamar a equipe.`;
+      const msg = `Ainda não recebi sua avaliação inicial. O link é ${LINK_AVALIACAO}. Se tiver alguma dúvida, posso chamar a equipe.`;
       return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
     }
     case "boas_vindas_site":
@@ -409,7 +410,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (!textoLivre && ["audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Ainda não consigo receber áudio ou vídeo por aqui. Pode escrever? Se preferir, digite *equipe*."), "audio/video");
     if (!textoLivre) return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
-    const faqs = await faqsAprovadas(s);
+    const faqs = paraCanal(await faqsAprovadas(s), pac.canal ?? CANAL_DIRETO);
     const hit = buscarFAQ(textoLivre, faqs);
     if (hit) {
       await s.from("respostas_usos").insert({ resposta_id: hit.id, paciente_id: pac.id, canal: "bot" });

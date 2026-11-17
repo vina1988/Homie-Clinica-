@@ -1,5 +1,5 @@
 /**
- * Motor de regras clínicas — Bolt Med Brasil (protocolo v0, nov/2026)
+ * Motor de regras clínicas — Homie (protocolo v0, nov/2026)
  *
  * Implementa os nós N0–N8 da árvore decisória do protocolo de referência,
  * ancorados nos 7 critérios da OMS (C1–C7), nos 9 blocos do protocolo (B1–B9)
@@ -102,7 +102,7 @@ export interface ResultadoAvaliacao {
   nos: Record<string, string>;
 }
 
-export const VERSAO_PROTOCOLO = "bolt-br-v0.1-2026-11";
+export const VERSAO_PROTOCOLO = "homie-v0.1-2026-11";
 
 export const imc = (peso: number, alturaCm: number) =>
   Math.round((peso / ((alturaCm / 100) ** 2)) * 10) / 10;

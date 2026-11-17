@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bolt Med · Console clínico</title>
+<title>Homie · Console clínico</title>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#e3e6ea; --accent:#0f6e5c; --urg:#b42318; --alta:#b54708; --norm:#175cd3; --baixa:#667085; }
   * { box-sizing: border-box; } body { margin:0; font:14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--ink); }
@@ -32,13 +32,13 @@
 </head>
 <body>
 <div id="login" class="card" hidden>
-  <b>Bolt Med · Console clínico</b>
+  <b>Homie · Console clínico</b>
   <p class="muted">Acesso restrito a profissionais cadastrados. Enviaremos um link para o seu e-mail.</p>
   <input id="email" type="email" placeholder="seu e-mail profissional"><button class="btn" id="enviarLink">Enviar link de acesso</button>
   <p id="loginMsg" class="muted"></p>
 </div>
 <div id="app" hidden>
-  <header><b>Bolt Med · Console clínico</b>
+  <header><b>Homie · Console clínico</b>
     <nav><button data-v="fila" class="on">Fila</button><button data-v="conformidade">Conformidade</button><button data-v="indicadores">Indicadores</button></nav>
     <span id="quem" class="muted" style="margin-left:auto"></span>
   </header>
@@ -46,8 +46,8 @@
 </div>
 <script type="module">
 // Configure com a URL do projeto e a chave publicável (anon). Segura no navegador: o acesso é protegido por RLS.
-const SUPABASE_URL = window.BOLT_CFG?.url ?? "https://SEU-PROJETO.supabase.co";
-const SUPABASE_ANON = window.BOLT_CFG?.anon ?? "SUA-CHAVE-PUBLICAVEL";
+const SUPABASE_URL = window.HOMIE_CFG?.url ?? "https://SEU-PROJETO.supabase.co";
+const SUPABASE_ANON = window.HOMIE_CFG?.anon ?? "SUA-CHAVE-PUBLICAVEL";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { db: { schema: "clinica" } });
 const $ = (s) => document.querySelector(s);

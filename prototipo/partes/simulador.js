@@ -36,7 +36,7 @@ $("#bMenu").onclick = () => enviar({ texto: "menu" });
 $("#bCheck").onclick = async () => { await api({ acao: "checkin", wa_id: waId }).catch((e) => alertar(e)); carregarConversa(); };
 $("#bReset").onclick = async () => {
   await api({ acao: "reset", wa_id: waId }).catch(() => {});
-  waId = "55000" + String(Math.floor(1e8 + Math.random() * 9e8)); try { localStorage.setItem("bolt_proto_wa", waId); } catch {}
+  waId = "55000" + String(Math.floor(1e8 + Math.random() * 9e8)); try { localStorage.setItem("homie_proto_wa", waId); } catch {}
   $("#tel").value = waId; $("#chat").innerHTML = ""; $("#ficha").textContent = "Paciente reiniciado."; carregarFila();
 };
 function alertar(e) { $("#chat").insertAdjacentHTML("beforeend", `<div class="msg sys">${esc(e.message || e)}</div>`); }
@@ -70,14 +70,14 @@ $("#bAuto").onclick = async () => {
 // ---------- site ----------
 $("#fSite").onsubmit = async (e) => {
   e.preventDefault();
-  waId = $("#tel").value.replace(/\D/g, ""); try { localStorage.setItem("bolt_proto_wa", waId); } catch {}
+  waId = $("#tel").value.replace(/\D/g, ""); try { localStorage.setItem("homie_proto_wa", waId); } catch {}
   const respostas = { idade: Number($("#idade").value), sexo: $("#sexo").value, peso: $("#peso").value, altura: $("#altura").value,
     comorbidades: [...document.querySelectorAll("#comorb input:checked")].map((x) => x.value) };
   if ($("#pancreatite").checked) respostas.pancreatite = true;
   if ($("#gravida").checked) respostas.gravida = true;
   if ($("#pref").checked) respostas.preferencia_medicamento = "Mounjaro";
   try {
-    const j = await api({ acao: "site", telefone: waId, nome: $("#nome").value, respostas });
+    const j = await api({ acao: "site", canal: "bolt", telefone: waId, nome: $("#nome").value, respostas });
     $("#siteRes").innerHTML = `Paciente criado. Itens que o WhatsApp vai completar: <b>${j.itens_faltantes.length}</b>.${respostas.preferencia_medicamento ? "<br>Preferência de remédio do site: isolada (não chega ao motor nem ao médico) e registrada na auditoria." : ""}`;
   } catch (er) { $("#siteRes").innerHTML = `<span class="erro">${esc(er.message)}</span>`; }
   await carregarConversa(); await carregarFila(); await carregarFicha();

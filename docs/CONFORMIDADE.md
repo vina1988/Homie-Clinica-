@@ -71,3 +71,27 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 - Exames extraídos por IA entram como "pendente de conferência" e só valem após confirmação de um profissional.
 - Peso por foto do corpo: não adotado (erro de ~8% na estimativa de IMC contra variação clínica de ~1%/semana). Foto da balança: leitura do visor para verificar o peso informado.
 - Pendente de lançamento: assinatura ICP-Brasil dos atendimentos (fornecedor de certificado em nuvem) e validação jurídica do modelo de prontuário eletrônico.
+
+## Parceiros e origem do paciente (v0.9)
+
+| Regra | Norma | Como a plataforma cumpre |
+|---|---|---|
+| Não direcionar prescrição a farmácia específica (plataforma e médico) | Res. CFM 2.299/2021 | Nenhum texto indica farmácia; receita "na farmácia de sua escolha"; teste automático bloqueia "farmácia parceira" nas respostas |
+| Médico sem interação ou dependência de farmácia ou comércio de medicamento | Código de Ética Médica, art. 68 | A clínica não vende medicamento; remuneração do parceiro não pode depender de prescrição (contrato) |
+| Parceiro não acessa dado de saúde | LGPD, art. 11; sigilo profissional | Parceiro sem login; retorno só de eventos listados em `clinica.canais.retorno_permitido`, com consentimento `compartilhamento_parceiro` |
+| Assunto comercial do parceiro respondido pelo parceiro | — | FAQs com escopo por canal (`paraCanal`) |
+
+## Equipe multiprofissional (v0.9)
+
+Normas verificadas em 17/11/2026. Confirmar com a direção técnica e o jurídico antes do uso.
+
+| Profissão | Norma de teleatendimento | Regra na plataforma |
+|---|---|---|
+| Medicina | Res. CFM 2.314/2022 | CRM e UF obrigatórios; só médico emite receita de medicamento |
+| Enfermagem | Res. Cofen 696/2022, alterada pelas 707/2022 e 717/2023 (registro ativo no Coren; registro da consulta mediada por TIC) | Coren e UF obrigatórios; escreve na área de enfermagem |
+| Nutrição | Res. CFN 760/2023 (TCLE antes do primeiro atendimento) | CRN obrigatório; atendimento remoto bloqueado sem `tcle_telenutricao` aceito |
+| Psicologia | Res. CFP 9/2024 (TDICs) e Res. CFP 5/2025 (prontuário único só com o necessário) | CRP obrigatório; registro completo em `registros_psicologia`, visível só para psicólogos e auditado sem conteúdo |
+| Educação física | Res. Confef 542/2024 (registro ativo no sistema Confef/CREFs) | CREF obrigatório; escreve na área física |
+| Atendimento administrativo | — | Sem conselho; sem acesso a avaliação, exames, condutas e receitas |
+
+Pendências: conferir o registro de cada profissional no cadastro do conselho (campo `registro_verificado_em`); decidir o que o atendimento administrativo pode ler das conversas do WhatsApp (hoje lê as mensagens para responder dúvidas operacionais); Res. Cofen 801/2026 permite prescrição pelo enfermeiro em protocolo, mas a política da Homie mantém a prescrição de GLP-1 exclusiva do médico.

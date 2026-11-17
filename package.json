@@ -1,1 +1,1 @@
-{"name":"bolt-jornada-clinica","private":true,"type":"module","scripts":{"test":"node --experimental-strip-types --test tests/*.test.ts"}}
+{"name":"homie-clinica","private":true,"type":"module","scripts":{"test":"node --experimental-strip-types --test tests/*.test.ts"}}

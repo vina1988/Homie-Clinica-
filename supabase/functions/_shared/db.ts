@@ -15,7 +15,7 @@ export async function profissionalDaRequisicao(req: Request) {
   const { data: u } = await s.auth.getUser(jwt);
   if (!u?.user) return null;
   const { data } = await s.from("profissionais").select("*").eq("auth_user_id", u.user.id).eq("ativo", true).maybeSingle();
-  return data as { id: string; nome: string; papel: string; registro: string; uf: string } | null;
+  return data as { id: string; nome: string; papel: string; conselho: string | null; registro: string; uf: string } | null;
 }
 
 export const horasDepois = (h: number) => new Date(Date.now() + h * 3600 * 1000).toISOString();
