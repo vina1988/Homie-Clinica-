@@ -48,3 +48,9 @@ Cuidados para aprovação: não citar nome de medicamento, preço, promessa de p
 
 ## 6. Teste
 Envie um payload de teste para `intake-site` (ver `docs/INTEGRACAO_SITE.md`) com o seu número. O template de boas-vindas chega; responda "Continuar" e o complemento começa. No console, a tarefa aparece na fila ao fim do questionário.
+
+
+### Template `atualizacao_plano` (utilidade)
+Usado quando o médico decide a conduta de seguimento e o paciente está fora da janela de 24 h.
+> Olá! Seu médico revisou seu acompanhamento e atualizou o seu plano de tratamento. Responda esta mensagem para ver as orientações.
+Botão de resposta rápida: "Ver orientações".

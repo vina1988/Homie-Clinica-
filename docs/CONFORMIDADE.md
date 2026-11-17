@@ -52,3 +52,12 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 5. **Dados no projeto Supabase da sua organização "Medicina Corporativa"**: para produção, transferir o projeto para uma organização da clínica ou da AIOS, com contrato de operador de dados.
 6. **Regra dos 180 dias**: a resolução não foi revogada e o CRM fiscaliza com base nela. A decisão de seguir a lei fica registrada no banco (`referencias_protocolo`, status `fora_escopo_v1`). Convém um parecer jurídico arquivado antes do piloto, porque a responsabilidade recai sobre o diretor técnico.
 7. **Preferência de remédio no site**: o site atual pede a preferência antes da avaliação, padrão que expôs a Voy à Anvisa. A plataforma isola esse campo (não chega ao motor nem ao médico) e registra na auditoria cada vez que ele chega, mas a correção definitiva é tirar a pergunta do site.
+
+
+## Apoio à decisão no seguimento (v0.5)
+- Res. CFM 2.454/2026 (DOU 27/02/2026, retificada em 05/03/2026; vigência 180 dias após a publicação, portanto em vigor desde o fim de agosto de 2026): a IA é apoio; a decisão é do médico.
+- O motor de seguimento é determinístico, versionado (`seguimento-v0.1-2026-11`) e grava a entrada usada (`pareceres.entrada`) para reprodutibilidade e auditoria.
+- A IA só interpreta mensagens e redige o resumo; não altera a conduta, não rebaixa risco e não escreve ao paciente. Sinais detectados por regra nunca são removidos pela IA.
+- Conduta diferente da sugerida exige justificativa (validada na função e por trigger no banco). Indicador de concordância em `clinica.v_concordancia_motor`.
+- Mudança de dose gera receita em rascunho: a assinatura continua na plataforma de prescrição com ICP-Brasil.
+- Limiares e regras de titulação são propostas técnicas e precisam de validação da direção clínica antes do lançamento.

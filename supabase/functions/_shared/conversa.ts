@@ -12,6 +12,7 @@ import { db, horasDepois } from "./db.ts";
 import * as wa from "./whatsapp.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
+import { gerarParecer } from "./parecer.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
@@ -244,6 +245,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         const pr = rr.acoes.reduce((p, a) => (["urgente", "alta", "normal", "baixa"].indexOf(a.prioridade) < ["urgente", "alta", "normal", "baixa"].indexOf(p) ? a.prioridade : p), "baixa" as string);
         await criarTarefa({ tipo: rr.rota === "urgencia" ? "urgencia" : "retorno", prioridade: pr, sla_ate: horasDepois(pr === "urgente" ? 0.25 : pr === "alta" ? 12 : 48), descricao: rr.acoes.map((a) => `${a.codigo}: ${a.descricao}`).join("\n") });
       }
+      // parecer de seguimento (motor por bula/diretriz): vira tarefa do médico quando sugere mudar a conduta
+      try {
+        const par = await gerarParecer(s, pac.id, { ia: false });
+        if (rr.rota === "seguimento_automatico" && !["manter_degrau", "manter_dose_eficaz"].includes(par.conduta_sugerida)) {
+          const t = await criarTarefa({ tipo: "retorno", prioridade: par.prioridade === "baixa" ? "normal" : par.prioridade, sla_ate: horasDepois(par.prioridade === "urgente" ? 0.25 : par.prioridade === "alta" ? 12 : 48), descricao: `Parecer de seguimento: ${par.motor.conduta_texto}` });
+          const tid = t.data?.id;
+          if (tid) await s.from("pareceres").update({ tarefa_id: tid }).eq("id", par.id);
+        }
+      } catch (e) { console.error("parecer", e); }
       await setEstado("acompanhamento", {});
       const msg = rr.rota === "urgencia"
         ? "Obrigado. O que você relatou precisa de avaliação agora: não aplique a próxima dose e aguarde o contato da equipe, que já foi acionada. Se piorar, procure o pronto-socorro ou ligue 192."

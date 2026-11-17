@@ -8,6 +8,7 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 |---|---|---|---|
 | v0.1 ✅ | 17/11 | Fundação: motor N0–N8, WhatsApp, fila, console, teleconsulta, agendador, conformidade | Testes do motor passando |
 | v0.2 ✅ | 17/11 | Entrada pelo site; Lei 14.510 no lugar da regra dos 180 dias; cronograma | Testes passando; contrato do site publicado |
+| v0.5 🟡 | 17/11 | Parecer de seguimento: motor por bula e ABESO 2026 sugere a conduta (subir, manter, reduzir, reiniciar, resgatar, trocar, manutenção, suspender); IA interpreta respostas e mensagens com trava no motor; decisão médica assinada com concordância (CFM 2.454/2026); receita em rascunho ao mudar dose | Aguarda migrations 0007–0008, chave da IA e publicação das funções |
 | v0.4 🟡 | 17/11 | Console com menu lateral (Início, Tarefas, Pacientes, Kanban, Alertas, Reengajamento, Simulador); ficha com gráfico de peso × dose × sintomas e humor; intensidade do sintoma no check-in; alertas de reganho, perda rápida e sintoma persistente | Aguarda aplicar migration 0007 e publicar funções |
 | v0.3-kanban ✅ | 17/11 | Kanban do funil: fase de tratamento × estágio de engajamento, próxima melhor ação, reengajar, pausar/encerrar com motivo e auditoria | Testado na função real |
 | v0.2.1 ✅ | 17/11 | Protótipo navegável: banco no ar, função `prototipo` publicada, menu do app (9 módulos), página de simulação site + celular + painel | Jornada ponta a ponta testada no banco real |

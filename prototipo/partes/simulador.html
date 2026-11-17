@@ -1,0 +1,42 @@
+<!-- 1. SITE -->
+  <section class="col">
+    <h2>1 · Questionário do site boltsaude.com.br</h2>
+    <p class="muted">Simula o envio do site para a plataforma (função intake-site). Consentimentos LGPD, telessaúde, IA e opt-in de WhatsApp já vêm marcados.</p>
+    <ol class="passos"><li>Envie o questionário</li><li>No celular, toque em Continuar e responda (ou use "responder o resto")</li><li>No painel, abra a tarefa e decida como médico</li><li>No celular, use o menu e o check-in</li></ol>
+    <form id="fSite">
+      <div class="row2"><div><label>Nome</label><input id="nome" value="Ana Teste"></div><div><label>WhatsApp (teste)</label><input id="tel"></div></div>
+      <div class="row2"><div><label>Idade</label><input id="idade" type="number" value="42"></div><div><label>Sexo</label><select id="sexo"><option value="F">Feminino</option><option value="M">Masculino</option></select></div></div>
+      <div class="row2"><div><label>Peso (kg)</label><input id="peso" value="98"></div><div><label>Altura (cm)</label><input id="altura" value="165"></div></div>
+      <label>Comorbidades</label>
+      <div class="chips" id="comorb">
+        <label><input type="checkbox" value="pre_diabetes" checked>Pré-diabetes</label><label><input type="checkbox" value="dm2">DM2</label>
+        <label><input type="checkbox" value="has" checked>Hipertensão</label><label><input type="checkbox" value="dislipidemia">Dislipidemia</label>
+        <label><input type="checkbox" value="dcv">DCV</label><label><input type="checkbox" value="aos">Apneia</label><label><input type="checkbox" value="mash">Esteatose</label>
+      </div>
+      <label>Cenários de teste</label>
+      <div class="chips">
+        <label><input type="checkbox" id="pancreatite">Pancreatite prévia</label>
+        <label><input type="checkbox" id="gravida">Gestante</label>
+        <label><input type="checkbox" id="pref" checked>Site pergunta preferência de remédio</label>
+      </div>
+      <button class="btn" type="submit">Enviar questionário do site</button>
+      <div id="siteRes" class="muted"></div>
+    </form>
+    <h3>Ficha do paciente</h3>
+    <div id="ficha" class="muted">Envie o questionário para começar.</div>
+  </section>
+
+  <!-- 2. CELULAR -->
+  <section class="col phone">
+    <div class="top"><div class="av">B</div><div><b>Bolt Med</b><div style="font-size:11px;opacity:.85">conta comercial · <span id="estado">—</span></div></div></div>
+    <div class="chat" id="chat"></div>
+    <div class="tools">
+      <button class="btn sec sm" id="bAuto">Responder o resto (sem alterações)</button>
+      <button class="btn sec sm" id="bMenu">Menu</button>
+      <button class="btn sec sm" id="bCheck">Disparar check-in semanal</button>
+      <button class="btn sec sm" id="bReset">Reiniciar paciente</button>
+    </div>
+    <form class="comp" id="fMsg"><input id="txt" placeholder="Mensagem (ex.: menu, check-in, estou com uma dor forte na barriga)"><button>➤</button></form>
+  </section>
+
+  

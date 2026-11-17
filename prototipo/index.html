@@ -96,6 +96,12 @@
   .tools { padding:6px 10px; background:#f7f7f7; border-top:1px solid #e3e3e3 } .tools .btn { margin:4px 4px 0 0 }
   .passos { font-size:12px; color:var(--muted); margin:6px 0 0; padding-left:18px } #ficha table { width:100%; font-size:12px } #ficha td { padding:3px 4px; border-bottom:1px solid var(--line) }
   .col .btn { margin-top:10px } .col form .btn { width:100% }
+  .parecer .conduta { border-radius:10px; padding:12px 14px; background:#f1f8f6; border:1px solid #b9d6cf; margin:8px 0 }
+  .parecer .conduta.urgente { background:#fef3f2; border-color:#fda29b } .parecer .conduta.alta { background:#fffaeb; border-color:#fedf89 }
+  .parecer .conduta b.t { font-size:15px; display:block } .achado { font-size:12.5px; padding:5px 8px; border-left:3px solid #d0d5dd; margin:4px 0; background:#fafbfc }
+  .achado.alerta { border-color:#d92d20 } .achado.atencao { border-color:#f79009 } .achado.positivo { border-color:#12b76a } .achado.info { border-color:#2e90fa }
+  .ia { background:#f5f3ff; border:1px solid #d9d6fe; border-radius:10px; padding:10px 12px; margin-top:10px } .ia h3 { margin-top:0; color:#5925dc }
+  .refs { font-size:11px; color:var(--muted) } .grid-dec { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px } .grid-dec select, .grid-dec input { width:100% }
   kbd { font-size:10.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; color:var(--muted); background:#fff }
 </style>
 </head>
@@ -228,7 +234,7 @@
 
 <script>
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
-const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban";
+const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("bolt_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -385,10 +391,12 @@ async function abrirTarefa(t) {
       <div id="miniGraf" style="margin-top:8px"></div>` : ""}
     ${t.status === "concluida" ? `<p class="okmsg">Concluída ${relTempo(t.concluida_em)}.</p>` : `
       ${t.tipo === "escalonamento_conversa" || t.tipo === "urgencia" ? `<button class="btn sec w" id="bDev">Atendimento concluído: devolver a conversa ao assistente</button>` : ""}
-      <h3>Concluir tarefa</h3><textarea id="res" rows="3" placeholder="O que foi feito (ex.: liguei, paciente relata melhora; mantido o degrau)"></textarea>
+      ${["retorno", "evento_adverso"].includes(t.tipo) ? `<div class="parecer" id="parecerTarefa" style="margin-top:10px"><div class="muted">Carregando parecer de seguimento…</div></div>` : ""}
+      <h3>${["retorno", "evento_adverso"].includes(t.tipo) ? "Ou concluir sem mudar conduta" : "Concluir tarefa"}</h3><textarea id="res" rows="3" placeholder="O que foi feito (ex.: liguei, paciente relata melhora; mantido o degrau)"></textarea>
       <button class="btn w" id="bConc">Concluir e registrar</button><div id="cRes" class="erro"></div>`}`;
   if ($("#bConc")) $("#bConc").onclick = async () => { try { await api({ acao: "concluir", tarefa_id: t.id, resolucao: $("#res").value }, URL_K); $("#cRes").className = "okmsg"; $("#cRes").textContent = "Concluída e registrada."; await carregar(); } catch (e) { $("#cRes").textContent = e.message; } };
   if ($("#bDev")) $("#bDev").onclick = async () => { await api({ acao: "devolver", paciente_id: t.paciente_id }); await carregar(); $("#det").innerHTML = '<p class="okmsg">Conversa devolvida ao assistente.</p>'; };
+  if (c && $("#parecerTarefa")) renderParecer($("#parecerTarefa"), c, t.id, true);
   if (c) api({ acao: "serie", paciente_id: c.id }, URL_K).then((s) => { if (tarefaSel === t.id) $("#miniGraf").innerHTML = grafico(s, { altura: 170, compacto: true, largura: $("#miniGraf").clientWidth }); }).catch(() => {});
 }
 
@@ -498,7 +506,7 @@ function tabelaSemanal(s) {
 }
 
 // ---------- FICHA ----------
-let fichaAba = "evolucao";
+let fichaAba = "conduta";
 async function abrirFicha(pid) {
   if (!cards.length) await carregar();
   const c = cards.find((x) => x.id === pid);
@@ -518,7 +526,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="evolucao">Evolução</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -526,7 +534,10 @@ async function abrirFicha(pid) {
   $("#fEncerrar").onclick = () => pedirMovimento(c, "encerrado", "Encerrado");
   const alvo = $("#fConteudo");
   try {
-    if (fichaAba === "evolucao") {
+    if (fichaAba === "conduta") {
+      alvo.innerHTML = '<div class="card parecer" id="parecerBox"><div class="vazio">Carregando parecer…</div></div>';
+      await renderParecer($("#parecerBox"), c, null);
+    } else if (fichaAba === "evolucao") {
       const s = await api({ acao: "serie", paciente_id: c.id }, URL_K), lg = alvo.clientWidth - 30;
       alvo.innerHTML = `<div class="card"><h2>Peso, dose e sintomas por semana</h2>${grafico(s, { largura: lg })}</div>
         <div class="card" style="margin-top:12px"><h2>Humor (0–10)</h2>${graficoHumor(s, lg)}</div>
@@ -557,6 +568,73 @@ async function abrirFicha(pid) {
         <tr><td class="muted">Próximos contatos</td><td>${(j.seguimentos || []).filter((x) => x.status === "agendado").map((x) => `${esc(x.tipo)} ${dataBR(x.agendado_para)}`).join("<br>") || "—"}</td></tr></table></div></div>`;
     }
   } catch (e) { alvo.innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
+}
+
+
+// ---------- PARECER DE SEGUIMENTO (motor + IA; decisão médica) ----------
+const NIVEL_ROT = { alerta: "Alerta", atencao: "Atenção", info: "Info", positivo: "Positivo" };
+const MSG_CONDUTA = {
+  subir_degrau: (d) => `Olá! Revisei seu acompanhamento: você está tolerando bem o tratamento. A partir da próxima aplicação, a dose passa para ${d}. Sua nova receita será enviada por aqui. Qualquer enjoo forte ou dor na barriga, me avise.`,
+  manter_degrau: (d) => `Olá! Revisei seu acompanhamento. Vamos manter a dose atual (${d}) por mais algumas semanas, para seu corpo se adaptar melhor. Continue com refeições menores, proteína em todas elas e boa hidratação.`,
+  manter_dose_eficaz: (d) => `Olá! Revisei seu acompanhamento: você está respondendo bem. Vamos manter a dose atual (${d}). Continue com o check-in semanal.`,
+  reduzir_degrau: (d) => `Olá! Revisei o que você relatou. Para aliviar os sintomas, a dose volta para ${d} por enquanto. Sua nova receita será enviada por aqui. Me conte na próxima semana como você está.`,
+  reiniciar_titulacao: (d) => `Olá! Vi que você ficou um tempo sem aplicar. Para evitar enjoo ao retomar, vamos recomeçar com ${d}. Sua receita será enviada por aqui. Me conte o que aconteceu, para te ajudar.`,
+  investigar_adesao: () => `Olá! Revisei seu acompanhamento e quero entender como estão as aplicações. Alguma dificuldade com a medicação (custo, farmácia, efeito, aplicação)? Pode me contar por aqui.`,
+  suspender_e_avaliar: () => `Olá! Pelo que você relatou, não aplique a próxima dose até falarmos. A equipe vai entrar em contato agora. Se piorar, procure o pronto-socorro ou ligue 192.`,
+  discutir_manutencao: () => `Olá! Ótima notícia: você alcançou uma perda de peso importante. Quero agendar uma conversa para planejarmos a fase de manutenção. Vamos te enviar horários.`,
+  resgate_dose_eficaz: (d) => `Olá! Notei um aumento de peso nas últimas semanas. Vamos voltar para ${d}, a dose que funcionou bem para você. Sua nova receita será enviada por aqui.`,
+  trocar_molecula: () => `Olá! Revisei seu acompanhamento e vamos ajustar o tratamento para uma medicação mais adequada ao seu caso. Te envio a receita e as orientações de aplicação por aqui.`,
+};
+const fmtMg = (f, mg, degraus) => (mg == null ? "" : `${String(mg).replace(".", ",")} ${degraus?.[f]?.unidade ?? "mg"}`);
+async function renderParecer(box, c, tarefaId, compacto) {
+  let r;
+  try { r = await api({ acao: "ultimo", paciente_id: c.id }, URL_S); } catch (e) { box.innerHTML = `<div class="erro">${esc(e.message)}</div>`; return; }
+  const p = r.parecer, CONDS = r.condutas || {}, DEG = r.degraus || {};
+  const velho = !p || (Date.now() - new Date(p.created_at)) > 24 * 36e5;
+  const gerarBtn = `<button class="btn ${p && !velho ? "sec" : ""} sm" id="pGerar">${p ? "Gerar novo parecer (motor + IA)" : "Gerar parecer (motor + IA)"}</button>`;
+  if (!p) { box.innerHTML = `<h2>Apoio à decisão de seguimento</h2><p class="muted">Nenhum parecer ainda. O parecer lê peso, doses, sintomas, humor e mensagens e sugere a conduta pela bula e pela diretriz ABESO 2026. A decisão é sua.</p>${gerarBtn}`; ligarGerar(); return; }
+  const m = p.motor, ia = p.ia, f = p.entrada?.farmaco;
+  const opDose = f && DEG[f] ? DEG[f].mg.map((x) => `<option value="${x}" ${x == (p.dose_sugerida_mg ?? p.entrada?.dose_atual_mg) ? "selected" : ""}>${fmtMg(f, x, DEG)}${x == p.entrada?.dose_atual_mg ? " (atual)" : ""}</option>`).join("") : "";
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Apoio à decisão de seguimento</h2>${gerarBtn}</div>
+    <div class="muted">Gerado ${relTempo(p.created_at)} · motor ${esc(p.versao_motor)} · interpretação: ${ia?.origem === "ia" ? `IA (${esc(p.modelo)})` : "só regras"}${ia?.observacao_para_medico && ia.origem !== "ia" ? " · " + esc(ia.observacao_para_medico) : ""}</div>
+    <div class="conduta ${p.prioridade}"><span class="muted">Conduta sugerida · prioridade ${esc(p.prioridade)}</span><b class="t">${esc(m.conduta_texto)}</b>
+      <div style="margin-top:4px">${esc(m.racional)}</div><div class="refs" style="margin-top:4px">Referências: ${esc((m.referencias || []).join(" · "))}</div>
+      ${(m.alternativas || []).length ? `<div style="margin-top:6px" class="muted">Alternativas: ${m.alternativas.map((a) => esc(a.texto)).join(" · ")}</div>` : ""}</div>
+    <h3>O que o motor encontrou</h3>${(m.achados || []).map((a) => `<div class="achado ${a.nivel}"><b>${NIVEL_ROT[a.nivel]}</b> · ${esc(a.texto)} <span class="refs">[${esc(a.referencias.join(", "))}]</span></div>`).join("") || '<div class="muted">Nada relevante.</div>'}
+    ${(m.limitacoes || []).length ? `<div class="muted">Limitações: ${m.limitacoes.map(esc).join(" · ")}</div>` : ""}
+    <div class="ia"><h3>${ia?.origem === "ia" ? "Leitura da IA" : "Leitura das mensagens (regras)"}</h3>
+      ${ia?.resumo ? `<div>${esc(ia.resumo)}</div>` : ""}
+      ${(ia?.sinais_no_texto || []).length ? `<div style="margin-top:6px">${ia.sinais_no_texto.map((x) => `<div class="achado ${x.nivel}"><b>${esc(x.interpretacao)}</b><div class="muted">“${esc(x.trecho)}”</div></div>`).join("")}</div>` : '<div class="muted">Nenhum sinal relevante nas mensagens recentes.</div>'}
+      ${(ia?.riscos_adicionais || []).length ? `<div style="margin-top:6px"><b>Riscos adicionais:</b> ${ia.riscos_adicionais.map(esc).join(" · ")}</div>` : ""}
+      ${(ia?.perguntas_sugeridas || []).length ? `<div style="margin-top:6px"><b>Perguntas ao paciente:</b><ul style="margin:4px 0 0 18px;padding:0">${ia.perguntas_sugeridas.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></div>` : ""}
+      ${ia?.origem === "ia" ? `<div style="margin-top:6px" class="${ia.concorda_com_motor ? "okmsg" : "erro"}">${ia.concorda_com_motor ? "A IA concorda com a conduta do motor." : "A IA diverge do motor: " + esc(ia.observacao_para_medico)}</div>` : ""}
+    </div>
+    ${(m.acoes_complementares || []).length ? `<h3>Ações complementares</h3><ul style="margin:0 0 0 18px;padding:0;font-size:12.5px">${m.acoes_complementares.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+    ${p.decidido_em ? `<div class="okmsg" style="font-size:13px;margin-top:12px">✓ Decidido ${relTempo(p.decidido_em)}: <b>${esc(CONDS[p.conduta_final] || p.conduta_final)}</b>${p.dose_final_mg != null ? " · " + fmtMg(f, p.dose_final_mg, DEG) : ""} (${esc(p.concordancia)})${p.justificativa ? ` — “${esc(p.justificativa)}”` : ""}</div>` : `
+    <h3>Decisão médica</h3>
+    <div class="grid-dec"><div><label>Conduta</label><select id="dCond">${Object.entries(CONDS).map(([k, v]) => `<option value="${k}" ${k === p.conduta_sugerida ? "selected" : ""}>${esc(v)}${k === p.conduta_sugerida ? " (sugerida)" : ""}</option>`).join("")}</select></div>
+      <div><label>Dose</label><select id="dDose"><option value="">— sem dose —</option>${opDose}</select></div>
+      <div><label>Retorno em</label><select id="dRet"><option value="7">1 semana</option><option value="14" selected>2 semanas</option><option value="28">4 semanas</option></select></div></div>
+    <label>Concordância com o apoio à decisão</label><select id="dConc" style="width:100%"><option value="concorda">Concordo</option><option value="parcial">Concordo em parte</option><option value="discorda">Discordo</option></select>
+    <label>Justificativa <span id="dJustObrig" class="erro" style="display:none">(obrigatória: conduta diferente da sugerida)</span></label><input id="dJust" style="width:100%">
+    <label>Mensagem ao paciente no WhatsApp (edite antes de assinar; deixe vazio para não enviar)</label><textarea id="dMsg" rows="3"></textarea>
+    <button class="btn w" id="dAssinar">Assinar conduta</button><div id="dRes" class="erro"></div>
+    <p class="refs">A sugestão é apoio (Res. CFM 2.454/2026). Ao assinar, a decisão vai para o prontuário com a concordância registrada; mudança de dose gera receita em rascunho para assinatura digital.</p>`}`;
+  ligarGerar();
+  if (p.decidido_em) return;
+  const atualizaMsg = () => { const k = $("#dCond").value, mg = $("#dDose").value; const fn = MSG_CONDUTA[k]; $("#dMsg").value = fn ? fn(fmtMg(f, mg || p.entrada?.dose_atual_mg, DEG)) : ""; const div = k !== p.conduta_sugerida || String(mg || "") !== String(p.dose_sugerida_mg ?? ""); $("#dJustObrig").style.display = div || $("#dConc").value !== "concorda" ? "inline" : "none"; };
+  ["#dCond", "#dDose", "#dConc"].forEach((x) => ($(x).onchange = atualizaMsg)); atualizaMsg();
+  $("#dAssinar").onclick = async () => {
+    $("#dAssinar").disabled = true;
+    try {
+      const rr = await api({ acao: "decidir", parecer_id: p.id, conduta_final: $("#dCond").value, dose_final_mg: $("#dDose").value ? Number($("#dDose").value) : null, concordancia: $("#dConc").value, justificativa: $("#dJust").value || null, mensagem_paciente: $("#dMsg").value, proximo_retorno_dias: Number($("#dRet").value) }, URL_S);
+      $("#dRes").className = "okmsg"; $("#dRes").textContent = `Assinado. Atendimento no prontuário${rr.receita_rascunho ? "; receita em rascunho e tarefa de assinatura criadas" : ""}${$("#dMsg").value ? "; paciente avisado no WhatsApp" : ""}.`;
+      await carregar(); setTimeout(() => renderParecer(box, c, tarefaId, compacto), 900);
+    } catch (e) { $("#dRes").textContent = e.message; $("#dAssinar").disabled = false; }
+  };
+  function ligarGerar() {
+    $("#pGerar").onclick = async () => { $("#pGerar").disabled = true; $("#pGerar").textContent = "Analisando…"; try { await api({ acao: "gerar", paciente_id: c.id, tarefa_id: tarefaId }, URL_S); } catch (e) { alert(e.message); } renderParecer(box, c, tarefaId, compacto); };
+  }
 }
 
 // ---------- KANBAN ----------

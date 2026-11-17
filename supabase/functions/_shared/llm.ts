@@ -64,3 +64,67 @@ Responda SOMENTE JSON: {"intencao": "duvida_servico|duvida_tratamento|efeito_col
   const j = json<{ intencao: Intencao; resposta: string; resumo_para_equipe: string }>(saida);
   return { ...(j ?? { intencao: "outro" as Intencao, resposta: "", resumo_para_equipe: textoPaciente.slice(0, 200) }), bruto: saida };
 }
+
+// ---------------- Seguimento: interpretação de respostas e riscos para o médico ----------------
+export const MODELO_CLINICO = Deno.env.get("LLM_MODELO_CLINICO") ?? "claude-sonnet-5-5";
+
+export interface AnaliseIA {
+  resumo: string;
+  sinais_no_texto: { trecho: string; interpretacao: string; nivel: "alerta" | "atencao" | "info" }[];
+  riscos_adicionais: string[];
+  perguntas_sugeridas: string[];
+  concorda_com_motor: boolean;
+  observacao_para_medico: string;
+  origem: "ia" | "regras";
+}
+
+/** Sinais em texto livre detectáveis sem IA (sempre rodam; a IA só acrescenta). */
+const PISTAS: [RegExp, string, AnaliseIA["sinais_no_texto"][0]["nivel"]][] = [
+  [/\b(esqueci|n[aã]o apliquei|pulei|n[aã]o tomei|atrasei)\b/i, "Possível falha de aplicação", "atencao"],
+  [/\b(caro|sem dinheiro|n[aã]o consigo pagar|faltou na farm[aá]cia|n[aã]o achei|sem estoque)\b/i, "Barreira de custo ou acesso ao medicamento", "atencao"],
+  [/\b(enjo|n[aá]usea|vomit|azia|refluxo|pris[aã]o de ventre|intestino preso|diarr)/i, "Sintoma gastrointestinal relatado em texto", "atencao"],
+  [/\b(triste|desanimad|ansios|sem vontade|chorando|deprimid|compuls)/i, "Possível sofrimento emocional ou compulsão", "atencao"],
+  [/\b(tontura|fraqueza|cansa[cç]o extremo|desmai)/i, "Tontura ou fraqueza (hidratação, hipoglicemia, perda rápida)", "atencao"],
+  [/\b(cabelo caindo|queda de cabelo)\b/i, "Queda de cabelo (associada a perda rápida e baixa proteína)", "info"],
+  [/\b(parar|desistir|cancelar|n[aã]o quero mais)\b/i, "Risco de abandono do tratamento", "atencao"],
+  [/\b(gr[aá]vida|atraso menstrual|engravidar)\b/i, "Gravidez ou desejo de engravidar: suspender o GLP-1", "alerta"],
+];
+
+export function analisarTextoPorRegras(mensagens: string[]): AnaliseIA["sinais_no_texto"] {
+  const out: AnaliseIA["sinais_no_texto"] = [];
+  for (const m of mensagens) for (const [re, interp, nivel] of PISTAS) if (re.test(m) && !out.some((o) => o.interpretacao === interp)) out.push({ trecho: m.slice(0, 140), interpretacao: interp, nivel });
+  return out;
+}
+
+/**
+ * A IA lê os dados e as mensagens do paciente e devolve interpretação para o médico.
+ * Travas: não muda a conduta do motor, não rebaixa riscos, não escreve para o paciente, não inventa dados.
+ */
+export async function analisarSeguimento(contexto: Record<string, unknown>, parecer: Record<string, unknown>, mensagens: string[]): Promise<AnaliseIA> {
+  const porRegras = analisarTextoPorRegras(mensagens);
+  const base: AnaliseIA = {
+    resumo: "", sinais_no_texto: porRegras, riscos_adicionais: [], perguntas_sugeridas: [], concorda_com_motor: true,
+    observacao_para_medico: LLM_ATIVO ? "" : "IA desligada (sem chave configurada): leitura feita só por regras.", origem: "regras",
+  };
+  if (!LLM_ATIVO) return base;
+  const system = `Você apoia um médico no seguimento de pacientes com obesidade em uso de agonistas de GLP-1/GIP no Brasil (Res. CFM 2.454/2026: a IA é apoio; a decisão é do médico).
+Você recebe: dados estruturados do paciente, o parecer de um motor de regras baseado em bula e na diretriz ABESO 2026, e as mensagens recentes do paciente no WhatsApp.
+Sua tarefa:
+1. Escrever um resumo clínico de 3 a 5 frases, objetivo, em português do Brasil, para o médico ler em 20 segundos.
+2. Ler as mensagens e apontar sinais relevantes que o motor não capta (adesão, barreiras, efeitos, sofrimento emocional, risco de abandono, sinais de alerta), citando o trecho.
+3. Listar riscos adicionais e de 1 a 3 perguntas que o médico deveria fazer ao paciente.
+4. Dizer se concorda com a conduta do motor. Se discordar, explique em observacao_para_medico, citando o dado que motiva.
+Regras: não invente dados; não mude nem reescreva a conduta do motor; nunca classifique um risco como menor do que o motor classificou; não escreva mensagens para o paciente; não cite marcas comerciais; se faltar dado, diga que falta.
+Responda SOMENTE com JSON: {"resumo": "", "sinais_no_texto": [{"trecho": "", "interpretacao": "", "nivel": "alerta|atencao|info"}], "riscos_adicionais": [""], "perguntas_sugeridas": [""], "concorda_com_motor": true, "observacao_para_medico": ""}`;
+  const user = `DADOS DO PACIENTE:\n${JSON.stringify(contexto)}\n\nPARECER DO MOTOR:\n${JSON.stringify(parecer)}\n\nMENSAGENS DO PACIENTE (mais recentes por último):\n${mensagens.map((m) => "- " + m).join("\n") || "(sem mensagens)"}`;
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: 1200, temperature: 0, system, messages: [{ role: "user", content: user }] }),
+  }).catch(() => null);
+  if (!r?.ok) { base.observacao_para_medico = "IA indisponível no momento: leitura feita só por regras."; return base; }
+  const j = json<Omit<AnaliseIA, "origem">>((await r.json()).content?.[0]?.text ?? null);
+  if (!j) { base.observacao_para_medico = "Resposta da IA fora do formato: leitura feita só por regras."; return base; }
+  // trava: os sinais por regra nunca somem
+  const sinais = [...porRegras, ...(j.sinais_no_texto ?? []).filter((x) => !porRegras.some((p) => p.interpretacao === x.interpretacao))];
+  return { ...base, ...j, sinais_no_texto: sinais, origem: "ia" };
+}

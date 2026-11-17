@@ -154,3 +154,46 @@ test("Check-in: pergunta de intensidade só aparece se houve sintoma", () => {
   assert.equal(condicaoOk(it, { eventos: ["nausea_leve"] }), true);
   assert.ok(it.opcoes!.every((o) => o.titulo.length <= 20)); // limite de botão do WhatsApp
 });
+
+import { avaliarSeguimento, type DadosSeguimento } from "../supabase/functions/_shared/seguimento.ts";
+const S: DadosSeguimento = { farmaco: "tirzepatida", dose_atual_mg: 5, semanas_no_degrau: 4, semanas_tratamento: 8, semanas_na_dose_eficaz: 4, doses_ultimas_4s: 4, semanas_sem_aplicar: 0,
+  perda_total_pct: 4, ritmo_pct_semana: 0.6, reganho_pct_nadir: 0, sintomas_14d: [], semanas_sintoma_gi_21d: 0, humor: 7, etapa: "em_tratamento", imc_inicial: 34, cenarios: [], receita_vence_em_dias: 60 };
+
+test("Seguimento: tolera bem e completou 4 semanas no degrau → subir", () => {
+  const p = avaliarSeguimento(S);
+  assert.equal(p.conduta, "subir_degrau"); assert.equal(p.dose_sugerida_mg, 7.5);
+});
+test("Seguimento: menos de 4 semanas no degrau → manter", () => {
+  assert.equal(avaliarSeguimento({ ...S, semanas_no_degrau: 2 }).conduta, "manter_degrau");
+});
+test("Seguimento: sintoma GI persistente → manter e adiar; intenso → reduzir", () => {
+  assert.equal(avaliarSeguimento({ ...S, semanas_sintoma_gi_21d: 3, sintomas_14d: [{ codigo: "nausea_leve", intensidade: 2, gravidade: "leve" }] }).conduta, "manter_degrau");
+  const r = avaliarSeguimento({ ...S, sintomas_14d: [{ codigo: "nausea_leve", intensidade: 3, gravidade: "leve" }] });
+  assert.equal(r.conduta, "reduzir_degrau"); assert.equal(r.dose_sugerida_mg, 2.5); assert.equal(r.prioridade, "alta");
+});
+test("Seguimento: sinal de alerta tem precedência sobre tudo", () => {
+  const r = avaliarSeguimento({ ...S, sintomas_14d: [{ codigo: "dor_abdominal_intensa", gravidade: "sinal_alerta" }], reganho_pct_nadir: 5 });
+  assert.equal(r.conduta, "suspender_e_avaliar"); assert.equal(r.prioridade, "urgente");
+});
+test("Seguimento: perda rápida → não subir", () => {
+  assert.equal(avaliarSeguimento({ ...S, ritmo_pct_semana: 1.8 }).conduta, "manter_degrau");
+});
+test("Seguimento: resposta insuficiente na dose máxima de semaglutida → trocar para tirzepatida", () => {
+  const r = avaliarSeguimento({ ...S, farmaco: "semaglutida_2_4", dose_atual_mg: 2.4, semanas_na_dose_eficaz: 12, semanas_tratamento: 28, perda_total_pct: 3 });
+  assert.equal(r.conduta, "trocar_molecula");
+  assert.ok(r.achados.some((a) => a.codigo === "RESPOSTA_INSUFICIENTE"));
+});
+test("Seguimento: reganho na manutenção com dose reduzida → regra de resgate", () => {
+  const r = avaliarSeguimento({ ...S, etapa: "manutencao", dose_atual_mg: 10, reganho_pct_nadir: 3.5, perda_total_pct: 14, semanas_tratamento: 40, semanas_na_dose_eficaz: 30 });
+  assert.equal(r.conduta, "resgate_dose_eficaz"); assert.equal(r.dose_sugerida_mg, 12.5);
+});
+test("Seguimento: reganho com adesão baixa → investigar adesão antes de mexer na dose", () => {
+  assert.equal(avaliarSeguimento({ ...S, reganho_pct_nadir: 3, doses_ultimas_4s: 2 }).conduta, "investigar_adesao");
+});
+test("Seguimento: 2 semanas sem aplicar → reiniciar em degrau menor", () => {
+  const r = avaliarSeguimento({ ...S, dose_atual_mg: 10, semanas_sem_aplicar: 3, doses_ultimas_4s: 1 });
+  assert.equal(r.conduta, "reiniciar_titulacao"); assert.equal(r.dose_sugerida_mg, 7.5);
+});
+test("Seguimento: perda ≥ 10% com 24+ semanas → discutir manutenção", () => {
+  assert.equal(avaliarSeguimento({ ...S, dose_atual_mg: 15, perda_total_pct: 12, semanas_tratamento: 26, semanas_na_dose_eficaz: 20 }).conduta, "discutir_manutencao");
+});
