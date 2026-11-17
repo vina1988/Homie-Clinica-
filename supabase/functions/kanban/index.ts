@@ -1,0 +1,82 @@
+/**
+ * Kanban do funil (tratamento × engajamento).
+ * POST { acao, ... } com header x-prototipo-token (protótipo) — na produção, trocar por JWT do profissional.
+ *  listar                                   → cards (clinica.v_kanban)
+ *  reengajar { paciente_id, texto? }        → mensagem de reengajamento no WhatsApp (template fora da janela de 24 h)
+ *  mover     { paciente_id, para, motivo }  → muda a etapa (só pausado, encerrado, manutencao, em_tratamento), com motivo e trilha
+ *  semear                                   → recria os pacientes de demonstração
+ */
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const s = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "clinica" }, auth: { persistSession: false } });
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-prototipo-token, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const WA_TOKEN = Deno.env.get("WA_ACCESS_TOKEN") ?? "";
+const PHONE_ID = Deno.env.get("WA_PHONE_NUMBER_ID") ?? "";
+async function enviarWA(to: string, body: Record<string, unknown>) {
+  if (!WA_TOKEN || to.startsWith("55000")) return { id: `sim-${crypto.randomUUID()}` };
+  const r = await fetch(`https://graph.facebook.com/${Deno.env.get("WA_GRAPH_VERSION") ?? "v21.0"}/${PHONE_ID}/messages`, {
+    method: "POST", headers: { Authorization: `Bearer ${WA_TOKEN}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ messaging_product: "whatsapp", to, ...body }),
+  });
+  const j = await r.json();
+  return r.ok ? { id: j.messages?.[0]?.id } : { erro: JSON.stringify(j.error ?? j) };
+}
+
+let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
+const MOVIMENTOS_PERMITIDOS = ["pausado", "encerrado", "manutencao", "em_tratamento"];
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (!TOKEN) TOKEN = (await s.from("prototipo_config").select("token").eq("id", 1).maybeSingle()).data?.token ?? "";
+  if (!TOKEN || req.headers.get("x-prototipo-token") !== TOKEN) return json({ erro: "token inválido" }, 401);
+  const b = await req.json().catch(() => ({}));
+
+  try {
+    if (b.acao === "listar") {
+      const { data, error } = await s.from("v_kanban").select("*").limit(500);
+      if (error) return json({ erro: error.message }, 400);
+      return json({ cards: data });
+    }
+
+    if (b.acao === "reengajar") {
+      const { data: p } = await s.from("pacientes").select("id, wa_id, nome").eq("id", b.paciente_id).single();
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
+      const primeiro = (p!.nome ?? "").split(" ")[0] || "tudo bem";
+      const texto = b.texto || `Oi, ${primeiro}! Sentimos sua falta por aqui. Como você está com o tratamento? Se algo estiver difícil (efeito colateral, rotina, custo), me conta que a equipe te ajuda.`;
+      const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
+      const body = dentro
+        ? { type: "interactive", interactive: { type: "button", body: { text: texto }, action: { buttons: [
+            { type: "reply", reply: { id: "m:checkin", title: "Fazer check-in" } },
+            { type: "reply", reply: { id: "humano", title: "Falar com a equipe" } },
+            { type: "reply", reply: { id: "menu", title: "Menu" } }] } } }
+        : { type: "template", template: { name: "reengajamento", language: { code: "pt_BR" } } };
+      const r = await enviarWA(p!.wa_id, body);
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", wa_message_id: r.id, conteudo: dentro ? texto : "[template reengajamento]", payload: { to: p!.wa_id, ...body }, tipo: body.type });
+      await s.from("engajamento").insert({ paciente_id: p!.id, evento: "reengajamento_enviado", pontos: 0, metadata: { via: "kanban", template: !dentro } });
+      await s.from("tarefas").insert({ paciente_id: p!.id, tipo: "retorno", prioridade: "normal", sla_ate: new Date(Date.now() + 48 * 3600 * 1000).toISOString(), descricao: "Reengajamento enviado pelo Kanban: se não responder em 48 h, ligar." });
+      return json({ ok: true, via: dentro ? "mensagem" : "template", erro: r.erro });
+    }
+
+    if (b.acao === "mover") {
+      if (!MOVIMENTOS_PERMITIDOS.includes(b.para)) return json({ erro: "Este movimento é decidido pela jornada clínica (avaliação ou decisão médica), não pelo Kanban." }, 400);
+      if (!b.motivo || String(b.motivo).trim().length < 5) return json({ erro: "Informe o motivo da mudança (fica na trilha de auditoria)." }, 400);
+      const { data: p } = await s.from("pacientes").select("id, etapa").eq("id", b.paciente_id).single();
+      if (b.para === "em_tratamento" && !["pausado", "manutencao"].includes(p!.etapa)) return json({ erro: "Só é possível retomar o tratamento de quem está pausado ou em manutenção." }, 400);
+      await s.from("pacientes").update({ etapa: b.para }).eq("id", p!.id);
+      await s.from("kanban_movimentos").insert({ paciente_id: p!.id, de: p!.etapa, para: b.para, motivo: b.motivo });
+      await s.from("auditoria").insert({ acao: "KANBAN_MOVER", tabela: "pacientes", registro_id: p!.id, dados: { de: p!.etapa, para: b.para, motivo: b.motivo } });
+      if (b.para === "encerrado") await s.from("seguimentos").update({ status: "cancelado" }).eq("paciente_id", p!.id).eq("status", "agendado");
+      return json({ ok: true });
+    }
+
+    if (b.acao === "semear") {
+      const { data, error } = await s.rpc("semear_demo");
+      return error ? json({ erro: error.message }, 400) : json({ ok: true, pacientes: data });
+    }
+    return json({ erro: "ação desconhecida" }, 400);
+  } catch (e) {
+    return json({ erro: String((e as Error)?.message ?? e) }, 500);
+  }
+});

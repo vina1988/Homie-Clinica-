@@ -34,6 +34,7 @@ pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento
 | `supabase/functions/whatsapp-webhook` | Recebe a Meta e entrega ao núcleo `_shared/conversa.ts` |
 | `supabase/functions/_shared/menu.ts` | Menu do app no WhatsApp: plano, check-in, agenda, sintomas, receita, aprender, evolução, privacidade |
 | `supabase/functions/prototipo` + `prototipo/index.html` | Protótipo navegável da jornada |
+| `supabase/functions/kanban` + `migrations/..._kanban.sql` | Kanban do funil (listar, reengajar, mover com motivo) |
 | `supabase/functions/teleconsulta` | Cria sala (Daily ou Jitsi para dev), registra atendimento, envia link |
 | `supabase/functions/agendador` | Seguimentos, retenção e consulta presencial |
 | `supabase/functions/painel-api` | Ações do console: decidir, responder, assumir conversa, registrar presencial |
@@ -43,7 +44,7 @@ pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento
 
 ## Protótipo (sem Meta)
 
-Abra `prototipo/index.html` no navegador. A página simula o site, o celular do paciente e o painel do médico, falando com o banco real pela função `prototipo` (só números de teste 55000…, nunca enviados à Meta). O token fica em `clinica.prototipo_config`; troque-o com `update clinica.prototipo_config set token = encode(extensions.gen_random_bytes(18),'hex')`.
+Abra `prototipo/index.html` no navegador e informe o token do protótipo no topo (ele não fica no código). Aba **Kanban do funil**: cada paciente é um card, agrupado por estágio de tratamento ou de engajamento (`clinica.v_kanban`), com a próxima melhor ação para a equipe. A página simula o site, o celular do paciente e o painel do médico, falando com o banco real pela função `prototipo` (só números de teste 55000…, nunca enviados à Meta). O token fica em `clinica.prototipo_config`; troque-o com `update clinica.prototipo_config set token = encode(extensions.gen_random_bytes(18),'hex')`.
 
 ## Rodar
 

@@ -6,6 +6,7 @@
 <title>Bolt Med · Protótipo da jornada no WhatsApp</title>
 <style>
   :root { --bg:#eef1f4; --card:#fff; --ink:#1b1f24; --muted:#5b6470; --line:#e2e6ea; --accent:#0f6e5c; --wa:#075e54; --wabg:#efeae2; --out:#d9fdd3; --urg:#b42318; --alta:#b54708; --norm:#175cd3; --baixa:#667085; }
+  [hidden] { display:none !important }
   * { box-sizing:border-box } body { margin:0; font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--ink) }
   header { padding:12px 20px; background:var(--card); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:center }
   header b { font-size:16px } header .muted { margin-left:auto }
@@ -42,15 +43,32 @@
   .grid2 { display:grid; grid-template-columns: 300px 1fr; gap:14px }
   table { width:100%; border-collapse:collapse; font-size:12px } td, th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line) }
   .erro { color:var(--urg); font-size:12px; margin-top:6px; white-space:pre-wrap }
+  .abas button { background:none; border:0; padding:6px 10px; border-radius:6px; color:var(--muted) } .abas button.on { background:#e8f3f0; color:var(--accent); font-weight:600 }
+  #vKanban { padding:14px; height:calc(100vh - 54px); display:flex; flex-direction:column; gap:10px }
+  .kbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap } .kbar select { width:auto }
+  .resumo { display:flex; gap:8px; flex-wrap:wrap } .resumo span { background:#fff; border:1px solid var(--line); border-radius:8px; padding:4px 8px; font-size:12px }
+  .board { display:flex; gap:10px; overflow-x:auto; flex:1; align-items:flex-start }
+  .kcol { min-width:250px; max-width:250px; background:#e6eaee; border-radius:10px; padding:8px; max-height:100%; overflow:auto }
+  .kcol.alvo { outline:2px dashed var(--accent) }
+  .kcol h4 { margin:2px 4px 8px; font-size:12px; display:flex; justify-content:space-between } .kcol h4 small { color:var(--muted); font-weight:400 }
+  .kcard { background:#fff; border-radius:8px; padding:8px 9px; margin-bottom:8px; border-left:4px solid #98a2b3; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.06); font-size:12px }
+  .kcard b { font-size:13px } .kcard .lin { display:flex; justify-content:space-between; color:var(--muted); margin-top:2px }
+  .kcard .acao { margin-top:6px; padding:4px 6px; background:#f1f8f6; border-radius:5px; color:var(--accent); font-weight:600 }
+  .kcard.e1_engajado{border-left-color:#12b76a} .kcard.e2_atencao{border-left-color:#f79009} .kcard.e3_em_risco{border-left-color:#f04438} .kcard.e4_inativo{border-left-color:#344054} .kcard.e5_encerrado{border-left-color:#d0d5dd}
+  .chip { display:inline-block; font-size:10.5px; padding:1px 6px; border-radius:99px; background:#f2f4f7; margin:3px 3px 0 0 } .chip.r{background:#fee4e2;color:#b42318} .chip.a{background:#fef0c7;color:#93370d} .chip.v{background:#d1fadf;color:#05603a}
+  .drawer { position:fixed; right:0; top:0; bottom:0; width:420px; background:#fff; box-shadow:-4px 0 18px rgba(0,0,0,.12); padding:16px; overflow:auto; display:none; z-index:5 } .drawer.on { display:block }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; place-items:center; z-index:6 } .modal.on { display:grid } .modal > div { background:#fff; border-radius:10px; padding:16px; width:380px }
   .passos { font-size:12px; color:var(--muted); margin:6px 0 0; padding-left:18px }
 </style>
 </head>
 <body>
 <header>
   <b>Bolt Med · Protótipo da jornada no WhatsApp</b>
-  <span class="muted">Banco real (Supabase, São Paulo) · WhatsApp simulado · números de teste 55000… · nada sai para a Meta</span>
+  <nav class="abas"><button data-aba="jornada" class="on">Jornada</button><button data-aba="kanban">Kanban do funil</button></nav>
+  <span class="muted">Banco real · WhatsApp simulado · números 55000…</span>
+  <span id="tokBox"><input id="tok" type="password" placeholder="token do protótipo" style="width:190px"><button class="btn sm" id="tokOk" style="margin:0">Salvar</button></span>
 </header>
-<main>
+<main id="vJornada">
   <!-- 1. SITE -->
   <section class="col">
     <h2>1 · Questionário do site boltsaude.com.br</h2>
@@ -102,9 +120,25 @@
     </div>
   </section>
 </main>
+<section id="vKanban" hidden>
+  <div class="kbar">
+    <b>Funil de pacientes</b>
+    <label style="margin:0">Agrupar por <select id="kGrupo"><option value="fase">Estágio de tratamento</option><option value="engajamento">Estágio de engajamento</option></select></label>
+    <label style="margin:0">Filtrar engajamento <select id="kFiltro"><option value="">Todos</option><option value="1_engajado">Engajado</option><option value="2_atencao">Atenção</option><option value="3_em_risco">Em risco</option><option value="4_inativo">Inativo</option></select></label>
+    <input id="kBusca" placeholder="Buscar nome" style="width:160px">
+    <button class="btn sec sm" id="kAtualizar">Atualizar</button>
+    <button class="btn sec sm" id="kSemear">Recriar pacientes de demonstração</button>
+  </div>
+  <div class="resumo" id="kResumo"></div>
+  <div class="board" id="board"></div>
+  <p class="muted">Arraste um card entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar; as demais mudanças vêm da jornada clínica (avaliação e decisão médica). O engajamento é calculado e não se arrasta.</p>
+</section>
+<aside class="drawer" id="drawer"></aside>
+<div class="modal" id="modal"><div><b id="mTitulo"></b><label>Motivo (vai para a auditoria)</label><textarea id="mMotivo" rows="3"></textarea><div id="mErro" class="erro"></div><button class="btn" id="mOk">Confirmar</button><button class="btn sec" id="mCancel">Cancelar</button></div></div>
 <script>
 const URL_FN = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/prototipo";
-const TOKEN = "684a380f77a9d5f419db5e0e90851275dc8b";
+let TOKEN = ""; try { TOKEN = localStorage.getItem("bolt_proto_token") || ""; } catch {}
+const URL_KANBAN = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/kanban";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
 const fmt = (s) => esc(s).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g, "<i>$1</i>");
@@ -112,8 +146,9 @@ let waId = localStorage.getItem("bolt_proto_wa") || ("55000" + String(Math.floor
 $("#tel").value = waId;
 let tarefaSel = null;
 
-async function api(body) {
-  const r = await fetch(URL_FN, { method: "POST", headers: { "Content-Type": "application/json", "x-prototipo-token": TOKEN }, body: JSON.stringify(body) });
+async function api(body, url = URL_FN) {
+  if (!TOKEN) { pedirToken(); throw new Error("Informe o token do protótipo no topo da página."); }
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-prototipo-token": TOKEN }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ erro: "resposta inválida" }));
   if (!r.ok) throw new Error(j.erro || r.status);
   return j;
@@ -266,8 +301,123 @@ async function abrir(t) {
   if ($("#bDev")) $("#bDev").onclick = async () => { await api({ acao: "devolver", paciente_id: t.paciente_id }); await carregarFila(); await carregarConversa(); $("#det").innerHTML = '<p class="muted">Conversa devolvida ao assistente.</p>'; };
 }
 
-carregarConversa().catch(() => {}); carregarFila(); carregarFicha();
-setInterval(() => { carregarFila(); }, 8000);
+
+// ---------- token ----------
+function pedirToken() { $("#tok").focus(); $("#tokBox").style.outline = "2px solid #b42318"; }
+$("#tokOk").onclick = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("bolt_proto_token", TOKEN); } catch {} $("#tokBox").style.outline = ""; carregarConversa().catch(() => {}); carregarFila(); carregarFicha(); };
+if (TOKEN) $("#tok").value = "••••••••";
+
+// ---------- abas ----------
+document.querySelectorAll(".abas button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll(".abas button").forEach((x) => x.classList.remove("on")); b.classList.add("on");
+  const k = b.dataset.aba === "kanban"; $("#vJornada").hidden = k; $("#vKanban").hidden = !k; $("#drawer").classList.remove("on");
+  if (k) carregarKanban();
+});
+
+// ---------- kanban ----------
+const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médica", "3_consulta": "Consulta agendada", "4_inicio": "Início (sem. 0–3)", "5_titulacao": "Titulação (sem. 4–15)", "6_resposta": "Resposta (sem. 16+)", "7_manutencao": "Manutenção", "8_pausado": "Pausado", "9_sem_farmaco": "Sem fármaco (estilo de vida)", "10_encerrado": "Encerrado" };
+const ENG = { "1_engajado": "Engajado", "2_atencao": "Atenção", "3_em_risco": "Em risco", "4_inativo": "Inativo", "5_encerrado": "Encerrado" };
+const FASE_ETAPA = { "4_inicio": "em_tratamento", "5_titulacao": "em_tratamento", "6_resposta": "em_tratamento", "7_manutencao": "manutencao", "8_pausado": "pausado", "10_encerrado": "encerrado" };
+const FARM = { tirzepatida: "Tirzepatida", semaglutida_2_4: "Semaglutida 2,4", liraglutida_3: "Liraglutida 3" };
+let cards = [], arrastando = null;
+
+function alertas(c) {
+  const a = [];
+  if (c.prioridade_max === "urgente") a.push(["r", "Urgência aberta"]);
+  if (c.sla_estourado) a.push(["r", "SLA estourado"]);
+  if (c.modo_conversa === "humano") a.push(["a", "Conversa com a equipe"]);
+  if (c.checkins_perdidos_28d > 0) a.push(["a", `${c.checkins_perdidos_28d} check-in(s) perdido(s)`]);
+  if (c.humor != null && c.humor <= 4) a.push(["a", `Humor ${c.humor}/10`]);
+  if (c.receita_vence_em && new Date(c.receita_vence_em) < new Date(Date.now() + 10 * 864e5)) a.push(["a", "Receita vence em ≤ 10 dias"]);
+  if (c.semanas_tratamento >= 12 && (c.perda_pct ?? 0) < 5 && c.etapa === "em_tratamento") a.push(["a", "Perda < 5% com ≥ 12 sem."]);
+  if ((c.perda_pct ?? 0) >= 10) a.push(["v", `Perda ${c.perda_pct}% (≥ 10%)`]);
+  if (c.eventos_30d > 0) a.push(["a", `${c.eventos_30d} evento(s) adverso(s) 30 d`]);
+  if (c.presencial_indicada) a.push(["a", "Presencial indicada"]);
+  if (!c.consentimentos_ok) a.push(["r", "Consentimento faltando"]);
+  return a;
+}
+function cardHTML(c) {
+  const prox = c.proximo ? c.proximo.split("|") : null;
+  return `<div class="kcard e${c.engajamento}" draggable="true" data-id="${c.id}">
+    <div style="display:flex;justify-content:space-between"><b>${esc(c.nome || "Sem nome")}</b><span class="muted">•••${esc(String(c.wa_id).slice(-4))}</span></div>
+    <div class="lin"><span>${esc(FASES[c.fase])}</span><span>${esc(ENG[c.engajamento])}</span></div>
+    <div class="lin"><span>${c.imc ? `IMC ${c.imc}` : "IMC —"}${c.farmaco ? ` · ${esc(FARM[c.farmaco] || c.farmaco)}` : ""}</span><span>${c.semanas_tratamento != null ? `sem. ${c.semanas_tratamento}` : ""}</span></div>
+    <div class="lin"><span>${c.peso_inicial ? `${c.peso_inicial} → ${c.peso_atual} kg` : ""}</span><span><b style="font-size:12px">${c.perda_pct > 0 ? `−${c.perda_pct}%` : ""}</b></span></div>
+    <div class="lin"><span>Resposta há ${c.dias_sem_resposta} d</span><span>Check-ins ${c.checkins_respondidos_28d}/${Number(c.checkins_respondidos_28d) + Number(c.checkins_perdidos_28d)}</span></div>
+    <div class="lin"><span>${c.tarefas_abertas > 0 ? `${c.tarefas_abertas} tarefa(s) · ${esc(c.prioridade_max)}` : "Sem tarefas"}</span><span>${c.pontos} pts</span></div>
+    ${prox ? `<div class="lin"><span>${esc(prox[0].replace("_", " "))}</span><span>${new Date(prox[1]).toLocaleDateString("pt-BR")}</span></div>` : ""}
+    <div>${alertas(c).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("")}</div>
+    <div class="acao">→ ${esc(c.proxima_acao)}</div></div>`;
+}
+async function carregarKanban() {
+  try { cards = (await api({ acao: "listar" }, URL_KANBAN)).cards || []; } catch (e) { $("#board").innerHTML = `<p class="erro">${esc(e.message)}</p>`; return; }
+  desenharKanban();
+}
+function desenharKanban() {
+  const grupo = $("#kGrupo").value, filtro = $("#kFiltro").value, busca = $("#kBusca").value.toLowerCase();
+  const lista = cards.filter((c) => (!filtro || c.engajamento === filtro) && (!busca || (c.nome || "").toLowerCase().includes(busca)));
+  const cols = grupo === "fase" ? FASES : ENG;
+  // resumo: matriz tratamento × engajamento
+  const ativos = cards.filter((c) => !["10_encerrado"].includes(c.fase));
+  $("#kResumo").innerHTML = `<span><b>${ativos.length}</b> pacientes ativos</span>` + Object.entries(ENG).filter(([k]) => k !== "5_encerrado").map(([k, v]) => `<span>${v}: <b>${ativos.filter((c) => c.engajamento === k).length}</b></span>`).join("")
+    + `<span>Urgências: <b>${cards.filter((c) => c.prioridade_max === "urgente").length}</b></span><span>Aguardando médico: <b>${cards.filter((c) => c.fase === "2_avaliacao_medica").length}</b></span>`;
+  $("#board").innerHTML = Object.entries(cols).map(([k, v]) => {
+    const cs = lista.filter((c) => c[grupo] === k);
+    return `<div class="kcol" data-col="${k}"><h4>${v} <small>${cs.length}</small></h4>${cs.map(cardHTML).join("")}</div>`;
+  }).join("");
+  document.querySelectorAll(".kcard").forEach((el) => {
+    el.onclick = () => abrirCard(cards.find((c) => c.id === el.dataset.id));
+    el.ondragstart = () => { arrastando = el.dataset.id; };
+  });
+  if (grupo === "fase") document.querySelectorAll(".kcol").forEach((col) => {
+    col.ondragover = (e) => { if (FASE_ETAPA[col.dataset.col]) { e.preventDefault(); col.classList.add("alvo"); } };
+    col.ondragleave = () => col.classList.remove("alvo");
+    col.ondrop = (e) => { e.preventDefault(); col.classList.remove("alvo"); const c = cards.find((x) => x.id === arrastando); if (c && c.fase !== col.dataset.col) pedirMovimento(c, FASE_ETAPA[col.dataset.col], FASES[col.dataset.col]); };
+  });
+}
+function pedirMovimento(c, para, rotulo) {
+  $("#mTitulo").textContent = `Mover ${c.nome} para "${rotulo}"`; $("#mMotivo").value = ""; $("#mErro").textContent = ""; $("#modal").classList.add("on");
+  $("#mOk").onclick = async () => {
+    try { await api({ acao: "mover", paciente_id: c.id, para, motivo: $("#mMotivo").value }, URL_KANBAN); $("#modal").classList.remove("on"); carregarKanban(); }
+    catch (e) { $("#mErro").textContent = e.message; }
+  };
+}
+$("#mCancel").onclick = () => $("#modal").classList.remove("on");
+function abrirCard(c) {
+  const linha = (k, v) => `<tr><td class="muted">${k}</td><td>${v ?? "—"}</td></tr>`;
+  $("#drawer").innerHTML = `<button class="btn sec sm" id="dFechar" style="float:right">Fechar</button><h2>${esc(c.nome)}</h2>
+    <div class="muted">${esc(FASES[c.fase])} · ${esc(ENG[c.engajamento])} · WhatsApp •••${esc(String(c.wa_id).slice(-4))}</div>
+    <div class="kcard e${c.engajamento}" style="margin-top:10px;cursor:default"><div class="acao">Próxima ação: ${esc(c.proxima_acao)}</div><div>${alertas(c).map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join("")}</div></div>
+    <h3>Tratamento</h3><table>
+      ${linha("Etapa", esc(c.etapa))}${linha("IMC inicial", c.imc)}${linha("Rota do motor", esc(c.rota))}${linha("Cenário", esc((c.cenarios || []).join(", ")))}
+      ${linha("Fármaco", esc(FARM[c.farmaco] || c.farmaco))}${linha("Semanas de tratamento", c.semanas_tratamento)}
+      ${linha("Peso", c.peso_inicial ? `${c.peso_inicial} → ${c.peso_atual} kg (${c.perda_pct > 0 ? "−" : ""}${Math.abs(c.perda_pct)}%)` : "—")}
+      ${linha("Receita vence em", c.receita_vence_em ? new Date(c.receita_vence_em).toLocaleDateString("pt-BR") : "—")}${linha("Médico responsável", esc(c.medico))}
+      ${linha("Eventos adversos (30 d)", c.eventos_30d)}${linha("Consentimentos", c.consentimentos_ok ? "LGPD e telessaúde ✓" : "faltando")}</table>
+    <h3>Engajamento</h3><table>
+      ${linha("Última resposta", `${c.dias_sem_resposta} dia(s) atrás`)}${linha("Check-ins (28 d)", `${c.checkins_respondidos_28d} respondidos, ${c.checkins_perdidos_28d} perdidos`)}
+      ${linha("Humor (última)", c.humor != null ? `${c.humor}/10` : "—")}${linha("Pontos", c.pontos)}${linha("Conversa", `${esc(c.estado_conversa)} · ${esc(c.modo_conversa)}`)}
+      ${linha("Última mensagem", esc((c.ultima_mensagem || "").slice(0, 120)))}${linha("Próximo contato", c.proximo ? `${esc(c.proximo.split("|")[0])} em ${new Date(c.proximo.split("|")[1]).toLocaleDateString("pt-BR")}` : "—")}
+      ${linha("Tarefas abertas", `${c.tarefas_abertas}${c.prioridade_max ? ` (${esc(c.prioridade_max)})` : ""}`)}</table>
+    <h3>Ações</h3>
+    <button class="btn" id="dReeng">Enviar reengajamento no WhatsApp</button>
+    ${String(c.wa_id).startsWith("55000") ? `<button class="btn sec" id="dCel">Abrir no celular simulado</button>` : ""}
+    <div class="row2"><button class="btn sec" id="dPausar">Pausar</button><button class="btn sec" id="dEncerrar">Encerrar</button></div>
+    <div id="dRes" class="erro"></div>`;
+  $("#drawer").classList.add("on");
+  $("#dFechar").onclick = () => $("#drawer").classList.remove("on");
+  $("#dReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_KANBAN); $("#dRes").style.color = "#067647"; $("#dRes").textContent = `Enviado (${r.via}). Tarefa de ligação criada para 48 h.`; carregarKanban(); } catch (e) { $("#dRes").textContent = e.message; } };
+  $("#dPausar").onclick = () => pedirMovimento(c, "pausado", "Pausado");
+  $("#dEncerrar").onclick = () => pedirMovimento(c, "encerrado", "Encerrado");
+  if ($("#dCel")) $("#dCel").onclick = () => { waId = String(c.wa_id); try { localStorage.setItem("bolt_proto_wa", waId); } catch {} $("#tel").value = waId; document.querySelector('.abas button[data-aba="jornada"]').click(); carregarConversa(); carregarFicha(); };
+}
+["kGrupo", "kFiltro"].forEach((id) => $("#" + id).onchange = desenharKanban);
+$("#kBusca").oninput = desenharKanban;
+$("#kAtualizar").onclick = carregarKanban;
+$("#kSemear").onclick = async () => { await api({ acao: "semear" }, URL_KANBAN).catch((e) => alertar(e)); carregarKanban(); };
+
+if (TOKEN) { carregarConversa().catch(() => {}); carregarFila(); carregarFicha(); } else pedirToken();
+setInterval(() => { if (!TOKEN) return; if (!$("#vKanban").hidden) carregarKanban(); else carregarFila(); }, 10000);
 </script>
 </body>
 </html>
