@@ -98,3 +98,5 @@ async function carregarFicha() {
     <tr><td>Agenda</td><td>${(j.seguimentos || []).filter((s) => s.status === "agendado").map((s) => `${esc(s.tipo)} ${new Date(s.agendado_para).toLocaleDateString("pt-BR")}`).join("<br>") || "—"}</td></tr></table>`;
 }
 
+
+$("#bClip").onclick = () => anexarNoCelular();

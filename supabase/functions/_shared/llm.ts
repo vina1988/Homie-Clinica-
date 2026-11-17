@@ -8,9 +8,11 @@
  */
 import type { Item } from "./questionarios.ts";
 
-const KEY = Deno.env.get("ANTHROPIC_API_KEY") ?? "";
-export const MODELO = Deno.env.get("LLM_MODELO") ?? "claude-haiku-5-5";
-export const LLM_ATIVO = !!KEY && Deno.env.get("LLM_HABILITADO") !== "false";
+// deno-lint-ignore no-explicit-any
+const env = (k: string): string | undefined => (globalThis as any).Deno?.env.get(k);
+const KEY = env("ANTHROPIC_API_KEY") ?? "";
+export const MODELO = env("LLM_MODELO") ?? "claude-haiku-5-5";
+export const LLM_ATIVO = !!KEY && env("LLM_HABILITADO") !== "false";
 
 async function chamar(system: string, user: string, maxTokens = 400): Promise<string | null> {
   if (!LLM_ATIVO) return null;
@@ -66,7 +68,7 @@ Responda SOMENTE JSON: {"intencao": "duvida_servico|duvida_tratamento|efeito_col
 }
 
 // ---------------- Seguimento: interpretação de respostas e riscos para o médico ----------------
-export const MODELO_CLINICO = Deno.env.get("LLM_MODELO_CLINICO") ?? "claude-sonnet-5-5";
+export const MODELO_CLINICO = env("LLM_MODELO_CLINICO") ?? "claude-sonnet-5-5";
 
 export interface AnaliseIA {
   resumo: string;
@@ -127,4 +129,19 @@ Responda SOMENTE com JSON: {"resumo": "", "sinais_no_texto": [{"trecho": "", "in
   // trava: os sinais por regra nunca somem
   const sinais = [...porRegras, ...(j.sinais_no_texto ?? []).filter((x) => !porRegras.some((p) => p.interpretacao === x.interpretacao))];
   return { ...base, ...j, sinais_no_texto: sinais, origem: "ia" };
+}
+
+// ---------------- Leitura de imagens e PDFs (exames, visor da balança) ----------------
+/** Lê um arquivo com o modelo de visão. Devolve JSON ou null (IA desligada / falha). Nunca decide conduta. */
+export async function lerArquivo<T>(base64: string, mime: string, instrucao: string, maxTokens = 1500): Promise<T | null> {
+  if (!LLM_ATIVO) return null;
+  const bloco = mime === "application/pdf"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } }
+    : { type: "image", source: { type: "base64", media_type: mime, data: base64 } };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: maxTokens, temperature: 0, messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
+  }).catch(() => null);
+  if (!r?.ok) return null;
+  return json<T>((await r.json()).content?.[0]?.text ?? null);
 }

@@ -17,6 +17,7 @@ export const MENU = {
     { id: "m:receita", titulo: "Receita e entrega", descricao: "Validade, renovação e pedido" },
     { id: "m:aprender", titulo: "Aprender", descricao: "Dicas da sua fase do tratamento" },
     { id: "m:evolucao", titulo: "Minha evolução", descricao: "Peso e marcos" },
+    { id: "m:arquivos", titulo: "Enviar exame ou foto", descricao: "Exames, foto da balança, fotos de progresso" },
     { id: "m:privacidade", titulo: "Dados e privacidade", descricao: "Termos, cópia ou exclusão dos dados" },
     { id: "humano", titulo: "Falar com a equipe", descricao: "Atendimento humano" },
   ],

@@ -214,3 +214,20 @@ test("FAQ: todas têm texto, categoria e palavras-chave; modelos preenchem vari�
   assert.equal(preencher("Olá, {nome}! Dose {dose}.", { nome: "Ana", dose: "5 mg" }), "Olá, Ana! Dose 5 mg.");
   assert.equal(preencher("Data {data}", {}), "Data {data}");
 });
+
+import { historicoDaTriagem, avaliarExame } from "../supabase/functions/_shared/prontuario.ts";
+test("Prontuário: triagem vira histórico estruturado com CID", () => {
+  const h = historicoDaTriagem({ peso_kg: 98, altura_cm: 165, comorbidades: ["dm2", "has"], ca_medular_tireoide_ou_nem2: false, usa_insulina_ou_sulfonilureia: true, bariatrica_ha_meses: 0, pancreatite_previa: true, auditc: [2, 1, 1], estilo: { atividade_min_semana: 60, resistido_vezes_semana: 0 } });
+  const d = (t: string) => h.filter((x) => x.tipo === t).map((x) => x.codigo ?? x.descricao);
+  assert.deepEqual(d("problema"), ["E11", "I10", "E66.9", "K85.9"]);
+  assert.ok(h.some((x) => x.tipo === "medicamento" && /hipoglicemia/.test(x.descricao)));
+  assert.ok(!h.some((x) => x.tipo === "cirurgia"));       // bariátrica 0 meses não entra
+  assert.ok(h.some((x) => x.tipo === "habito" && /AUDIT-C 4 \(uso de risco\)/.test(x.descricao)));
+});
+test("Prontuário: alertas de exame que mudam conduta", () => {
+  assert.match(avaliarExame("lipase", 250).alerta!, /pancreatite/);
+  assert.match(avaliarExame("hba1c", 6.8).alerta!, /diabetes/);
+  assert.equal(avaliarExame("tfg", 75).fora_faixa, false);
+  assert.match(avaliarExame("beta_hcg", 120).alerta!, /gravidez/);
+  assert.equal(avaliarExame(null, 3).alerta, null);
+});

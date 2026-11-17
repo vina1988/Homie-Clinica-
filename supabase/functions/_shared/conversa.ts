@@ -14,6 +14,7 @@ import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA } from "./faq.ts";
+import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
@@ -23,7 +24,7 @@ const TERMO_VERSAO = Deno.env.get("TERMOS_VERSAO") ?? "v0-rascunho";
 const LINK_TERMOS = Deno.env.get("LINK_TERMOS") ?? "https://boltsaude.com.br/termos";
 const LINK_QUESTIONARIO_SITE = Deno.env.get("LINK_QUESTIONARIO_SITE") ?? "https://boltsaude.com.br";
 
-type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number };
+type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string };
 
 // deno-lint-ignore no-explicit-any
 export async function processar(m: Record<string, any>, contato?: Record<string, any>) {
@@ -52,6 +53,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   const setEstado = (estado: string, contexto: Ctx = ctx, extra: Record<string, unknown> = {}) =>
     s.from("conversas").update({ estado, contexto, ...extra }).eq("id", conv.id);
   const criarTarefa = (t: Record<string, unknown>) => s.from("tarefas").insert({ paciente_id: pac.id, ...t }).select().single();
+
+  // 0) Arquivo recebido (exame, foto): guarda no prontuário antes de qualquer outra coisa
+  let arquivo: { id: string; paciente_id: string; caminho: string; mime: string; tipo: string; metadados: Record<string, unknown> } | null = null;
+  let midiaFalhou = false;
+  if (["image", "document"].includes(m.type)) {
+    const tipoArq = (conv.estado === "aguardando_arquivo" ? ctx.arquivo_tipo : m.type === "document" ? "exame" : "documento") as TipoArquivo;
+    arquivo = await salvarMidia(s, pac.id, m, tipoArq, ctx.angulo ? { angulo: ctx.angulo } : {});
+    midiaFalhou = !arquivo;
+  }
 
   // 1) Sinal de alerta — sempre primeiro, sem IA
   if (textoLivre) {
@@ -92,6 +102,68 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const r = await tratarMenu({ s, pac, conv, waId, id: idInterativo, enviar, iniciarQuestionario });
     if (r !== NAO_TRATADO) return;
   }
+  // Envio de exames e fotos (menu "Enviar exame ou foto" e botão após o check-in)
+  const ANGULOS = ["frente", "lado", "costas"];
+  const pedirArquivo = async (tipo: TipoArquivo, texto: string, angulo?: string) => {
+    await setEstado("aguardando_arquivo", { arquivo_tipo: tipo, angulo: angulo ?? null, estado_anterior: conv.estado === "aguardando_arquivo" ? ctx.estado_anterior : conv.estado });
+    return enviar(wa.botoes(waId, texto, [{ id: "arq:cancelar", titulo: "Agora não" }]), texto);
+  };
+  const voltarEstado = () => setEstado((ctx.estado_anterior as string) || "acompanhamento", {});
+  if (idInterativo === "m:arquivos") {
+    const t = "O que você quer enviar?";
+    return enviar(wa.botoes(waId, t, [{ id: "arq:exame", titulo: "Resultado de exame" }, { id: "arq:balanca", titulo: "Foto da balança" }, { id: "arq:fotos", titulo: "Fotos de progresso" }]), t);
+  }
+  if (idInterativo === "arq:exame") return pedirArquivo("exame", "Envie a foto ou o PDF do resultado. Pode mandar mais de um, um de cada vez. O médico confere os valores antes de entrarem no seu prontuário.");
+  if (idInterativo === "arq:balanca") return pedirArquivo("foto_balanca", "Suba na balança e envie uma foto do visor mostrando o número, de perto e sem reflexo. Isso confirma o peso do seu check-in.");
+  if (idInterativo === "arq:fotos" || idInterativo === "fotos:sim" || idInterativo === "fotos:nao") {
+    const { data: cons } = await s.from("consentimentos").select("aceito").eq("paciente_id", pac.id).eq("tipo", "fotos_progresso").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (idInterativo === "fotos:nao") {
+      await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "fotos_progresso", versao_termo: "fotos-v1", aceito: false, canal: "whatsapp", evidencia: { wa_message_id: m.id } });
+      return enviar(wa.texto(waId, "Tudo bem, sem fotos. Seu acompanhamento continua normalmente. Se mudar de ideia, é só voltar em *menu > Enviar exame ou foto*."), "fotos recusadas");
+    }
+    if (idInterativo === "fotos:sim") await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "fotos_progresso", versao_termo: "fotos-v1", aceito: true, canal: "whatsapp", evidencia: { wa_message_id: m.id } });
+    else if (!cons?.aceito) {
+      const t = "As fotos de progresso são *opcionais* e ajudam você e o médico a ver mudanças que a balança não mostra.\n\n• Ficam no seu prontuário, com acesso só da equipe que cuida de você.\n• *Não* são usadas em divulgação.\n• Você pode pedir para parar quando quiser.\n\nVocê autoriza guardar suas fotos de progresso?";
+      return enviar(wa.botoes(waId, t, [{ id: "fotos:sim", titulo: "Autorizo" }, { id: "fotos:nao", titulo: "Não autorizo" }]), t);
+    }
+    return pedirArquivo("foto_progresso", "Vamos tirar 3 fotos, sempre do mesmo jeito para comparar depois:\n• roupa justa (top/short ou roupa íntima)\n• fundo liso, boa luz, celular na altura do umbigo, a uns 2 metros\n• corpo inteiro, braços soltos\n\n*Foto 1 de 3: de frente.*", "frente");
+  }
+  if (idInterativo === "arq:cancelar") { await voltarEstado(); return enviar(wa.texto(waId, "Sem problema. Quando quiser, use *menu > Enviar exame ou foto*."), "arquivo cancelado"); }
+
+  // Arquivo recebido: responde de forma honesta sobre o que aconteceu com ele
+  if (midiaFalhou) {
+    await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: "Paciente enviou um arquivo que não pôde ser salvo (falha no download da Meta). Pedir reenvio." });
+    return enviar(wa.texto(waId, "Não consegui salvar o arquivo que você enviou. Pode tentar mandar de novo? Se continuar, a equipe vai te ajudar."), "falha arquivo");
+  }
+  if (arquivo) {
+    if (arquivo.tipo === "foto_progresso") {
+      const i = ANGULOS.indexOf(String(ctx.angulo ?? "frente"));
+      if (i >= 0 && i < ANGULOS.length - 1) return pedirArquivo("foto_progresso", `Recebi! *Foto ${i + 2} de 3: ${ANGULOS[i + 1] === "lado" ? "de lado" : "de costas"}.*`, ANGULOS[i + 1]);
+      await voltarEstado();
+      return enviar(wa.texto(waId, "Pronto, suas 3 fotos foram guardadas no seu prontuário. Daqui a um mês eu te lembro de tirar as próximas para comparar."), "fotos ok");
+    }
+    if (arquivo.tipo === "foto_balanca") {
+      await voltarEstado();
+      const v = await verificarBalanca(s, arquivo);
+      if (v.status === "diverge") await criarTarefa({ tipo: "retorno", prioridade: "normal", sla_ate: horasDepois(48), descricao: `Peso da foto da balança (${v.lido_kg} kg) diferente do informado (${v.informado_kg} kg).` });
+      const msg = v.status === "confere" ? `Foto recebida: a balança mostra ${String(v.lido_kg).replace(".", ",")} kg, igual ao seu check-in. Peso confirmado ✓`
+        : v.status === "diverge" ? `Foto recebida. Li ${String(v.lido_kg).replace(".", ",")} kg na balança, diferente do peso do check-in (${String(v.informado_kg).replace(".", ",")} kg). Vou considerar o da foto e avisar a equipe.`
+        : v.status === "sem_peso_informado" ? "Foto recebida. Faça o check-in para registrarmos o peso junto com ela (digite *check-in*)."
+        : v.status === "ilegivel" ? "Recebi a foto, mas não consegui ler o visor. Se puder, tire outra mais de perto e sem reflexo."
+        : "Foto da balança recebida e guardada. A equipe confere o peso.";
+      return enviar(wa.texto(waId, msg), msg);
+    }
+    if (arquivo.tipo === "exame") {
+      const r = await extrairExames(s, arquivo).catch(() => ({ extraidos: 0, alertas: [] as string[] }));
+      const alertas = (r as { alertas?: string[] }).alertas ?? [];
+      await criarTarefa({ tipo: "retorno", prioridade: alertas.length ? "alta" : "normal", sla_ate: horasDepois(alertas.length ? 12 : 72), descricao: `Exame recebido: conferir ${r.extraidos ? `${r.extraidos} valor(es) extraído(s) pela IA` : "e lançar os valores"}.${alertas.length ? " Alertas: " + alertas.join("; ") : ""}` });
+      if (conv.estado === "aguardando_arquivo") await setEstado("aguardando_arquivo", ctx); // aceita mais de um laudo
+      return enviar(wa.botoes(waId, "Exame recebido e anexado ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?", [{ id: "arq:cancelar", titulo: "Era só esse" }]), "exame recebido");
+    }
+    await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente enviou um arquivo (foto/documento). Classificar no prontuário." });
+    return enviar(wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
+  }
+
   if (idInterativo?.startsWith("faq:ok:")) {
     await s.from("respostas_usos").insert({ resposta_id: idInterativo.slice(7), paciente_id: pac.id, canal: "bot", util: true });
     return enviar(wa.texto(waId, "Que bom que ajudou! Se precisar, digite *menu* ou *equipe*."), "faq útil");
@@ -204,6 +276,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
     if (qid === "triagem_inicial") {
       const reg = await registrarAvaliacaoInicial(s, pac.id, respostaId!, respostas);
+      await popularHistorico(s, pac.id, respostas).catch((e) => console.error("historico", e));
       await setEstado("aguardando_medico", {});
       return enviar(wa.texto(waId, reg.msg), reg.msg);
     }
@@ -262,8 +335,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       await setEstado("acompanhamento", {});
       const msg = rr.rota === "urgencia"
         ? "Obrigado. O que você relatou precisa de avaliação agora: não aplique a próxima dose e aguarde o contato da equipe, que já foi acionada. Se piorar, procure o pronto-socorro ou ligue 192."
-        : `Check-in registrado! ${rr.perda_pct > 0 ? `Você já reduziu ${rr.perda_pct}% do peso inicial. ` : ""}${rr.acoes.some((a) => a.codigo.startsWith("EA_")) ? "A equipe vai olhar os sintomas que você relatou. " : ""}Lembre: proteína em todas as refeições e treino de força 2 a 3 vezes por semana ajudam a preservar a massa muscular.`;
-      return enviar(wa.texto(waId, msg), msg);
+        : `Check-in registrado! ${rr.perda_pct > 0 ? `Você já reduziu ${rr.perda_pct}% do peso inicial. ` : ""}${rr.acoes.some((a) => a.codigo.startsWith("EA_")) ? "A equipe vai olhar os sintomas que você relatou. " : ""}Lembre: proteína em todas as refeições e treino de força 2 a 3 vezes por semana ajudam a preservar a massa muscular.\n\nSe puder, envie uma foto do visor da balança para confirmar o peso.`;
+      if (rr.rota === "urgencia") return enviar(wa.texto(waId, msg), msg);
+      return enviar(wa.botoes(waId, msg, [{ id: "arq:balanca", titulo: "Foto da balança" }, { id: "menu", titulo: "Menu" }]), msg);
     }
   }
 
@@ -273,7 +347,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       await criarTarefa({ tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Paciente pediu atendimento presencial (Lei 14.510/2022, art. 26-A, III): "${textoLivre.slice(0, 200)}"` });
       return enviar(wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");
     }
-    if (!textoLivre && ["image", "document", "audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Recebi seu arquivo. Ele vai para o seu prontuário e a equipe será avisada."), "anexo");
+    if (!textoLivre && ["audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Ainda não consigo receber áudio ou vídeo por aqui. Pode escrever? Se preferir, digite *equipe*."), "audio/video");
     if (!textoLivre) return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
     const faqs = await faqsAprovadas(s);

@@ -109,6 +109,15 @@
   .st-aprovado { color:var(--ok); font-weight:600 } .st-rascunho { color:var(--alta) } .st-arquivado { color:var(--muted) }
   .picker { position:relative } .picker .pop { position:absolute; bottom:40px; left:0; width:520px; max-height:360px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.14); z-index:8; padding:8px }
   .picker .pop .op { padding:7px 8px; border-radius:7px; cursor:pointer } .picker .pop .op:hover { background:var(--accent2) } .picker .pop .op small { display:block; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  .hist-grupo { margin-bottom:10px } .hist-grupo h4 { margin:8px 0 4px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em }
+  .hist-item { display:flex; gap:8px; align-items:center; padding:5px 8px; border:1px solid var(--line); border-radius:7px; margin:3px 0; font-size:12.5px; background:#fff }
+  .hist-item.resolvido, .hist-item.refutado { opacity:.55 } .hist-item .cod { font-family:ui-monospace,monospace; font-size:11px; color:var(--muted) } .hist-item .acoes { margin-left:auto; display:flex; gap:4px }
+  .hist-item.alergia, .hist-item.antecedente_familiar { border-left:3px solid #d92d20 }
+  .exp { background:#fffaeb; border:1px solid #fedf89; border-radius:8px; padding:8px; margin:6px 0 } .exp input { width:90px }
+  .fotos-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px } .foto-par { display:grid; grid-template-columns:1fr 1fr; gap:6px }
+  .foto-par figure { margin:0; background:#f2f4f7; border-radius:8px; overflow:hidden; text-align:center } .foto-par img { width:100%; height:260px; object-fit:cover; display:block } .foto-par figcaption { font-size:11px; padding:4px; color:var(--muted) }
+  .thumbs { display:flex; gap:8px; flex-wrap:wrap } .thumbs a { display:block; width:110px; font-size:11px; color:var(--muted); text-decoration:none } .thumbs img { width:110px; height:110px; object-fit:cover; border-radius:6px; display:block; background:#f2f4f7 }
+  .pdf { width:110px; height:110px; border-radius:6px; background:#fef3f2; display:grid; place-items:center; color:#b42318; font-weight:700 }
   kbd { font-size:10.5px; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px; padding:0 4px; color:var(--muted); background:#fff }
 </style>
 </head>
@@ -214,7 +223,7 @@
 
 <script>
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
-const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento";
+const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("bolt_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -508,7 +517,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -524,6 +533,10 @@ async function abrirFicha(pid) {
       alvo.innerHTML = `<div class="card"><h2>Peso, dose e sintomas por semana</h2>${grafico(s, { largura: lg })}</div>
         <div class="card" style="margin-top:12px"><h2>Humor (0–10)</h2>${graficoHumor(s, lg)}</div>
         <div style="margin-top:12px">${tabelaSemanal(s)}</div>`;
+    } else if (fichaAba === "prontuario") {
+      await renderProntuario(alvo, c);
+    } else if (fichaAba === "fotos") {
+      await renderFotos(alvo, c);
     } else if (fichaAba === "conversa") {
       const m = await api({ acao: "mensagens", paciente_id: c.id }, URL_K);
       const dentro = m.conversa?.ultima_entrada_em && Date.now() - new Date(m.conversa.ultima_entrada_em) < 23.5 * 36e5;
@@ -687,6 +700,77 @@ function montarPicker(alvo, input, c) {
 }
 const preencherTxt = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (v[k] ? v[k] : m));
 
+
+// ---------- PRONTUÁRIO (histórico estruturado, exames, arquivos, atendimentos) ----------
+const TIPOS_HIST = { problema: "Problemas de saúde", alergia: "Alergias", medicamento: "Medicamentos em uso", antecedente_familiar: "Antecedentes familiares", cirurgia: "Cirurgias", gineco: "Gineco-obstétrico", habito: "Hábitos" };
+const TIPOS_ARQ = { exame: "Exames", foto_balanca: "Fotos da balança", foto_progresso: "Fotos de progresso", documento: "Outros documentos" };
+async function enviarArquivo(file, paciente_id, tipo, extra = {}) {
+  const mime = file.type === "image/jpg" ? "image/jpeg" : file.type;
+  const u = await api({ acao: "upload_url", paciente_id, tipo, mime }, URL_P);
+  const r = await fetch(u.url, { method: "PUT", headers: { "Content-Type": mime }, body: file });
+  if (!r.ok) throw new Error("Falha ao enviar o arquivo (" + r.status + ")");
+  return { caminho: u.caminho, mime, bytes: file.size, ...extra };
+}
+function seletorArquivo(cb, accept = "image/jpeg,image/png,image/webp,application/pdf") {
+  const i = document.createElement("input"); i.type = "file"; i.accept = accept; i.onchange = () => i.files[0] && cb(i.files[0]); i.click();
+}
+async function renderProntuario(alvo, c) {
+  const j = await api({ acao: "ficha", paciente_id: c.id }, URL_P);
+  const hist = j.historico || [], ex = j.exames || [], arq = j.arquivos || [], at = j.atendimentos || [], cat = j.catalogo || {};
+  const pend = ex.filter((e) => e.status === "pendente_revisao"), conf = ex.filter((e) => e.status === "confirmado");
+  alvo.innerHTML = `<div class="duas">
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Histórico de saúde</h2><span class="muted">${hist.filter((h) => h.fonte === "triagem").length} itens vieram da triagem</span></div>
+      ${Object.entries(TIPOS_HIST).map(([t, rot]) => { const l = hist.filter((h) => h.tipo === t); return `<div class="hist-grupo"><h4>${rot}</h4>${l.map((h) => `<div class="hist-item ${h.status} ${t}"><span>${esc(h.descricao)}</span>${h.codigo ? `<span class="cod">${esc(h.codigo)}</span>` : ""}<span class="tag">${esc(h.fonte)}</span>${h.status !== "ativo" ? `<span class="tag">${esc(h.status)}</span>` : ""}
+        <span class="acoes">${h.status === "ativo" ? `<button class="btn sec sm" data-hst="${h.id}" data-st="resolvido">Resolvido</button><button class="btn sec sm" data-hst="${h.id}" data-st="refutado" title="Informação incorreta">Refutar</button>` : `<button class="btn sec sm" data-hst="${h.id}" data-st="ativo">Reativar</button>`}</span></div>`).join("") || '<div class="muted" style="font-size:12px">Nada registrado.</div>'}</div>`; }).join("")}
+      <h3>Adicionar</h3><div class="row2"><select id="hTipo">${Object.entries(TIPOS_HIST).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><input id="hCod" placeholder="CID-10 (opcional)"></div>
+      <input id="hDesc" style="width:100%;margin-top:6px" placeholder="Descrição (ex.: Hipotireoidismo; Levotiroxina 50 mcg/dia)"><button class="btn w" id="hAdd">Adicionar ao histórico</button><div id="hRes" class="erro"></div>
+    </div>
+    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Exames</h2><button class="btn sm" id="exUp">Enviar laudo (foto/PDF)</button></div>
+      <div class="muted">${j.ia_ativa ? "A IA extrai os valores do laudo; nada entra no prontuário sem conferência." : "IA desligada: lance os valores do laudo manualmente."}</div>
+      ${pend.length ? `<h3 style="color:var(--alta)">A conferir (${pend.length})</h3>${pend.map((e) => `<div class="exp" data-ex="${e.id}"><b>${esc(e.exame)}</b> ${e.referencia ? `<span class="muted">ref. ${esc(e.referencia)}</span>` : ""}<div style="display:flex;gap:6px;align-items:center;margin-top:4px">
+          <input value="${e.valor ?? ""}" data-v> <span>${esc(e.unidade || "")}</span><span class="muted">${e.data_coleta ? dataBR(e.data_coleta) : ""}</span>${e.alerta ? `<span class="chip r">${esc(e.alerta)}</span>` : ""}
+          <span style="margin-left:auto"><button class="btn sm" data-conf="confirmado">Confirmar</button> <button class="btn sec sm" data-conf="descartado">Descartar</button></span></div></div>`).join("")}` : ""}
+      <table class="lista" style="margin-top:8px"><tr><th>Exame</th><th class="num">Valor</th><th>Data</th><th>Situação</th></tr>${conf.map((e) => `<tr style="cursor:default"><td>${esc(e.exame)}${e.origem === "ia" ? ' <span class="tag">IA conferida</span>' : ""}</td><td class="num ${e.fora_faixa ? "pos" : ""}">${e.valor ?? "—"} ${esc(e.unidade || "")}</td><td>${e.data_coleta ? dataBR(e.data_coleta) : "—"}</td><td>${e.alerta ? `<span class="chip r">${esc(e.alerta)}</span>` : e.fora_faixa ? '<span class="chip a">fora da faixa</span>' : '<span class="muted">normal</span>'}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">Nenhum exame confirmado.</td></tr>'}</table>
+      <h3>Lançar manualmente</h3><div class="grid-dec"><select id="exCod">${Object.entries(cat).map(([k, v]) => `<option value="${k}">${esc(v.nome)}</option>`).join("")}</select><input id="exVal" placeholder="valor"><input id="exData" type="date"></div>
+      <button class="btn sec w" id="exAdd">Lançar exame</button><div id="exRes" class="erro"></div>
+    </div></div>
+    <div class="duas" style="margin-top:14px">
+      <div class="card"><h2>Atendimentos assinados</h2>${at.map((a) => `<div class="flag"><b>${dataBR(a.assinado_em || a.created_at)}</b> · ${esc(a.modalidade)} · ${esc(a.profissionais?.nome || "")}<div>${esc(a.conduta || "")}</div>${a.cid10?.length ? `<div class="muted">CID: ${esc(a.cid10.join(", "))}</div>` : ""}</div>`).join("") || '<div class="muted">Nenhum atendimento.</div>'}
+        <p class="refs">Atendimentos assinados não podem ser alterados nem excluídos; correções são feitas por novo registro.</p></div>
+      <div class="card"><h2>Arquivos</h2>${Object.entries(TIPOS_ARQ).map(([t, rot]) => { const l = arq.filter((a) => a.tipo === t); return l.length ? `<h3>${rot} (${l.length})</h3><div class="thumbs">${l.slice(0, 12).map((a) => `<a href="${a.url}" target="_blank" rel="noopener">${a.mime === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img src="${a.url}" alt="">`}${dataBR(a.created_at)}${a.metadados?.angulo ? " · " + esc(a.metadados.angulo) : ""}${a.metadados?.verificacao ? " · " + esc(a.metadados.verificacao.status) : ""}</a>`).join("")}</div>` : ""; }).join("") || '<div class="muted">Nenhum arquivo.</div>'}
+        <button class="btn sec w" id="arqUp">Anexar documento</button>
+        <h3 style="margin-top:18px">Pedido do titular (LGPD)</h3><p class="refs">O prontuário é conservado por no mínimo 20 anos (Lei 13.787/2018) e não pode ser apagado; a pedido do titular, o tratamento é encerrado, as mensagens param e o consentimento de comunicação é revogado (LGPD art. 16, I e art. 18).</p>
+        <button class="btn sec w" id="lgpd">Registrar pedido de exclusão / oposição</button></div>
+    </div>`;
+  const recarregar = () => renderProntuario(alvo, c);
+  $$("[data-hst]").forEach((b) => (b.onclick = async () => { const h = hist.find((x) => x.id === b.dataset.hst); await api({ acao: "historico_salvar", id: h.id, paciente_id: c.id, tipo: h.tipo, descricao: h.descricao, codigo: h.codigo, status: b.dataset.st }, URL_P); recarregar(); }));
+  $("#hAdd").onclick = async () => { try { await api({ acao: "historico_salvar", paciente_id: c.id, tipo: $("#hTipo").value, descricao: $("#hDesc").value.trim(), codigo: $("#hCod").value.trim() }, URL_P); recarregar(); } catch (e) { $("#hRes").textContent = e.message; } };
+  $$(".exp").forEach((d) => d.querySelectorAll("[data-conf]").forEach((b) => (b.onclick = async () => { const e = pend.find((x) => x.id === d.dataset.ex); await api({ acao: "exame_salvar", id: e.id, paciente_id: c.id, codigo: e.codigo, exame: e.exame, valor: d.querySelector("[data-v]").value, unidade: e.unidade, referencia: e.referencia, data_coleta: e.data_coleta, status: b.dataset.conf }, URL_P); recarregar(); })));
+  $("#exAdd").onclick = async () => { try { await api({ acao: "exame_salvar", paciente_id: c.id, codigo: $("#exCod").value, valor: $("#exVal").value, data_coleta: $("#exData").value || null }, URL_P); recarregar(); } catch (e) { $("#exRes").textContent = e.message; } };
+  $("#exUp").onclick = () => seletorArquivo(async (file) => { $("#exUp").textContent = "Enviando…"; try { const a = await enviarArquivo(file, c.id, "exame"); const r = await api({ acao: "arquivo_registrar", paciente_id: c.id, tipo: "exame", ...a }, URL_P); alert(r.resultado?.extraidos ? `${r.resultado.extraidos} valor(es) extraído(s) para conferência.` : `Laudo anexado. ${r.resultado?.motivo || ""}`); } catch (e) { alert(e.message); } recarregar(); });
+  $("#arqUp").onclick = () => seletorArquivo(async (file) => { try { const a = await enviarArquivo(file, c.id, "documento"); await api({ acao: "arquivo_registrar", paciente_id: c.id, tipo: "documento", ...a }, URL_P); } catch (e) { alert(e.message); } recarregar(); });
+  $("#lgpd").onclick = () => { $("#mTitulo").textContent = `Pedido do titular — ${c.nome}`; $("#mMotivo").value = ""; $("#mErro").textContent = ""; $("#modal").classList.add("on");
+    $("#mOk").onclick = async () => { try { await api({ acao: "bloquear", paciente_id: c.id, motivo: $("#mMotivo").value }, URL_P); $("#modal").classList.remove("on"); await carregar(); abrirFicha(c.id); } catch (e) { $("#mErro").textContent = e.message; } }; };
+}
+
+// ---------- FOTOS DE PROGRESSO (comparação) ----------
+async function renderFotos(alvo, c) {
+  const [j, pj, sr] = await Promise.all([api({ acao: "ficha", paciente_id: c.id }, URL_P), api({ acao: "paciente", paciente_id: c.id }), api({ acao: "serie", paciente_id: c.id }, URL_K).catch(() => ({ pesos: [] }))]);
+  const cons = (pj.consentimentos || []).filter((x) => x.tipo === "fotos_progresso").sort((a, b) => new Date(b.created_at) - new Date(a.created_at))[0];
+  const fotos = (j.arquivos || []).filter((a) => a.tipo === "foto_progresso"), bal = (j.arquivos || []).filter((a) => a.tipo === "foto_balanca");
+  const pesoEm = (t) => { const p = (sr.pesos || []).reduce((m, x) => (Math.abs(new Date(x.t) - new Date(t)) < Math.abs(new Date(m?.t || 0) - new Date(t)) ? x : m), null); return p && Math.abs(new Date(p.t) - new Date(t)) < 10 * 864e5 ? `${p.v} kg` : "peso —"; };
+  const par = (ang) => { const l = fotos.filter((f) => (f.metadados?.angulo || "frente") === ang).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); if (!l.length) return `<div class="vazio">Sem foto ${ang === "lado" ? "de lado" : "de " + ang}</div>`;
+    const fig = (f, rot) => `<figure><img src="${f.url}" alt=""><figcaption>${rot} · ${dataBR(f.created_at)} · ${pesoEm(f.created_at)}</figcaption></figure>`;
+    return `<div class="foto-par">${fig(l[0], "Primeira")}${l.length > 1 ? fig(l.at(-1), "Mais recente") : '<figure><div class="vazio" style="height:260px">aguardando a próxima</div></figure>'}</div>`; };
+  alvo.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Fotos de progresso</h2>
+      <span>${cons ? (cons.aceito ? `<span class="okmsg" style="display:inline">Consentimento específico ✓ (${dataBR(cons.created_at)})</span>` : '<span class="erro" style="display:inline">Paciente não autorizou fotos</span>') : '<span class="muted">Consentimento ainda não pedido (o paciente autoriza pelo WhatsApp)</span>'}</span></div>
+    <p class="refs">Uso exclusivo no cuidado. Não usar em divulgação. Acesso registrado na auditoria.</p>
+    ${cons?.aceito ? `<div class="fotos-grid">${["frente", "lado", "costas"].map((a) => `<div><h3 style="margin-top:0">${a === "lado" ? "De lado" : "De " + a}</h3>${par(a)}</div>`).join("")}</div>` : ""}
+    ${cons?.aceito ? `<div style="margin-top:10px"><select id="fAng"><option value="frente">Frente</option><option value="lado">Lado</option><option value="costas">Costas</option></select> <button class="btn sec sm" id="fUp">Anexar foto (consulta presencial)</button></div>` : ""}</div>
+    <div class="card" style="margin-top:12px"><h2>Fotos da balança (verificação do peso)</h2>${bal.length ? `<div class="thumbs">${bal.map((a) => { const v = a.metadados?.verificacao || {}; return `<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="">${dataBR(a.created_at)} · <b style="color:${v.status === "confere" ? "#067647" : v.status === "diverge" ? "#c0261b" : "#667085"}">${esc(v.status || "—")}</b>${v.lido_kg ? ` · lido ${v.lido_kg} kg` : ""}${v.informado_kg ? ` · informado ${v.informado_kg} kg` : ""}</a>`; }).join("")}</div>` : '<div class="muted">Nenhuma foto da balança. O paciente pode enviar após o check-in.</div>'}</div>`;
+  if ($("#fUp")) $("#fUp").onclick = () => seletorArquivo(async (file) => { try { const a = await enviarArquivo(file, c.id, "foto_progresso"); await api({ acao: "arquivo_registrar", paciente_id: c.id, tipo: "foto_progresso", angulo: $("#fAng").value, ...a }, URL_P); } catch (e) { alert(e.message); } renderFotos(alvo, c); }, "image/jpeg,image/png,image/webp");
+}
+
 // ---------- KANBAN ----------
 let kGrupo = "fase", arrastando = null;
 function cardHTML(c) {
@@ -743,6 +827,18 @@ $("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.
 let waId = (() => { try { return localStorage.getItem("bolt_proto_wa"); } catch { return null; } })() || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
 $("#tel").value = waId;
 async function carregarFila() { await carregar(); }
+function anexarNoCelular() {
+  seletorArquivo(async (file) => {
+    try {
+      const pj = await api({ acao: "paciente", wa_id: waId }); if (!pj.paciente) throw new Error("Envie o questionário do site primeiro.");
+      const conv = await api({ acao: "conversa", wa_id: waId });
+      const tipo = conv.conversa?.estado === "aguardando_arquivo" ? (conv.conversa?.contexto?.arquivo_tipo || "documento") : (file.type === "application/pdf" ? "exame" : "documento");
+      const a = await enviarArquivo(file, pj.paciente.id, tipo);
+      await api({ acao: "mensagem", wa_id: waId, midia: { caminho: a.caminho, mime: a.mime } });
+    } catch (e) { alertar(e); }
+    await carregarConversa(); await carregar();
+  });
+}
 {{SIM_JS}}
 {{DEC_JS}}
 

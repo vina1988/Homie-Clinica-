@@ -5,7 +5,7 @@
  *
  * POST { acao, ... }
  *  site        { telefone, nome, respostas, consentimentos? } → mesmo caminho da função intake-site
- *  mensagem    { wa_id, texto? | id? }                          → mesmo núcleo do webhook; devolve o que o "WhatsApp" mostraria
+ *  mensagem    { wa_id, texto? | id? | midia? {caminho, mime} }                          → mesmo núcleo do webhook; devolve o que o "WhatsApp" mostraria
  *  conversa    { wa_id }                                        → histórico com botões e listas
  *  fila        {}                                               → fila clínica + detalhes da avaliação
  *  decidir     { avaliacao_id, tarefa_id, decisao, concordancia, justificativa?, receita? } → como "Médico Protótipo"
@@ -56,7 +56,8 @@ Deno.serve(async (req) => {
       case "mensagem": {
         if (!teste(b.wa_id)) return json({ erro: "número de teste inválido" }, 400);
         const m: Record<string, unknown> = { from: b.wa_id, id: `proto-${crypto.randomUUID()}`, timestamp: String(Math.floor(Date.now() / 1000)) };
-        if (b.id) Object.assign(m, { type: "interactive", interactive: { type: "button_reply", button_reply: { id: b.id, title: b.titulo ?? b.id } } });
+        if (b.midia?.caminho) Object.assign(m, { type: b.midia.mime === "application/pdf" ? "document" : "image", _storage_path: b.midia.caminho, _mime: b.midia.mime, [b.midia.mime === "application/pdf" ? "document" : "image"]: { mime_type: b.midia.mime } });
+        else if (b.id) Object.assign(m, { type: "interactive", interactive: { type: "button_reply", button_reply: { id: b.id, title: b.titulo ?? b.id } } });
         else Object.assign(m, { type: "text", text: { body: String(b.texto ?? "") } });
         await processar(m, { profile: { name: b.nome ?? "Paciente teste" } });
         return json({ whatsapp: wa.caixaSaida });
@@ -64,7 +65,7 @@ Deno.serve(async (req) => {
       case "conversa": {
         const { data: pac } = await s.from("pacientes").select("id").eq("wa_id", b.wa_id).maybeSingle();
         if (!pac) return json({ mensagens: [] });
-        const { data: conv } = await s.from("conversas").select("id, estado, modo").eq("paciente_id", pac.id).single();
+        const { data: conv } = await s.from("conversas").select("id, estado, modo, contexto").eq("paciente_id", pac.id).single();
         const { data: msgs } = await s.from("mensagens").select("direcao, autor, conteudo, payload, created_at").eq("conversa_id", conv!.id).order("created_at").limit(300);
         return json({ conversa: conv, mensagens: msgs });
       }

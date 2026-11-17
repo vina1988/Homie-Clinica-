@@ -61,3 +61,13 @@ Transcritas e implementadas: R1 a R12, R17, R28, R30, R31, R32. **Pendentes de t
 - Conduta diferente da sugerida exige justificativa (validada na função e por trigger no banco). Indicador de concordância em `clinica.v_concordancia_motor`.
 - Mudança de dose gera receita em rascunho: a assinatura continua na plataforma de prescrição com ICP-Brasil.
 - Limiares e regras de titulação são propostas técnicas e precisam de validação da direção clínica antes do lançamento.
+
+
+## Prontuário, arquivos e fotos (v0.7)
+- Guarda: Lei 13.787/2018, art. 6º (mínimo de 20 anos) — triggers impedem excluir paciente e registros clínicos (exceto números de teste 55000…). Correções por novo registro ou exclusão lógica.
+- Pedido do titular (LGPD art. 18): `clinica.bloquear_tratamento()` encerra o tratamento, cancela mensagens e revoga o consentimento de comunicação; o prontuário é conservado (LGPD art. 16, I).
+- Arquivos em bucket privado `prontuario`; acesso por links assinados de 10 minutos; cada abertura de prontuário é registrada na auditoria.
+- Fotos de progresso: consentimento específico (`fotos_progresso`), separado do termo geral; uso exclusivo no cuidado; nunca em divulgação sem nova avaliação jurídica (publicidade médica).
+- Exames extraídos por IA entram como "pendente de conferência" e só valem após confirmação de um profissional.
+- Peso por foto do corpo: não adotado (erro de ~8% na estimativa de IMC contra variação clínica de ~1%/semana). Foto da balança: leitura do visor para verificar o peso informado.
+- Pendente de lançamento: assinatura ICP-Brasil dos atendimentos (fornecedor de certificado em nuvem) e validação jurídica do modelo de prontuário eletrônico.
