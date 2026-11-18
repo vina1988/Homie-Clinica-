@@ -289,3 +289,20 @@ test("Receita: pacote da plataforma do CFM com campos livres", () => {
   assert.equal(v("Quantidade"), "1 caneta");
   assert.equal(montarItem("mounjaro_7_5", 7.5, 8).apresentacao.concentracao, "7,5 mg/dose");
 });
+
+test("Quiz real da Bolt (18/11/2026, anonimizado): texto livre sobre pâncreas vai para revisão e IMC 29,5 sem comorbidade não é elegível", async () => {
+  const { mapearSite } = await import("../supabase/functions/_shared/mapa-site.ts");
+  const m = mapearSite({ offer: "semaglutida-nacional", purchase_status: "approved", q_age_range: "age_18_74", q_height_cm: "182", q_weight_kg: "97,8",
+    q_biological_sex: "male", q_diagnosed_conditions: '["none"]', q_digestive_history: '["none"]', q_glp1_history: "never", q_diabetes_medication: "no",
+    q_digestive_details: "pancrea solto", q_br_alertas: "Nenhum", q_glp1_allergy: "no", q_medication_list: "Magnésio" });
+  assert.deepEqual(Object.keys(m.bloqueados), ["offer"]);
+  assert.equal(m.comerciais.purchase_status, "approved");
+  assert.equal(m.respostas.peso_kg, 97.8);
+  assert.equal(m.respostas.altura_cm, 182);
+  assert.deepEqual(m.respostas.comorbidades, []);
+  assert.equal(m.revisar.length, 1);
+  assert.ok(m.revisar[0].grave);
+  assert.equal(m.respostas.pancreatite_previa, undefined);
+  const r = avaliarInicial({ ...m.respostas, idade: 40 } as never);
+  assert.equal(r.rota, "nao_elegivel");
+});

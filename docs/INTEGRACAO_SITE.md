@@ -44,6 +44,10 @@ Cada parceiro tem o seu segredo, guardado na variável indicada em `clinica.cana
 ## Origem do paciente
 A origem é gravada na primeira entrada (`pacientes.canal`, `codigo_encaminhamento` = `lead_id`). Se o telefone já for paciente da Homie, a origem original é mantida e o novo encaminhamento fica na auditoria.
 
+## Alternativa: planilha do Google
+
+Se o parceiro grava o quiz numa planilha do Google, o script `integracoes/google-sheets-para-homie.gs` envia cada linha nova para esta mesma função, assinada. O de-para das colunas `q_*` do quiz da Bolt (recebidas em 18/11/2026) está em `mapa-site.ts`. A planilha precisa ter colunas de consentimento (`consent_lgpd_saude`, `consent_whatsapp`, `consent_telessaude`, `consent_ia`, `consent_versao`, `consent_aceito_em`), senão nenhuma linha é enviada.
+
 ## Campos do questionário
 A lista de nomes aceitos para a Bolt Med está em `supabase/functions/_shared/mapa-site.ts` e é **provisória** até recebermos o schema real. Campos não mapeados são guardados, não descartados. Tudo o que o parceiro não coletar e o motor exigir é perguntado no WhatsApp.
 

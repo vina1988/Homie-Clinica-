@@ -5,6 +5,7 @@ import { mapearSite } from "./mapa-site.ts";
 import { TRIAGEM_INICIAL, itensFaltantes } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MARCA } from "./marca.ts";
+import { validarCPF } from "./receita.ts";
 
 export interface Canal { codigo: string; nome: string; tipo: string; nome_exibicao?: string | null; mostrar_nome?: boolean }
 
@@ -22,6 +23,7 @@ export async function receberSite(b: any, canal: Canal): Promise<{ status: numbe
   const { data: existente } = await s.from("pacientes").select("id, canal").eq("wa_id", waId).maybeSingle();
   const { data: pac, error } = await s.from("pacientes").upsert({
     wa_id: waId, nome: b.nome ?? null, email: b.email ?? null, data_nascimento: b.data_nascimento ?? null, etapa: "triagem",
+    ...(validarCPF(b.cpf) ? { cpf: validarCPF(b.cpf) } : {}),
     ...(existente ? {} : { canal: canal.codigo, codigo_encaminhamento: b.lead_id ?? null, encaminhado_em: new Date().toISOString() }),
   }, { onConflict: "wa_id" }).select().single();
   if (error) return { status: 400, body: { erro: error.message } };
@@ -35,16 +37,26 @@ export async function receberSite(b: any, canal: Canal): Promise<{ status: numbe
   await s.from("consentimentos").insert(tipos.filter(([, v]) => v).map(([tipo, aceito]) => ({ paciente_id: pac.id, tipo, aceito, versao_termo: c.versao_termos ?? canal.codigo, canal: canal.codigo, evidencia: evid })));
 
   // Respostas do site → motor. Preferência de remédio fica isolada e não chega ao motor nem ao médico.
-  const { respostas, bloqueados, naoMapeados } = mapearSite(b.respostas ?? {});
+  const { respostas, bloqueados, comerciais, naoMapeados, revisar } = mapearSite(b.respostas ?? {});
   if (b.data_nascimento && respostas.idade === undefined) {
     respostas.idade = Math.floor((Date.now() - new Date(b.data_nascimento).getTime()) / (365.25 * 86400000));
   }
   const { data: resp } = await s.from("respostas_questionario").insert({
     paciente_id: pac.id, questionario_id: TRIAGEM_INICIAL.id, questionario_versao: TRIAGEM_INICIAL.versao,
-    respostas: { ...respostas, _origem: canal.codigo, _lead_id: b.lead_id, _site_nao_mapeado: naoMapeados, _site_bloqueado_auditoria: Object.keys(bloqueados) },
+    respostas: { ...respostas, _origem: canal.codigo, _lead_id: b.lead_id, _site_nao_mapeado: naoMapeados, _site_bloqueado_auditoria: Object.keys(bloqueados), _revisar_texto_livre: revisar },
   }).select().single();
   if (Object.keys(bloqueados).length) {
     await s.from("auditoria").insert({ acao: "SITE_COLETOU_PREFERENCIA_DE_FARMACO", tabela: "respostas_questionario", registro_id: resp.id, dados: { campos: Object.keys(bloqueados) } });
+  }
+  // Compra aprovada antes da avaliação médica: registrado para auditoria regulatória (não chega ao médico).
+  if (/approved|aprovad|paid|pago/i.test(String(comerciais.purchase_status ?? ""))) {
+    await s.from("auditoria").insert({ acao: "PARCEIRO_COMPRA_ANTES_DA_AVALIACAO", tabela: "respostas_questionario", registro_id: resp.id, dados: { canal: canal.codigo, status: comerciais.purchase_status, oferta_isolada: Object.keys(bloqueados).length > 0 } });
+  }
+  // Texto livre ou histórico preenchido no quiz: o médico precisa ler antes de decidir.
+  if (revisar.length) {
+    const grave = revisar.some((x) => x.grave);
+    await s.from("tarefas").insert({ paciente_id: pac.id, tipo: "revisao_assincrona", prioridade: grave ? "alta" : "normal", sla_ate: horasDepois(grave ? 12 : 24),
+      descricao: `Revisar respostas abertas do questionário do parceiro${grave ? " (cita condição de bloqueio)" : ""}: ` + revisar.map((x) => `${x.rotulo}: "${x.valor}"`).join(" · ") });
   }
 
   const faltam = itensFaltantes(TRIAGEM_INICIAL, respostas);
