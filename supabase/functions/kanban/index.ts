@@ -15,6 +15,7 @@
  *  resposta_status { id, status }            → aprovar / arquivar / voltar a rascunho (aprovação: médico; bloqueia pendências)
  *  resposta_usar { id, paciente_id? }        → registra uso de modelo pela equipe
  *  equipe                                    → profissionais por profissão e conferência de registro
+ *  indicadores { canal? }                    → painel de operação e desfecho clínico (clinica.indicadores)
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -87,6 +88,10 @@ Deno.serve(async (req) => {
     if (b.acao === "semear") {
       const { data, error } = await s.rpc("semear_demo_completo");
       return error ? json({ erro: error.message }, 400) : json({ ok: true, pacientes: data });
+    }
+    if (b.acao === "indicadores") {
+      const { data, error } = await s.rpc("indicadores", { p_canal: b.canal || null });
+      return error ? json({ erro: error.message }, 400) : json(data);
     }
     if (b.acao === "equipe") {
       const { data, error } = await s.from("v_equipe").select("*").order("papel").order("nome");

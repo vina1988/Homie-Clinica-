@@ -37,6 +37,11 @@
   .kpi { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer } .kpi:hover { border-color:#b9d6cf }
   .kpi b { display:block; font-size:22px } .kpi span { color:var(--muted); font-size:12px } .kpi.r b { color:var(--urg) } .kpi.a b { color:var(--alta) }
   .duas { display:grid; grid-template-columns: 1.2fr 1fr; gap:14px }
+  .ind-kpis { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; margin-bottom:14px }
+  .ind-kpis .kpi { cursor:default } .ind-kpis .kpi small { display:block; color:var(--muted); font-size:11px; margin-top:2px }
+  .ind-grid { display:grid; grid-template-columns: 1fr 1fr; gap:14px } .ind-grid .card { min-width:0 } .ind-grid .full { grid-column: 1 / -1 }
+  .ind-grid svg { width:100%; height:auto; display:block } .ind-nota { font-size:11.5px; color:var(--muted); margin-top:6px }
+  @media (max-width:1100px){ .ind-grid { grid-template-columns:1fr } }
   /* tabelas */
   .filtros { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px }
   .filtros .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; background:#fff }
@@ -132,6 +137,9 @@
   <a href="#/tarefas" data-p="tarefas"><span class="ic">☑</span>Tarefas<span class="badge" id="bTarefas">–</span></a>
   <a href="#/pacientes" data-p="pacientes"><span class="ic">☰</span>Pacientes<span class="badge" id="bPac">–</span></a>
   <a href="#/kanban" data-p="kanban"><span class="ic">▥</span>Kanban do funil</a>
+  <div class="grupo">Indicadores</div>
+  <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
+  <a href="#/ind-operacao" data-p="ind-operacao"><span class="ic">◔</span>Operação</a>
   <div class="grupo">Acompanhamento</div>
   <a href="#/alertas" data-p="alertas"><span class="ic">⚑</span>Alertas clínicos<span class="badge r" id="bAlertas">–</span></a>
   <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
@@ -200,6 +208,32 @@
     </div>
     <div class="board" id="board"></div>
     <p class="muted">Arraste entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar (com motivo na auditoria). Mudança de fase clínica vem da decisão médica; o engajamento é calculado.</p>
+  </section>
+
+  <!-- INDICADORES: DESFECHO CLÍNICO -->
+  <section class="pag" id="pIndClin" hidden>
+    <p class="muted" id="indClinCab">Carregando…</p>
+    <div class="ind-kpis" id="indClinKpis"></div>
+    <div class="ind-grid">
+      <div class="card full"><h2>Perda média de peso por semana de tratamento</h2><div id="indCurva"></div><p class="ind-nota">Média do % de perda em relação ao peso inicial, por semana desde o início do tratamento. Pontos claros: menos de 3 pacientes naquela semana.</p></div>
+      <div class="card"><h2>Pacientes por faixa de perda</h2><div id="indFaixas"></div><p class="ind-nota">Pacientes com pelo menos duas pesagens. Referência ABESO: perda ≥ 5% é resposta clinicamente significativa; ≥ 10% é controle.</p></div>
+      <div class="card"><h2>Segurança e adesão</h2><div id="indSeg"></div></div>
+      <div class="card full"><h2>Resultado por medicamento</h2><div id="indFarm"></div><p class="ind-nota">Comparação descritiva, sem ajuste por perfil do paciente: não serve para escolher medicamento.</p></div>
+    </div>
+  </section>
+
+  <!-- INDICADORES: OPERAÇÃO -->
+  <section class="pag" id="pIndOp" hidden>
+    <p class="muted" id="indOpCab">Carregando…</p>
+    <div class="ind-kpis" id="indOpKpis"></div>
+    <div class="ind-grid">
+      <div class="card"><h2>Pacientes por fase do tratamento</h2><div id="indFases"></div></div>
+      <div class="card"><h2>Novos pacientes por semana</h2><div id="indNovos"></div></div>
+      <div class="card"><h2>Engajamento</h2><div id="indEng"></div></div>
+      <div class="card"><h2>Mensagens nos últimos 30 dias</h2><div id="indMsg"></div></div>
+      <div class="card full"><h2>Tarefas concluídas nos últimos 30 dias</h2><div id="indTar"></div></div>
+      <div class="card full"><h2>Produção por profissional (30 dias)</h2><div id="indProf"></div><p class="ind-nota">Volume serve para dimensionar a equipe e auditar desvios. Receitas e exames nunca entram na remuneração (Código de Ética Médica, arts. 58 e 59).</p></div>
+    </div>
   </section>
 
   <!-- EQUIPE -->
@@ -376,6 +410,71 @@ function render() {
   if (pagina === "kanban") renderKanban();
   if (pagina === "respostas") renderRespostas();
   if (pagina === "equipe") renderEquipe();
+  if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
+}
+// ---------- Indicadores ----------
+const fmtN = (v, d = 0) => v == null ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const kpiInd = (valor, rotulo, nota, cls = "") => `<div class="kpi ${cls}"><b>${valor}</b><span>${esc(rotulo)}</span>${nota ? `<small>${esc(nota)}</small>` : ""}</div>`;
+function svgBarras(itens, { cor = "var(--accent)", sufixo = "", alt = 200, rot = (x) => x } = {}) {
+  if (!itens.length) return '<p class="muted">Sem dados.</p>';
+  const W = 560, H = alt, m = { l: 36, r: 12, t: 16, b: 46 }, max = Math.max(1, ...itens.map((i) => i.v));
+  const bw = (W - m.l - m.r) / itens.length;
+  const y = (v) => H - m.b - (v / max) * (H - m.t - m.b);
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">` + [0, 0.5, 1].map((f) => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(max * f)}" y2="${y(max * f)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(max * f) + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${fmtN(max * f, max < 10 && f === 0.5 ? 1 : 0)}</text>`).join("") +
+    itens.map((i, k) => { const x = m.l + k * bw + bw * 0.18, w = bw * 0.64; return `<rect x="${x}" y="${y(i.v)}" width="${w}" height="${H - m.b - y(i.v)}" rx="3" fill="${i.cor || cor}"/><text x="${x + w / 2}" y="${y(i.v) - 5}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">${fmtN(i.v, i.d || 0)}${sufixo}</text><text x="${x + w / 2}" y="${H - m.b + 16}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${esc(rot(i.r)).slice(0, 18)}</text>`; }).join("") + "</svg>";
+}
+function svgCurva(pts) {
+  if (pts.length < 2) return '<p class="muted">Ainda não há pesagens suficientes.</p>';
+  const W = 1000, H = 260, m = { l: 44, r: 16, t: 16, b: 34 }, xmax = Math.max(...pts.map((p) => p.semana), 12), ymax = Math.max(15, Math.ceil(Math.max(...pts.map((p) => p.perda_media_pct)) / 5) * 5);
+  const X = (s) => m.l + (s / xmax) * (W - m.l - m.r), Y = (v) => H - m.b - (v / ymax) * (H - m.t - m.b);
+  const ref = [5, 10, 15].filter((v) => v <= ymax).map((v) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" stroke-dasharray="4 4"/><text x="${W - m.r}" y="${Y(v) - 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${v}%</text>`).join("");
+  const eixoX = Array.from({ length: Math.floor(xmax / 4) + 1 }, (_, i) => i * 4).map((s) => `<text x="${X(s)}" y="${H - m.b + 16}" text-anchor="middle" font-size="10.5" fill="var(--muted)">${s}</text>`).join("");
+  const linha = pts.map((p, i) => `${i ? "L" : "M"}${X(p.semana).toFixed(1)} ${Y(p.perda_media_pct).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" role="img"><line x1="${m.l}" x2="${W - m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--muted)"/>${ref}${eixoX}<text x="${m.l}" y="${H - 4}" font-size="10.5" fill="var(--muted)">semanas de tratamento</text><path d="${linha}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>` +
+    pts.map((p) => `<circle cx="${X(p.semana)}" cy="${Y(p.perda_media_pct)}" r="3.5" fill="var(--accent)" fill-opacity="${p.n >= 3 ? 1 : 0.3}"><title>Semana ${p.semana}: ${fmtN(p.perda_media_pct, 1)}% (n=${p.n})</title></circle>`).join("") + "</svg>";
+}
+const tabela = (cab, linhas) => linhas.length ? `<table class="lista"><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${linhas.map((l) => `<tr style="cursor:default">${l.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>` : '<p class="muted">Sem dados no período.</p>';
+async function renderIndicadores() {
+  let d;
+  try { d = await api({ acao: "indicadores", canal: filtroCanal || null }, URL_K); } catch (e) { $("#indClinCab").innerHTML = $("#indOpCab").innerHTML = `<span class="erro">${esc(e.message)}</span>`; return; }
+  const cab = `Origem: ${filtroCanal ? esc(nomeCanal(filtroCanal)) : "todas"} · atualizado ${new Date(d.gerado_em).toLocaleString("pt-BR")}`;
+  $("#indClinCab").textContent = $("#indOpCab").textContent = cab.replace(/&amp;/g, "&");
+  const c = d.clinico, o = d.operacao;
+  $("#indClinKpis").innerHTML = [
+    kpiInd(fmtN(c.kg_perdidos_total, 1) + " kg", "Peso perdido somado", `${c.pacientes_com_desfecho} pacientes com 2+ pesagens`),
+    kpiInd(fmtN(c.kg_perdidos_medio, 1) + " kg", "Perda média por paciente"),
+    kpiInd(fmtN(c.perda_media_pct, 1) + "%", "Perda média do peso inicial"),
+    kpiInd(fmtN(c.pct_perda_5) + "%", "Com perda ≥ 5%", `≥ 10%: ${fmtN(c.pct_perda_10)}% · ≥ 15%: ${fmtN(c.pct_perda_15)}%`),
+    kpiInd(c.resposta_12s?.n ? fmtN(c.resposta_12s.pct_5) + "%" : "—", "Resposta em 12 semanas", c.resposta_12s?.n ? `≥ 5% entre ${c.resposta_12s.n} com 12+ semanas` : "ninguém com 12 semanas ainda"),
+    kpiInd(`${fmtN(c.imc_medio_inicial, 1)} → ${fmtN(c.imc_medio_atual, 1)}`, "IMC médio (início → hoje)"),
+    kpiInd(fmtN(c.reganho), "Com reganho ≥ 2%", "do menor peso", c.reganho ? "a" : ""),
+    kpiInd(fmtN(c.eventos_graves_30d), "Eventos graves (30 dias)", "", c.eventos_graves_30d ? "r" : ""),
+  ].join("");
+  $("#indCurva").innerHTML = svgCurva(c.curva || []);
+  $("#indFaixas").innerHTML = svgBarras((c.faixas || []).map((f, i) => ({ r: f.faixa, v: f.n, cor: ["var(--urg)", "var(--baixa)", "var(--norm)", "var(--accent)", "var(--ok)"].at(i) })));
+  $("#indSeg").innerHTML = tabela(["Indicador", "Valor"], [
+    ["Adesão (doses nas últimas 4 semanas)", fmtN(c.adesao_4s_pct) + "%"],
+    ["Perda rápida (> 1,5% por semana)", fmtN(c.perda_rapida) + " paciente(s)"],
+    ["Humor médio no check-in", fmtN(c.humor_medio, 1) + " / 10"],
+    ["Pacientes em tratamento", fmtN(c.pacientes_em_tratamento)],
+    ...(c.eventos_30d || []).map((e) => [`Evento: ${esc(e.codigo.replace(/_/g, " "))} (30 dias)`, fmtN(e.n)]),
+  ]);
+  $("#indFarm").innerHTML = tabela(["Medicamento", "Pacientes", "Perda média"], (c.por_farmaco || []).map((f) => [esc(f.farmaco.replace(/_/g, " ")), fmtN(f.n), fmtN(f.perda_media_pct, 1) + "%"]));
+  const ck = o.checkins_28d || {}, msg = o.mensagens_30d || {}, mot = o.motor || {};
+  $("#indOpKpis").innerHTML = [
+    kpiInd(fmtN(o.pacientes_total), "Pacientes na base", (o.por_canal || []).map((x) => `${x.canal}: ${x.n}`).join(" · ")),
+    kpiInd(fmtN(o.tarefas_abertas), "Tarefas abertas", `${fmtN(o.tarefas_sla_estourado)} com prazo estourado`, o.tarefas_sla_estourado ? "r" : ""),
+    kpiInd(ck.enviados ? fmtN(100 * ck.respondidos / ck.enviados) + "%" : "—", "Check-ins respondidos (28 dias)", `${fmtN(ck.respondidos)} de ${fmtN(ck.enviados)}`),
+    kpiInd(fmtN(o.receitas_30d), "Receitas emitidas (30 dias)", `${fmtN(o.receitas_vencendo_10d)} vencem em 10 dias`, o.receitas_vencendo_10d ? "a" : ""),
+    kpiInd(msg.recebidas ? fmtN(100 * (msg.enviadas_assistente || 0) / Math.max(1, (msg.enviadas_assistente || 0) + (msg.enviadas_equipe || 0))) + "%" : "—", "Respostas pelo assistente", "do total enviado em 30 dias"),
+    kpiInd(mot.decididos ? fmtN(100 * mot.aceitos / mot.decididos) + "%" : "—", "Sugestões do motor aceitas", `${fmtN(mot.divergentes)} divergências em 30 dias`),
+  ].join("");
+  $("#indFases").innerHTML = svgBarras((o.por_fase || []).map((f) => ({ r: f.fase, v: f.n })), { rot: (k) => (FASES[k] || k).replace(/ \(.*\)/, "") });
+  $("#indNovos").innerHTML = svgBarras((o.novos_por_semana || []).map((f) => ({ r: f.semana, v: f.n })), { cor: "var(--norm)" });
+  $("#indEng").innerHTML = svgBarras((o.por_engajamento || []).map((f, i) => ({ r: f.engajamento, v: f.n, cor: ["var(--ok)", "var(--alta)", "var(--urg)", "var(--baixa)", "var(--baixa)"].at(i) })), { rot: (k) => ENG[k] || k });
+  $("#indMsg").innerHTML = svgBarras([{ r: "Recebidas", v: msg.recebidas || 0 }, { r: "Assistente", v: msg.enviadas_assistente || 0 }, { r: "Equipe", v: msg.enviadas_equipe || 0, cor: "var(--norm)" }]);
+  $("#indTar").innerHTML = tabela(["Tipo de tarefa", "Concluídas", "No prazo", "Tempo médio"], (o.tarefas_30d || []).map((t) => [esc(t.tipo.replace(/_/g, " ")), fmtN(t.concluidas), fmtN(t.no_prazo_pct) + "%", fmtN(t.horas_medias, 1) + " h"]));
+  $("#indProf").innerHTML = tabela(["Profissional", "Profissão", "Atendimentos", "Pareceres", "Receitas", "Mensagens"], (o.por_profissional_30d || []).map((p) => [`<b>${esc(p.nome)}</b>`, esc(p.profissao), fmtN(p.atendimentos), fmtN(p.pareceres), fmtN(p.receitas), fmtN(p.mensagens)]));
 }
 async function renderEquipe() {
   try {
@@ -385,12 +484,12 @@ async function renderEquipe() {
 }
 
 // ---------- roteamento ----------
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", ficha: "Ficha do paciente" };
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", equipe: "#pEquipe" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", equipe: "#pEquipe", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === pagina));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
