@@ -81,7 +81,7 @@
   .kcard.e1_engajado{border-left-color:#12b76a} .kcard.e2_atencao{border-left-color:#f79009} .kcard.e3_em_risco{border-left-color:#f04438} .kcard.e4_inativo{border-left-color:#344054} .kcard.e5_encerrado{border-left-color:#d0d5dd}
   .modal { position:fixed; inset:0; background:rgba(0,0,0,.35); display:none; place-items:center; z-index:9 } .modal.on { display:grid } .modal > div { background:#fff; border-radius:10px; padding:16px; width:400px }
   /* simulador (reaproveitado) */
-  #pSimulador .simgrid { display:grid; grid-template-columns: 340px 400px; gap:14px; height:calc(100vh - 100px) }
+  #pSimulador .simgrid { display:grid; grid-template-columns: 340px 400px minmax(320px,1fr); gap:14px; height:calc(100vh - 100px) } #pSimulador .ficha-sim { overflow:auto } @media (max-width:1200px){ #pSimulador .simgrid { grid-template-columns: 340px minmax(360px,1fr); height:auto } #pSimulador .ficha-sim { grid-column: 1 / -1 } }
   .col { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; overflow:auto } .col input, .col select { width:100% }
   .chips label { display:inline-flex; gap:5px; align-items:center; margin:4px 8px 0 0; color:var(--ink) } .chips input { width:auto }
   .phone { display:flex; flex-direction:column; padding:0; overflow:hidden; background:var(--wabg) }
@@ -257,8 +257,6 @@
       <button class="btn" type="submit">Enviar questionário do site</button>
       <div id="siteRes" class="muted"></div>
     </form>
-    <h3>Ficha do paciente</h3>
-    <div id="ficha" class="muted">Envie o questionário para começar.</div>
   </section>
 
   <!-- 2. CELULAR -->
@@ -274,7 +272,12 @@
     <form class="comp" id="fMsg"><button type="button" id="bClip" title="Enviar foto ou PDF" style="background:#fff;color:#075e54;border:1px solid #c8d1d6">📎</button><input id="txt" placeholder="Mensagem (ex.: menu, check-in, estou com uma dor forte na barriga)"><button>➤</button></form>
   </section>
 
-  
+  <!-- 3. FICHA AO VIVO (ocupa o restante da largura) -->
+  <section class="col ficha-sim">
+    <h2>3 · Ficha do paciente ao vivo</h2>
+    <div id="ficha" class="muted">Envie o questionário para começar.</div>
+  </section>
+
     </div>
   </section>
 </div>
