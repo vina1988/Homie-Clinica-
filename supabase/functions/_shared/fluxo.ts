@@ -19,12 +19,17 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     paciente_id: pacienteId, resposta_id: respostaId, tipo: "inicial", versao_protocolo: r.versao_protocolo, imc: r.imc,
     rota: r.rota, prioridade: r.prioridade, nos: r.nos, flags: r.flags, escores: r.escores, cenarios: r.cenarios,
     sugestao_para_medico: r.sugestao_para_medico, plano_multidisciplinar: r.plano_multidisciplinar,
+    desvios: r.desvios, salvaguardas_bloqueantes: r.salvaguardas_bloqueantes, politica_versao: r.politica_versao,
   }).select().single();
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
-    descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}`,
+    descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}${r.desvios.length ? `. Desvios do padrão ouro: ${r.desvios.map((d) => d.codigo).join(", ")}` : ""}${r.salvaguardas_bloqueantes.length ? `. Antes da receita: ${r.salvaguardas_bloqueantes.join(", ")}` : ""}`,
   });
-  await s.from("pacientes").update({ etapa: r.rota === "consulta_sincrona" ? "consulta_agendada" : "aguardando_medico", sexo: respostas.sexo ?? null }).eq("id", pacienteId);
+  const flex = r.nos.N1 === "elegivel_flex_imc27_sem_comorbidade";
+  await s.from("pacientes").update({
+    etapa: r.rota === "consulta_sincrona" ? "consulta_agendada" : "aguardando_medico", sexo: respostas.sexo ?? null,
+    faixa_flexibilizada: flex, exige_presencial_periodica: flex || r.cenarios[0] !== "sem_comorbidade_relevante",
+  }).eq("id", pacienteId);
 
   // Nenhuma mensagem promete medicamento nem confirma elegibilidade: quem decide é o médico.
   const msg = r.rota === "consulta_sincrona"

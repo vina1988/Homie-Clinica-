@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { avaliarInicial, avaliarRetorno, triarTexto, imc, type Respostas } from "../supabase/functions/_shared/engine.ts";
+import { POLITICA_HOMIE } from "../supabase/functions/_shared/politica.ts";
 import { TRIAGEM_INICIAL, interpretar, proximoItem, setCampo } from "../supabase/functions/_shared/questionarios.ts";
 
 const base: Respostas = {
@@ -17,9 +18,63 @@ test("IMC e elegibilidade ≥ 30 → revisão assíncrona", () => {
   assert.ok(r.plano_multidisciplinar.some((p) => p.dominio === "nutricional"));
 });
 
-test("IMC 28 sem comorbidade → não elegível", () => {
+test("IMC 28 sem comorbidade → faixa flexibilizada: vídeo, desvio registrado e salvaguardas bloqueantes", () => {
   const r = avaliarInicial({ ...base, peso_kg: 76 });
+  assert.equal(r.nos.N1, "elegivel_flex_imc27_sem_comorbidade");
+  assert.equal(r.rota, "consulta_sincrona");
+  const d = r.desvios.find((x) => x.codigo === "FLEX_IMC27_SEM_COMORB")!;
+  assert.match(d.padrao_ouro, /R4/);
+  assert.equal(d.politica_versao, POLITICA_HOMIE.versao);
+  for (const sg of ["video_primeira_consulta", "tcle_fora_da_bula", "justificativa_medica", "exames_antes_da_receita"]) assert.ok(r.salvaguardas_bloqueantes.includes(sg as never), sg);
+  assert.ok(!r.desvios.some((x) => x.codigo === "FLEX_EXAMES_POSTERGADOS"));
+  assert.match(r.sugestao_para_medico!.racional, /2\.4 mg/);
+});
+
+test("Regra de flexibilização desligada → volta ao padrão ouro (não elegível)", () => {
+  const p = { ...POLITICA_HOMIE, regras: { ...POLITICA_HOMIE.regras, imc27_sem_comorbidade: false } };
+  const r = avaliarInicial({ ...base, peso_kg: 76 }, p);
   assert.equal(r.rota, "nao_elegivel");
+  assert.equal(r.desvios.length, 0);
+});
+
+test("Flexibilização nunca passa por cima de contraindicação nem vale para IMC < 27", () => {
+  assert.equal(avaliarInicial({ ...base, peso_kg: 76, gestante: true }).rota, "bloqueado");
+  assert.equal(avaliarInicial({ ...base, peso_kg: 70 }).rota, "nao_elegivel");
+});
+
+test("IMC ≥ 30 sem comorbidade e sem exames → desvios de avaliação remota e exames postergados, sem bloqueio de receita", () => {
+  const r = avaliarInicial(base);
+  assert.deepEqual(r.desvios.map((d) => d.codigo), ["FLEX_AVALIACAO_REMOTA", "FLEX_EXAMES_POSTERGADOS"]);
+  assert.equal(r.salvaguardas_bloqueantes.length, 0);
+  assert.equal(r.nos.N7, "desvios:FLEX_AVALIACAO_REMOTA+FLEX_EXAMES_POSTERGADOS");
+});
+
+test("Com comorbidade: exames antes da receita; critério de risco gera desvio de vídeo no lugar do presencial", () => {
+  const r = avaliarInicial({ ...base, comorbidades: ["has"] });
+  assert.ok(r.salvaguardas_bloqueantes.includes("exames_antes_da_receita"));
+  const r2 = avaliarInicial({ ...base, pancreatite_previa: true });
+  assert.ok(r2.desvios.some((d) => d.codigo === "FLEX_SINCRONA_NO_LUGAR_PRESENCIAL"));
+  const r3 = avaliarInicial({ ...base, idade: 64, sarcf: [0, 0, 1, 0, 0] });
+  assert.ok(r3.desvios.some((d) => d.codigo === "FLEX_SARCOPENIA_REMOTA"));
+});
+
+test("Retorno na faixa flexibilizada sem 5% em 12 semanas → suspender, não subir", () => {
+  const r = avaliarRetorno({ peso_inicial_kg: 85, peso_atual_kg: 82, semanas_tratamento: 16, semanas_na_dose_eficaz: 12,
+    doses_previstas: 16, doses_aplicadas: 16, eventos: [], dias_desde_ultima_presencial: 20, faixa_flexibilizada: true });
+  assert.ok(r.acoes.some((a) => a.codigo === "FLEX_SEM_RESPOSTA_SUSPENDER"));
+  assert.ok(!r.acoes.some((a) => a.codigo === "RESPOSTA_INSUFICIENTE"));
+});
+
+test("Presencial: híbrido só cobra de quem exige; modo CFM cobra de todos; Lei 14.510 não cobra", () => {
+  const d = { peso_inicial_kg: 100, peso_atual_kg: 90, semanas_tratamento: 30, semanas_na_dose_eficaz: 10, doses_previstas: 30, doses_aplicadas: 30, eventos: [] as string[], dias_desde_ultima_presencial: 190 };
+  assert.ok(!avaliarRetorno(d).acoes.some((a) => a.codigo.startsWith("PRESENCIAL")));
+  assert.ok(avaliarRetorno({ ...d, exige_presencial_periodica: true }).acoes.some((a) => a.codigo === "PRESENCIAL_180D"));
+  assert.ok(avaliarRetorno({ ...d, dias_desde_ultima_presencial: 160, exige_presencial_periodica: true }).acoes.some((a) => a.codigo === "PRESENCIAL_150D"));
+  const cfm = { ...POLITICA_HOMIE, presencial: { ...POLITICA_HOMIE.presencial, modo: "cfm_180d" as const } };
+  assert.ok(avaliarRetorno(d, cfm).acoes.some((a) => a.codigo === "PRESENCIAL_180D"));
+  assert.ok(avaliarRetorno({ ...d, dias_desde_ultima_presencial: null }, cfm).acoes.some((a) => a.codigo === "PRESENCIAL_NUNCA"));
+  const lei = { ...POLITICA_HOMIE, presencial: { ...POLITICA_HOMIE.presencial, modo: "lei_14510" as const } };
+  assert.ok(!avaliarRetorno({ ...d, exige_presencial_periodica: true }, lei).acoes.some((a) => a.codigo.startsWith("PRESENCIAL")));
 });
 
 test("IMC 28 com pré-diabetes → elegível, tirzepatida sugerida, cita ABESO R17", () => {
@@ -290,7 +345,7 @@ test("Receita: pacote da plataforma do CFM com campos livres", () => {
   assert.equal(montarItem("mounjaro_7_5", 7.5, 8).apresentacao.concentracao, "7,5 mg/dose");
 });
 
-test("Quiz real da Bolt (18/11/2026, anonimizado): texto livre sobre pâncreas vai para revisão e IMC 29,5 sem comorbidade não é elegível", async () => {
+test("Quiz real da Bolt (18/11/2026, anonimizado): texto livre sobre pâncreas vai para revisão e IMC 29,5 sem comorbidade cai na faixa flexibilizada (vídeo)", async () => {
   const { mapearSite } = await import("../supabase/functions/_shared/mapa-site.ts");
   const m = mapearSite({ offer: "semaglutida-nacional", purchase_status: "approved", q_age_range: "age_18_74", q_height_cm: "182", q_weight_kg: "97,8",
     q_biological_sex: "male", q_diagnosed_conditions: '["none"]', q_digestive_history: '["none"]', q_glp1_history: "never", q_diabetes_medication: "no",
@@ -304,5 +359,6 @@ test("Quiz real da Bolt (18/11/2026, anonimizado): texto livre sobre pâncreas v
   assert.ok(m.revisar[0].grave);
   assert.equal(m.respostas.pancreatite_previa, undefined);
   const r = avaliarInicial({ ...m.respostas, idade: 40 } as never);
-  assert.equal(r.rota, "nao_elegivel");
+  assert.equal(r.nos.N1, "elegivel_flex_imc27_sem_comorbidade");
+  assert.equal(r.rota, "consulta_sincrona");
 });

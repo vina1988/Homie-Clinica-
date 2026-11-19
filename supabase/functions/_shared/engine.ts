@@ -12,6 +12,8 @@
  * Código puro (sem dependências), roda em Deno (Edge Functions) e Node (testes).
  */
 
+import { POLITICA_HOMIE, SALVAGUARDAS_BLOQUEANTES, desvio, type Desvio, type Politica, type Salvaguarda } from "./politica.ts";
+
 export type Sexo = "F" | "M";
 export type Comorbidade =
   | "dm2" | "pre_diabetes" | "has" | "dislipidemia" | "dcv" | "ic"
@@ -100,6 +102,11 @@ export interface ResultadoAvaliacao {
   } | null;
   plano_multidisciplinar: { dominio: "nutricional" | "mental" | "fisico"; acao: string; referencias: string[] }[];
   nos: Record<string, string>;
+  /** Onde a jornada se afasta do padrão ouro (ABESO, bula, CFM) e com qual salvaguarda. */
+  desvios: Desvio[];
+  /** Salvaguardas que bloqueiam a receita até serem cumpridas. */
+  salvaguardas_bloqueantes: Salvaguarda[];
+  politica_versao: string;
 }
 
 export const VERSAO_PROTOCOLO = "homie-v0.1-2026-11";
@@ -139,7 +146,7 @@ export function fib4(idade: number, ast?: number, alt?: number, plaquetas?: numb
 }
 
 /** Avaliação inicial: nós N1 a N6 (N0 é a coleta). */
-export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
+export function avaliarInicial(r: Respostas, politica: Politica = POLITICA_HOMIE): ResultadoAvaliacao {
   const flags: Flag[] = [];
   const nos: Record<string, string> = { N0: "questionario_completo" };
   const add = (f: Flag) => flags.push(f);
@@ -175,6 +182,11 @@ export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
     add({ codigo: "IMC27_30", no: "N1", severidade: "info",
       descricao: "IMC 27–29,9 com comorbidade: coberto por bula e ABESO R4, não pelo guideline da OMS (só ≥ 30). Documentar a comorbidade.",
       referencias: ["ABESO R4", "OMS R1"] });
+  } else if (vImc >= 27 && politica.regras.imc27_sem_comorbidade) {
+    nos.N1 = "elegivel_flex_imc27_sem_comorbidade";
+    add({ codigo: "FLEX_IMC27_SEM_COMORB", no: "N1", severidade: "cautela",
+      descricao: "IMC 27–29,9 sem comorbidade: fora da ABESO R4 e da bula. Elegível só por decisão médica individual, após vídeo, exames e TCLE de uso fora da bula. Procurar comorbidade não diagnosticada (pré-diabetes, dislipidemia, MASLD, apneia, osteoartrose): se aparecer, o caso volta para a bula.",
+      referencias: ["ABESO R4", "Bula", "Política Homie"] });
   } else {
     nos.N1 = "nao_elegivel";
     if (rce && rce > 0.5 && com.size > 0) {
@@ -256,6 +268,7 @@ export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
   else if (flags.some((f) => f.severidade === "bloqueio")) { rota = "bloqueado"; prioridade = "normal"; sla = 24; }
   else if (nos.N1 === "nao_elegivel") { rota = "nao_elegivel"; prioridade = "baixa"; sla = 48; }
   else if (nos.N3 === "consulta_sincrona") { rota = "consulta_sincrona"; prioridade = "alta"; sla = 24; }
+  else if (nos.N1 === "elegivel_flex_imc27_sem_comorbidade") { rota = "consulta_sincrona"; prioridade = "normal"; sla = 48; }
   else { rota = "revisao_assincrona"; prioridade = cenarios[0] === "sem_comorbidade_relevante" ? "normal" : "alta"; sla = prioridade === "alta" ? 12 : 24; }
 
   // ---------- N6. Sugestão ao médico (B4; ABESO R9, R10, R17) ----------
@@ -270,6 +283,7 @@ export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
     if (com.has("ic")) { prim.add("tirzepatida"); prim.add("semaglutida 2,4 mg"); raz.push("ICFEp: SUMMIT, STEP-HFpEF"); }
     if (com.has("dm2") || com.has("pre_diabetes")) { prim.add("tirzepatida"); alt.add("semaglutida 2,4 mg"); raz.push("DM2/pré-diabetes: SURPASS/SURMOUNT; pré-diabetes é ABESO R17 (I, A)"); }
     if (!prim.size) { prim.add("tirzepatida"); prim.add("semaglutida 2,4 mg"); raz.push("Sem comorbidade: alta potência preferida (ABESO R9)"); }
+    if (nos.N1 === "elegivel_flex_imc27_sem_comorbidade") raz.push(`Faixa flexibilizada (fora da bula): teto semaglutida ${politica.teto_dose_flex_mg.semaglutida_2_4} mg, meta 5–10%, suspender sem ${politica.perda_minima_12s_flex_pct}% em 12 semanas na dose plena`);
     alt.add("liraglutida 3 mg (custo/acesso; ABESO R10)");
     for (const p of prim) alt.delete(p);
     sugestao = {
@@ -289,10 +303,27 @@ export function avaliarInicial(r: Respostas): ResultadoAvaliacao {
   else plano.push({ dominio: "mental", acao: "Programa comportamental opcional (OMS R2) e PHQ-9 a cada 3 meses.", referencias: ["OMS R2"] });
   if (r.idade >= 60) plano.push({ dominio: "fisico", acao: "Rastreio de sarcopenia mantido; priorizar resistido.", referencias: ["ABESO R28"] });
 
+  // ---------- Desvios do padrão ouro (Política Homie) ----------
+  const desvios: Desvio[] = [];
+  const tratavel = rota === "revisao_assincrona" || rota === "consulta_sincrona";
+  if (tratavel) {
+    const flex = nos.N1 === "elegivel_flex_imc27_sem_comorbidade";
+    if (flex) desvios.push(desvio("FLEX_IMC27_SEM_COMORB", politica));
+    if (politica.regras.avaliacao_remota) desvios.push(desvio("FLEX_AVALIACAO_REMOTA", politica));
+    if (nos.N3 === "consulta_sincrona" && politica.regras.sincrona_no_lugar_presencial) desvios.push(desvio("FLEX_SINCRONA_NO_LUGAR_PRESENCIAL", politica));
+    if (!flex && com.size === 0 && nos.N5 === "exames_para_primeiro_retorno" && politica.regras.exames_postergados) desvios.push(desvio("FLEX_EXAMES_POSTERGADOS", politica));
+    if (r.idade >= 60 && politica.regras.sarcopenia_remota) desvios.push(desvio("FLEX_SARCOPENIA_REMOTA", politica));
+  }
+  const bloqueantes = new Set<Salvaguarda>();
+  for (const d of desvios) for (const sg of d.salvaguardas) if (SALVAGUARDAS_BLOQUEANTES.includes(sg)) bloqueantes.add(sg);
+  // Com comorbidade, exames antes da receita (padrão ouro mantido).
+  if (tratavel && com.size > 0 && nos.N5 === "exames_para_primeiro_retorno") bloqueantes.add("exames_antes_da_receita");
+  nos.N7 = desvios.length ? `desvios:${desvios.map((d) => d.codigo).join("+")}` : "padrao_ouro";
+
   return {
     versao_protocolo: VERSAO_PROTOCOLO, imc: vImc, classe_imc: classeImc(vImc), rce,
     rota, prioridade, sla_horas: sla, flags, escores, cenarios, sugestao_para_medico: sugestao,
-    plano_multidisciplinar: plano, nos,
+    plano_multidisciplinar: plano, nos, desvios, salvaguardas_bloqueantes: [...bloqueantes], politica_versao: politica.versao,
   };
 }
 
@@ -313,7 +344,11 @@ export interface DadosRetorno {
   doses_aplicadas: number;
   eventos: string[]; // códigos de EVENTOS
   dias_desde_ultima_presencial: number | null;
-  presencial_indicada_pelo_medico?: boolean; // Lei 14.510/2022, art. 26-C: decisão do médico, sem intervalo fixo
+  presencial_indicada_pelo_medico?: boolean; // Lei 14.510/2022, art. 26-C: o médico pode indicar a qualquer momento
+  /** Paciente com comorbidade, na faixa flexibilizada ou com evento adverso relevante (modo híbrido). */
+  exige_presencial_periodica?: boolean;
+  /** Paciente na faixa flexibilizada (IMC 27–29,9 sem comorbidade, fora da bula). */
+  faixa_flexibilizada?: boolean;
   perda_semanal_pct_ultimas_4s?: number;
   phq9?: number[];
   /** Ganho desde o menor peso registrado (%, positivo = ganho). */
@@ -354,7 +389,7 @@ export interface ResultadoRetorno {
   rota: "urgencia" | "consulta_sincrona" | "revisao_assincrona" | "seguimento_automatico";
 }
 
-export function avaliarRetorno(d: DadosRetorno): ResultadoRetorno {
+export function avaliarRetorno(d: DadosRetorno, politica: Politica = POLITICA_HOMIE): ResultadoRetorno {
   const perda = Math.round(((d.peso_inicial_kg - d.peso_atual_kg) / d.peso_inicial_kg) * 1000) / 10;
   const adesao = d.doses_previstas ? Math.round((d.doses_aplicadas / d.doses_previstas) * 100) : 100;
   const acoes: ResultadoRetorno["acoes"] = [];
@@ -368,12 +403,18 @@ export function avaliarRetorno(d: DadosRetorno): ResultadoRetorno {
   }
   if (d.phq9 && escorePHQ9(d.phq9).ideacao) acoes.push({ codigo: "IDEACAO", descricao: EVENTOS.ideacao_suicida.conduta, prioridade: "urgente", referencias: ["B7"] });
   if (adesao < 80) acoes.push({ codigo: "ADESAO_BAIXA", descricao: `Adesão ${adesao}%: investigar barreira (custo, efeito, técnica) antes de mudar dose.`, prioridade: "normal", referencias: ["B6", "ABESO"] });
-  if (d.semanas_na_dose_eficaz >= 12 && perda < 5) acoes.push({ codigo: "RESPOSTA_INSUFICIENTE", descricao: `Perda ${perda}% após ≥ 12 semanas na dose eficaz: checar adesão e dose; subir, trocar de molécula ou encaminhar. Gatilho de revisão, não de suspensão automática.`, prioridade: "alta", referencias: ["B6", "ABESO R7"] });
+  if (d.faixa_flexibilizada && d.semanas_na_dose_eficaz >= 12 && perda < politica.perda_minima_12s_flex_pct) acoes.push({ codigo: "FLEX_SEM_RESPOSTA_SUSPENDER", descricao: `Faixa flexibilizada (fora da bula) com perda de ${perda}% após ≥ 12 semanas na dose plena: a política recomenda suspender, não subir a dose nem trocar.`, prioridade: "alta", referencias: ["Política Homie", "ABESO (Pergunta 4)"] });
+  else if (d.semanas_na_dose_eficaz >= 12 && perda < 5) acoes.push({ codigo: "RESPOSTA_INSUFICIENTE", descricao: `Perda ${perda}% após ≥ 12 semanas na dose eficaz: checar adesão e dose; subir, trocar de molécula ou encaminhar. Gatilho de revisão, não de suspensão automática.`, prioridade: "alta", referencias: ["B6", "ABESO R7"] });
   if ((d.perda_semanal_pct_ultimas_4s ?? 0) > LIMIARES.perda_rapida_pct_semana) acoes.push({ codigo: "PERDA_RAPIDA", descricao: "Perda > 1,5%/semana sustentada: rever dose, proteína e resistido (massa magra).", prioridade: "alta", referencias: ["B7", "ABESO R28"] });
   const gi = d.eventos.filter((e) => SINTOMAS_GI.includes(e));
   if (gi.length && d.intensidade_sintomas === 3) acoes.push({ codigo: "EA_INTENSIDADE_ALTA", descricao: "Sintoma gastrointestinal impediu a rotina: falar com o paciente; considerar manter ou reduzir o degrau e checar hidratação.", prioridade: "alta", referencias: ["B7"] });
   else if (gi.length && (d.semanas_com_sintoma_gi ?? 1) >= LIMIARES.semanas_sintoma_persistente) acoes.push({ codigo: "SINTOMA_PERSISTENTE", descricao: `Sintoma gastrointestinal em ${d.semanas_com_sintoma_gi} semanas seguidas${d.intensidade_sintomas === 2 ? ", atrapalhando o dia a dia" : ""}: não subir o degrau agora; reforçar medidas e reavaliar em 1–2 semanas.`, prioridade: "normal", referencias: ["B6", "B7"] });
   if ((d.reganho_pct_nadir ?? 0) >= LIMIARES.reganho_pct) acoes.push({ codigo: "REGANHO", descricao: `Reganho de ${d.reganho_pct_nadir}% desde o menor peso${d.em_pausa ? " durante a pausa" : ""}: checar adesão, falta do medicamento, alimentação e sono; considerar revisão médica.`, prioridade: "alta", referencias: ["B6", "B8", "ABESO R12"] });
+  const exigePeriodica = politica.presencial.modo === "cfm_180d" || (politica.presencial.modo === "hibrido" && !!d.exige_presencial_periodica);
+  const diasSemPresencial = d.dias_desde_ultima_presencial ?? d.semanas_tratamento * 7;
+  if (exigePeriodica && d.dias_desde_ultima_presencial == null && diasSemPresencial >= politica.presencial.alerta_dias) acoes.push({ codigo: "PRESENCIAL_NUNCA", descricao: `Sem consulta presencial registrada. Padrão ouro e Res. CFM 2.314/2022 (art. 6º, § 2º): presencial com o médico assistente a cada ≤ ${politica.presencial.limite_dias} dias no acompanhamento crônico.`, prioridade: "normal", referencias: ["Res. CFM 2.314/2022", "Política Homie"] });
+  else if (exigePeriodica && d.dias_desde_ultima_presencial != null && diasSemPresencial >= politica.presencial.limite_dias) acoes.push({ codigo: "PRESENCIAL_180D", descricao: `${d.dias_desde_ultima_presencial} dias sem consulta presencial (limite ${politica.presencial.limite_dias}, Res. CFM 2.314/2022). Agendar e registrar o desvio enquanto não ocorrer.`, prioridade: "normal", referencias: ["Res. CFM 2.314/2022", "Política Homie"] });
+  else if (exigePeriodica && d.dias_desde_ultima_presencial != null && diasSemPresencial >= politica.presencial.alerta_dias) acoes.push({ codigo: "PRESENCIAL_150D", descricao: `${d.dias_desde_ultima_presencial} dias desde a última presencial: agendar antes de ${politica.presencial.limite_dias} dias.`, prioridade: "baixa", referencias: ["Res. CFM 2.314/2022", "Política Homie"] });
   if (d.presencial_indicada_pelo_medico) acoes.push({ codigo: "PRESENCIAL_INDICADA", descricao: "Médico indicou atendimento presencial (Lei 14.510/2022, art. 26-C). Agendar.", prioridade: "normal", referencias: ["Lei 14.510/2022", "B9"] });
   if (perda >= 10) acoes.push({ codigo: "OBESIDADE_CONTROLADA", descricao: "Perda ≥ 10%: obesidade controlada; discutir manutenção (ABESO R12) — manter ou reduzir com regra de resgate.", prioridade: "baixa", referencias: ["ABESO R7", "ABESO R8", "ABESO R12", "B8"] });
 

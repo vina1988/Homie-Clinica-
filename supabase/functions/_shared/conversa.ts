@@ -371,6 +371,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         eventos: eventosAgora, dias_desde_ultima_presencial: ultimaPres,
         reganho_pct_nadir: reganho, perda_semanal_pct_ultimas_4s: ritmo, intensidade_sintomas: intensidade,
         semanas_com_sintoma_gi: giAgora ? semanasAnt + 1 : 0, em_pausa: pac.etapa === "pausado",
+        faixa_flexibilizada: !!pac.faixa_flexibilizada, exige_presencial_periodica: !!pac.exige_presencial_periodica,
       });
       for (const e of (respostas.eventos as string[]) ?? []) {
         const ev = EVENTOS[e]; if (!ev) continue;
