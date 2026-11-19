@@ -15,12 +15,33 @@
  *  item         { apresentacao_id, dose_mg, semanas, paciente_id } → posologia, quantidade, bloqueios e pacote (Memed/Mevo)
  *  receita_registrar { paciente_id, receita_id?, plataforma, codigo?, link?, numero_sncr?, apresentacao_id, dose_mg, semanas }
  *  receita_enviar { receita_id }                                  → envia o link pelo WhatsApp da clínica
+ *  desvios      { paciente_id }                                   → desvios do padrão ouro da última avaliação + salvaguardas e pendências
+ *  salvaguarda_marcar { avaliacao_id, salvaguarda, observacao? }  → médico confirma salvaguarda (justificativa: mín. 40 caracteres)
+ *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
  */
 import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
 import { LLM_ATIVO } from "../_shared/llm.ts";
 import { faltantes, validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, APRESENTACOES, POLITICA_PADRAO, montarItem, pacote, apresentacaoPara, validarSNCR } from "../_shared/receita.ts";
 import * as wa from "../_shared/whatsapp.ts";
+import { pendenciasReceita, checarDoseFlex, SALVAGUARDA_TEXTO, TCLE_FORA_DA_BULA, type Salvaguarda } from "../_shared/politica.ts";
+
+// deno-lint-ignore no-explicit-any
+async function estadoSalvaguardas(s: any, pid: string) {
+  const { data: av } = await s.from("avaliacoes").select("id, desvios, salvaguardas_bloqueantes, politica_versao, created_at").eq("paciente_id", pid).eq("tipo", "inicial").order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (!av) return { avaliacao: null, desvios: [], registros: [], pendentes: [] as Salvaguarda[] };
+  const [{ data: reg }, { count: nEx }, { data: tcle }, { count: nVideo }] = await Promise.all([
+    s.from("salvaguardas_registro").select("salvaguarda, observacao, cumprida_em, profissional_id").eq("avaliacao_id", av.id),
+    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid),
+    s.from("consentimentos").select("aceito, created_at").eq("paciente_id", pid).eq("tipo", "uso_fora_da_bula").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    s.from("atendimentos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("modalidade", "video").not("assinado_em", "is", null),
+  ]);
+  const pendentes = pendenciasReceita({
+    bloqueantes: (av.salvaguardas_bloqueantes ?? []) as Salvaguarda[], cumpridas: (reg ?? []).map((r: { salvaguarda: Salvaguarda }) => r.salvaguarda),
+    tcle_fora_da_bula_aceito: !!tcle?.aceito, tem_exames: (nEx ?? 0) > 0, teve_video: (nVideo ?? 0) > 0,
+  });
+  return { avaliacao: av, desvios: av.desvios ?? [], registros: reg ?? [], pendentes, tcle: tcle ?? null };
+}
 
 let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
 async function autorizado(req: Request) {
@@ -109,7 +130,7 @@ Deno.serve(async (req) => {
       const dose = par?.dose_final_mg != null ? Number(par.dose_final_mg) : rasc?.dose_mg ?? rasc?.esquema?.dose_mg ?? (farmaco ? { semaglutida_2_4: 0.25, tirzepatida: 2.5, liraglutida_3: 0.6 }[farmaco as string] : null);
       const sug = farmaco && dose != null ? apresentacaoPara(farmaco, Number(dose)) : null;
       return json({ paciente: p, faltantes: faltantes(p ?? {}), receitas: rx, sugestao: sug ? { apresentacao_id: sug.id, dose_mg: Number(dose), semanas: 4, origem: par?.decidido_em ? "parecer decidido" : rasc ? "receita em rascunho (decisão médica)" : "início de titulação" } : null,
-        apresentacoes: APRESENTACOES, politica: POLITICA_PADRAO });
+        apresentacoes: APRESENTACOES, politica: POLITICA_PADRAO, salvaguardas_pendentes: (await estadoSalvaguardas(s, pid)).pendentes, faixa_flexibilizada: !!p?.faixa_flexibilizada });
     }
     if (b.acao === "dados_salvar") {
       const upd: Record<string, unknown> = {};
@@ -138,9 +159,42 @@ Deno.serve(async (req) => {
       const { data: p } = b.paciente_id ? await s.from("pacientes").select("*").eq("id", b.paciente_id).single() : { data: null };
       return json({ item: it, pacote: p ? { memed: pacote(p, it, "memed"), mevo: pacote(p, it, "mevo"), cfm: pacote(p, it, "cfm") } : null, faltantes: p ? faltantes(p) : [] });
     }
+    if (b.acao === "desvios") {
+      const e = await estadoSalvaguardas(s, b.paciente_id);
+      return json({ ...e, textos: SALVAGUARDA_TEXTO });
+    }
+    if (b.acao === "salvaguarda_marcar") {
+      const sg = b.salvaguarda as Salvaguarda;
+      if (!SALVAGUARDA_TEXTO[sg]) return json({ erro: "salvaguarda desconhecida" }, 400);
+      if (["tcle_fora_da_bula", "exames_antes_da_receita", "video_primeira_consulta"].includes(sg)) return json({ erro: "Essa salvaguarda é verificada nos dados (aceite do paciente, exame lançado ou vídeo assinado), não marcada à mão." }, 400);
+      if (sg === "justificativa_medica" && String(b.observacao ?? "").trim().length < 40) return json({ erro: "Escreva a justificativa clínica (mín. 40 caracteres)." }, 400);
+      const { data: av } = await s.from("avaliacoes").select("paciente_id").eq("id", b.avaliacao_id).single();
+      const { error } = await s.from("salvaguardas_registro").upsert({ avaliacao_id: b.avaliacao_id, paciente_id: av!.paciente_id, salvaguarda: sg, observacao: b.observacao ?? null, profissional_id: prof.id, cumprida_em: new Date().toISOString() }, { onConflict: "avaliacao_id,salvaguarda" });
+      if (error) return json({ erro: error.message }, 400);
+      await audit("SALVAGUARDA_CUMPRIDA", av!.paciente_id, { salvaguarda: sg, avaliacao_id: b.avaliacao_id });
+      return json({ ok: true, ...(await estadoSalvaguardas(s, av!.paciente_id)) });
+    }
+    if (b.acao === "tcle_enviar") {
+      const { data: p } = await s.from("pacientes").select("id, wa_id, nome, faixa_flexibilizada").eq("id", b.paciente_id).single();
+      if (!p?.faixa_flexibilizada) return json({ erro: "Paciente fora da faixa flexibilizada: TCLE de uso fora da bula não se aplica." }, 400);
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p.id).single();
+      if (!wa.dentroJanela24h(conv?.ultima_entrada_em)) return json({ erro: "Fora da janela de 24 h do WhatsApp: peça ao paciente que mande uma mensagem ou envie na teleconsulta." }, 400);
+      const texto = TCLE_FORA_DA_BULA.texto(String(p.nome ?? "").split(" ")[0]);
+      wa.caixaSaida.length = 0;
+      const r = await wa.botoes(p.wa_id, texto, [{ id: `tcle:aceito:${TCLE_FORA_DA_BULA.versao}`, titulo: "Li e aceito" }, { id: "tcle:duvida", titulo: "Tenho dúvidas" }]);
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: "interactive" });
+      await audit("TCLE_FORA_DA_BULA_ENVIADO", p.id, { versao: TCLE_FORA_DA_BULA.versao });
+      return json({ ok: true, erro: r.erro });
+    }
     if (b.acao === "receita_registrar") {
       const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));
       if (it.bloqueios.length) return json({ erro: "Combinação bloqueada: " + it.bloqueios.join(" ") }, 400);
+      // Política Homie: salvaguardas dos desvios do padrão ouro e teto de dose da faixa flexibilizada.
+      const { data: pf } = await s.from("pacientes").select("faixa_flexibilizada").eq("id", b.paciente_id).single();
+      const teto = checarDoseFlex(it.apresentacao.farmaco, it.dose_mg, !!pf?.faixa_flexibilizada);
+      if (teto) return json({ erro: teto }, 400);
+      const est = await estadoSalvaguardas(s, b.paciente_id);
+      if (est.pendentes.length) return json({ erro: "Salvaguardas pendentes antes da receita: " + est.pendentes.map((x) => SALVAGUARDA_TEXTO[x]).join("; "), pendentes: est.pendentes }, 400);
       if (!b.codigo && !b.link) return json({ erro: "Informe o código ou o link da receita emitida." }, 400);
       if (b.numero_sncr && !validarSNCR(b.numero_sncr)) return json({ erro: "Número SNCR fora do formato (ex.: 2611.7-35.017374001)." }, 400);
       if (it.apresentacao.farmaco === "semaglutida_dm2") return json({ erro: "Apresentação fora da indicação em bula para obesidade." }, 400);

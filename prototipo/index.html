@@ -212,8 +212,9 @@
 
   <!-- INDICADORES: DESFECHO CLÍNICO -->
   <section class="pag" id="pIndClin" hidden>
-    <p class="muted" id="indClinCab">Carregando…</p>
+    <p class="muted"><span id="indClinCab">Carregando…</span> · Coorte <select class="selCoorte"><option value="">todas</option><option value="bula">dentro da bula</option><option value="flexibilizada">flexibilizada (IMC 27–29,9 sem comorbidade)</option></select></p>
     <div class="ind-kpis" id="indClinKpis"></div>
+    <div class="card full" style="margin-bottom:12px"><h2>Coorte flexibilizada × coorte da bula</h2><div id="indCoortes"></div><p class="ind-nota">A política de flexibilização se sustenta se a coorte flexibilizada não tiver mais eventos graves nem pior resposta que a da bula. Se tiver, a política volta para o diretor técnico. Comparação descritiva, sem ajuste por perfil.</p></div>
     <div class="ind-grid">
       <div class="card full"><h2>Perda média de peso por semana de tratamento</h2><div id="indCurva"></div><p class="ind-nota">Média do % de perda em relação ao peso inicial, por semana desde o início do tratamento. Pontos claros: menos de 3 pacientes naquela semana.</p></div>
       <div class="card"><h2>Pacientes por faixa de perda</h2><div id="indFaixas"></div><p class="ind-nota">Pacientes com pelo menos duas pesagens. Referência ABESO: perda ≥ 5% é resposta clinicamente significativa; ≥ 10% é controle.</p></div>
@@ -224,7 +225,7 @@
 
   <!-- INDICADORES: OPERAÇÃO -->
   <section class="pag" id="pIndOp" hidden>
-    <p class="muted" id="indOpCab">Carregando…</p>
+    <p class="muted"><span id="indOpCab">Carregando…</span> · Coorte <select class="selCoorte"><option value="">todas</option><option value="bula">dentro da bula</option><option value="flexibilizada">flexibilizada</option></select></p>
     <div class="ind-kpis" id="indOpKpis"></div>
     <div class="ind-grid">
       <div class="card"><h2>Pacientes por fase do tratamento</h2><div id="indFases"></div></div>
@@ -353,6 +354,7 @@ for (const [k, v] of Object.entries(TIPOS)) $("#tTipo").insertAdjacentHTML("befo
 // ---------- estado ----------
 let cards = [], tarefas = [], respostas = [], tarefaSel = null, pagina = "inicio";
 // Filtro global por origem (direto ou parceiro): aplicado na carga, vale para todas as telas
+let filtroCoorte = "";
 let todosCards = [], todasTarefas = [], canais = [], filtroCanal = (() => { try { return localStorage.getItem("homie_canal") || ""; } catch { return ""; } })();
 const nomeCanal = (cod) => (canais.find((x) => x.codigo === cod) || {}).nome || cod || "—";
 const tagCanal = (cod) => cod && cod !== "direto" ? `<span class="tag" title="Origem do paciente">${esc(nomeCanal(cod))}</span>` : "";
@@ -436,10 +438,13 @@ function svgCurva(pts) {
 const tabela = (cab, linhas) => linhas.length ? `<table class="lista"><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${linhas.map((l) => `<tr style="cursor:default">${l.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>` : '<p class="muted">Sem dados no período.</p>';
 async function renderIndicadores() {
   let d;
-  try { d = await api({ acao: "indicadores", canal: filtroCanal || null }, URL_K); } catch (e) { $("#indClinCab").innerHTML = $("#indOpCab").innerHTML = `<span class="erro">${esc(e.message)}</span>`; return; }
+  $$(".selCoorte").forEach((x) => { x.value = filtroCoorte; x.onchange = () => { filtroCoorte = x.value; renderIndicadores(); }; });
+  try { d = await api({ acao: "indicadores", canal: filtroCanal || null, coorte: filtroCoorte || null }, URL_K); } catch (e) { $("#indClinCab").innerHTML = $("#indOpCab").innerHTML = `<span class="erro">${esc(e.message)}</span>`; return; }
   const cab = `Origem: ${filtroCanal ? esc(nomeCanal(filtroCanal)) : "todas"} · atualizado ${new Date(d.gerado_em).toLocaleString("pt-BR")}`;
   $("#indClinCab").textContent = $("#indOpCab").textContent = cab.replace(/&amp;/g, "&");
   const c = d.clinico, o = d.operacao;
+  $("#indCoortes").innerHTML = tabela(["Coorte", "Pacientes", "Com desfecho", "Perda média", "Perda ≥ 5%", "≥ 5% em 12 sem.", "Eventos graves (90 d) / 100", "Abandono"],
+    (d.coortes || []).map((x) => [x.coorte === "flexibilizada" ? "<b>Flexibilizada</b> (fora da bula)" : "Dentro da bula", fmtN(x.pacientes), fmtN(x.com_desfecho), fmtN(x.perda_media_pct, 1) + "%", fmtN(x.pct_perda_5) + "%", x.resposta_12s_pct_5 != null ? fmtN(x.resposta_12s_pct_5) + "%" : "—", fmtN(x.eventos_graves_por_100, 1), fmtN(x.abandono)]));
   $("#indClinKpis").innerHTML = [
     kpiInd(fmtN(c.kg_perdidos_total, 1) + " kg", "Peso perdido somado", `${c.pacientes_com_desfecho} pacientes com 2+ pesagens`),
     kpiInd(fmtN(c.kg_perdidos_medio, 1) + " kg", "Perda média por paciente"),
@@ -468,6 +473,8 @@ async function renderIndicadores() {
     kpiInd(fmtN(o.receitas_30d), "Receitas emitidas (30 dias)", `${fmtN(o.receitas_vencendo_10d)} vencem em 10 dias`, o.receitas_vencendo_10d ? "a" : ""),
     kpiInd(msg.recebidas ? fmtN(100 * (msg.enviadas_assistente || 0) / Math.max(1, (msg.enviadas_assistente || 0) + (msg.enviadas_equipe || 0))) + "%" : "—", "Respostas pelo assistente", "do total enviado em 30 dias"),
     kpiInd(mot.decididos ? fmtN(100 * mot.aceitos / mot.decididos) + "%" : "—", "Sugestões do motor aceitas", `${fmtN(mot.divergentes)} divergências em 30 dias`),
+    kpiInd(fmtN(o.presencial?.acima_180), "Acima de 180 dias sem presencial", `${fmtN(o.presencial?.entre_150_180)} entre 150 e 180 · ${fmtN(o.presencial?.exigem)} exigem (Res. CFM 2.314)`, o.presencial?.acima_180 ? "r" : o.presencial?.entre_150_180 ? "a" : ""),
+    kpiInd(fmtN(o.faixa_flexibilizada), "Na faixa flexibilizada", "IMC 27–29,9 sem comorbidade (fora da bula)"),
   ].join("");
   $("#indFases").innerHTML = svgBarras((o.por_fase || []).map((f) => ({ r: f.fase, v: f.n })), { rot: (k) => (FASES[k] || k).replace(/ \(.*\)/, "") });
   $("#indNovos").innerHTML = svgBarras((o.novos_por_semana || []).map((f) => ({ r: f.semana, v: f.n })), { cor: "var(--norm)" });
@@ -954,6 +961,33 @@ async function renderFotos(alvo, c) {
 }
 
 
+// ---------- DESVIOS DO PADRÃO OURO (Política Homie) ----------
+const SG_DADOS = { tcle_fora_da_bula: "aceite do paciente no WhatsApp", exames_antes_da_receita: "exame lançado no prontuário", video_primeira_consulta: "atendimento por vídeo assinado" };
+async function renderDesvios(box, c) {
+  let j; try { j = await api({ acao: "desvios", paciente_id: c.id }, URL_P); } catch (e) { box.innerHTML = ""; return; }
+  if (!j.avaliacao || !(j.desvios || []).length) { box.innerHTML = ""; return; }
+  const feitas = Object.fromEntries((j.registros || []).map((r) => [r.salvaguarda, r]));
+  const pend = new Set(j.pendentes || []);
+  const flex = j.desvios.some((d) => d.codigo === "FLEX_IMC27_SEM_COMORB");
+  box.innerHTML = `<div class="card" style="margin-bottom:12px;border-left:4px solid ${pend.size ? "var(--alta)" : "var(--ok)"}">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Desvios do padrão ouro</h2>
+      <span class="muted">${esc(j.avaliacao.politica_versao || "")}${pend.size ? ` · <b style="color:var(--urg)">receita bloqueada: ${pend.size} pendência(s)</b>` : " · salvaguardas obrigatórias cumpridas ✓"}</span></div>
+    ${j.desvios.map((d) => `<details ${d.codigo === "FLEX_IMC27_SEM_COMORB" ? "open" : ""} style="margin-top:8px"><summary><b>${esc(d.etapa)}</b> · <code>${esc(d.codigo)}</code></summary>
+      <div class="duas" style="margin:6px 0"><div><div class="muted">Padrão ouro</div>${esc(d.padrao_ouro)}</div><div><div class="muted">Prática Homie</div>${esc(d.pratica_homie)}</div></div>
+      <ul style="margin:4px 0 0 18px;padding:0">${d.salvaguardas.map((sg) => {
+        const ok = !!feitas[sg] || (!pend.has(sg) && (j.avaliacao.salvaguardas_bloqueantes || []).includes(sg));
+        const auto = SG_DADOS[sg];
+        return `<li style="margin:3px 0">${ok ? "✅" : pend.has(sg) ? "⛔" : "◻️"} ${esc(j.textos[sg] || sg)}${auto ? ` <span class="muted">(verificado por ${esc(auto)})</span>` : ok ? ` <span class="muted">${feitas[sg] ? "· " + dataBR(feitas[sg].cumprida_em) : ""}</span>` : sg === "justificativa_medica" ? ` <button class="btn sm sgJust">Escrever justificativa</button>` : ` <button class="btn sec sm sgOk" data-sg="${esc(sg)}">Confirmar</button>`}</li>`;
+      }).join("")}</ul><div class="muted" style="font-size:12px;margin-top:4px">Fonte: ${esc(d.referencias.join(" · "))}</div></details>`).join("")}
+    ${flex ? `<div style="margin-top:10px">${j.tcle?.aceito ? `<span class="okmsg">TCLE de uso fora da bula aceito em ${dataBR(j.tcle.created_at)}</span>` : '<button class="btn sm" id="sgTcle">Enviar TCLE de uso fora da bula no WhatsApp</button>'}</div>` : ""}
+    ${feitas.justificativa_medica ? `<div style="margin-top:8px;padding:8px;background:#f6f6f2;border-radius:6px"><div class="muted">Justificativa clínica</div>${esc(feitas.justificativa_medica.observacao || "")}</div>` : ""}
+  </div>`;
+  const marcar = async (sg, observacao) => { try { await api({ acao: "salvaguarda_marcar", avaliacao_id: j.avaliacao.id, salvaguarda: sg, observacao }, URL_P); renderDesvios(box, c); } catch (e) { alert(e.message); } };
+  box.querySelectorAll(".sgOk").forEach((b) => b.onclick = () => marcar(b.dataset.sg, null));
+  box.querySelector(".sgJust")?.addEventListener("click", () => { const t = prompt("Justificativa clínica para o uso fora da bula (mín. 40 caracteres). Fica no prontuário e na auditoria:"); if (t) marcar("justificativa_medica", t); });
+  box.querySelector("#sgTcle")?.addEventListener("click", async (ev) => { try { const r = await api({ acao: "tcle_enviar", paciente_id: c.id }, URL_P); ev.target.textContent = r.erro ? "Erro: " + r.erro : "Enviado ✓ (aguardando aceite)"; } catch (e) { alert(e.message); } });
+}
+
 // ---------- PRESCRIÇÃO (dados obrigatórios, item por degrau, pacote Memed/Mevo, registro) ----------
 let pkPlat = "memed";
 async function renderPrescricao(alvo, c) {
@@ -966,7 +1000,7 @@ async function renderPrescricao(alvo, c) {
   const v = (k) => esc(p[k] ?? "");
   const nasc = p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") : "";
   const rasc = (j.receitas || []).find((r) => r.status === "rascunho");
-  alvo.innerHTML = `<div class="duas">
+  alvo.innerHTML = `<div id="rxDesvios"></div><div class="duas">
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Dados para a receita</h2>
         <button class="btn sec sm" id="rxPedir">Pedir ao paciente no WhatsApp</button></div>
       ${falt.length ? `<div class="alrt">Faltam: ${falt.map((x) => `<b>${esc(x.rotulo)}</b> <span class="muted">(${esc(x.obrigatorio_em)})</span>`).join(" · ")}</div>` : '<div class="okmsg">Dados completos para Memed e Mevo ✓</div>'}
@@ -1040,6 +1074,7 @@ async function renderPrescricao(alvo, c) {
   $("#rReg").onclick = async () => { try { await api({ acao: "receita_registrar", paciente_id: c.id, receita_id: rasc?.id, plataforma: $("#rPlat").value, codigo: $("#rCod").value.trim() || null, link: $("#rLink").value.trim() || null, numero_sncr: $("#rSncr").value.trim() || null,
       apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value) }, URL_P); await carregar(); renderPrescricao(alvo, c); } catch (e) { $("#rRes").textContent = e.message; } };
   $$("[data-env]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api({ acao: "receita_enviar", receita_id: b.dataset.env }, URL_P); b.textContent = `Enviada (${r.via})`; } catch (e) { b.textContent = e.message; } }));
+  renderDesvios($("#rxDesvios"), c);
 }
 
 // ---------- KANBAN ----------

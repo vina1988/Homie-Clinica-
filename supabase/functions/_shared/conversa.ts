@@ -223,6 +223,18 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (r !== NAO_TRATADO) return r;
   }
 
+  // TCLE de uso fora da bula (faixa flexibilizada): aceite registrado com evidência
+  if (idInterativo?.startsWith("tcle:aceito:")) {
+    await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "uso_fora_da_bula", versao_termo: idInterativo.slice(12), aceito: true, canal: "whatsapp",
+      evidencia: { wa_message_id: m.id, botao: exibido, em: new Date().toISOString() } });
+    await criarTarefa({ tipo: "revisao_assincrona", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente aceitou o TCLE de uso fora da bula. Conferir as demais salvaguardas e seguir com a decisão." });
+    return enviar(wa.texto(waId, "Obrigado. Seu aceite foi registrado no prontuário. O médico segue com a avaliação e te responde por aqui."), "tcle aceito");
+  }
+  if (idInterativo === "tcle:duvida") {
+    await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(12), descricao: "Paciente tem dúvidas sobre o TCLE de uso fora da bula: o médico deve responder antes da receita." });
+    return enviar(wa.texto(waId, "Sem problema. Vou pedir para o médico falar com você e tirar as dúvidas antes de qualquer decisão."), "tcle dúvida");
+  }
+
   if (idInterativo?.startsWith("faq:ok:")) {
     await s.from("respostas_usos").insert({ resposta_id: idInterativo.slice(7), paciente_id: pac.id, canal: "bot", util: true });
     return enviar(wa.texto(waId, "Que bom que ajudou! Se precisar, digite *menu* ou *equipe*."), "faq útil");

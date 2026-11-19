@@ -139,3 +139,43 @@ export const DESVIOS: Record<string, ModeloDesvio> = {
 export function desvio(codigo: keyof typeof DESVIOS, p: Politica = POLITICA_HOMIE): Desvio {
   return { ...DESVIOS[codigo], politica_versao: p.versao };
 }
+
+// ---------------- TCLE de uso fora da bula (faixa flexibilizada) ----------------
+export const TCLE_FORA_DA_BULA = {
+  versao: "tcle-fora-da-bula-v0.1-2026-11", // rascunho: revisão do advogado pendente
+  texto: (primeiroNome: string) =>
+    `${primeiroNome ? primeiroNome + ", a" : "A"}ntes da receita, preciso do seu aceite em um ponto importante.\n\n` +
+    "Pelo seu peso e altura, você está na faixa de IMC 27 a 29,9 e, até agora, sem doença associada ao peso. Para essa situação, o uso do medicamento *não está previsto na bula* aprovada pela Anvisa nem na diretriz brasileira (ABESO), que indicam o tratamento quando há uma doença associada.\n\n" +
+    "Mesmo assim, o médico pode indicar o tratamento, sob responsabilidade dele, se avaliar que o benefício supera o risco. Isso significa:\n" +
+    "• os efeitos colaterais são os mesmos da bula (náusea, vômito, intestino preso ou solto e, raramente, pancreatite ou problemas na vesícula);\n" +
+    "• a meta é perder de 5% a 10% do peso, junto com alimentação e atividade física;\n" +
+    "• se não houver pelo menos 5% de perda em 12 semanas na dose plena, o tratamento é suspenso;\n" +
+    "• a alternativa é seguir só com alimentação e atividade física, com o apoio da equipe.\n\n" +
+    "Você pode tirar dúvidas com o médico antes de decidir.",
+};
+
+export interface EstadoSalvaguardas {
+  bloqueantes: Salvaguarda[];
+  cumpridas: Salvaguarda[];          // marcadas pelo profissional
+  tcle_fora_da_bula_aceito: boolean; // aceite do paciente (consentimentos)
+  tem_exames: boolean;               // há exame lançado no prontuário
+  teve_video: boolean;               // atendimento por vídeo assinado
+}
+
+/** Salvaguardas ainda pendentes para liberar a receita. TCLE, exames e vídeo são verificados nos dados; o resto, marcado pelo médico. */
+export function pendenciasReceita(e: EstadoSalvaguardas): Salvaguarda[] {
+  const ok = new Set(e.cumpridas);
+  if (e.tcle_fora_da_bula_aceito) ok.add("tcle_fora_da_bula");
+  if (e.tem_exames) ok.add("exames_antes_da_receita");
+  if (e.teve_video) ok.add("video_primeira_consulta");
+  return e.bloqueantes.filter((s) => !ok.has(s));
+}
+
+/** Teto de dose na faixa flexibilizada. Devolve o motivo do bloqueio ou null. */
+export function checarDoseFlex(farmaco: string, doseMg: number, faixaFlex: boolean, p: Politica = POLITICA_HOMIE): string | null {
+  if (!faixaFlex) return null;
+  const teto = p.teto_dose_flex_mg[farmaco];
+  return teto != null && doseMg > teto
+    ? `Faixa flexibilizada (IMC 27–29,9 sem comorbidade): dose máxima ${teto} mg para ${farmaco}. Acima disso não há indicação em bula para a faixa.`
+    : null;
+}

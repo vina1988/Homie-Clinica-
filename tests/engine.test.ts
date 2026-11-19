@@ -362,3 +362,15 @@ test("Quiz real da Bolt (18/11/2026, anonimizado): texto livre sobre pâncreas v
   assert.equal(r.nos.N1, "elegivel_flex_imc27_sem_comorbidade");
   assert.equal(r.rota, "consulta_sincrona");
 });
+
+test("Receita na faixa flexibilizada: pendências verificadas nos dados e teto de dose", async () => {
+  const { pendenciasReceita, checarDoseFlex } = await import("../supabase/functions/_shared/politica.ts");
+  const bloq = ["video_primeira_consulta", "tcle_fora_da_bula", "justificativa_medica", "exames_antes_da_receita"] as const;
+  const base = { bloqueantes: [...bloq], cumpridas: [], tcle_fora_da_bula_aceito: false, tem_exames: false, teve_video: false };
+  assert.equal(pendenciasReceita(base).length, 4);
+  assert.deepEqual(pendenciasReceita({ ...base, tcle_fora_da_bula_aceito: true, tem_exames: true, teve_video: true }), ["justificativa_medica"]);
+  assert.deepEqual(pendenciasReceita({ ...base, tcle_fora_da_bula_aceito: true, tem_exames: true, teve_video: true, cumpridas: ["justificativa_medica"] }), []);
+  assert.ok(checarDoseFlex("semaglutida_2_4", 7.2, true));
+  assert.equal(checarDoseFlex("semaglutida_2_4", 2.4, true), null);
+  assert.equal(checarDoseFlex("semaglutida_2_4", 7.2, false), null);
+});
