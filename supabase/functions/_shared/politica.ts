@@ -71,7 +71,7 @@ export const SALVAGUARDA_TEXTO: Record<Salvaguarda, string> = {
   justificativa_medica: "Justificativa clínica escrita pelo médico no prontuário",
   exames_antes_da_receita: "Exames basais antes da primeira receita",
   teto_dose: "Teto de dose da faixa (semaglutida até 2,4 mg; nunca 7,2 mg)",
-  meta_5_10: "Meta de perda de 5–10% (ABESO R7 admite metas menores em IMC mais baixo)",
+  meta_5_10: "Meta de perda de 5–10% (decisão de protocolo Homie; ABESO R7 recomenda considerar 10% ou mais para a maioria)",
   reavaliar_12s_suspender: "Sem 5% de perda em 12 semanas na dose plena: suspender, não subir",
   registrar_sem_bioimpedancia: "Registrar que não houve medida de composição corporal",
   cintura_guiada: "Cintura autoaferida com orientação (fita no umbigo, expiração)",
@@ -104,7 +104,7 @@ export const DESVIOS: Record<string, ModeloDesvio> = {
     padrao_ouro: "Farmacoterapia com IMC ≥ 30 ou ≥ 27 com complicação relacionada à adiposidade (ABESO R4, Classe I, Nível A; bula).",
     pratica_homie: "IMC 27–29,9 sem comorbidade elegível por decisão médica individual: uso fora da bula.",
     salvaguardas: ["video_primeira_consulta", "exames_antes_da_receita", "tcle_fora_da_bula", "justificativa_medica", "meta_5_10", "teto_dose", "reavaliar_12s_suspender"],
-    referencias: ["ABESO R4", "ABESO R7", "Bula Anvisa", "Anvisa 05/2026 (Wegovy 7,2 mg)", "CEM art. 58"],
+    referencias: ["ABESO R4", "ABESO R31", "Bula Anvisa", "Anvisa 05/2026 (Wegovy 7,2 mg)", "CEM art. 58"],
   },
   FLEX_AVALIACAO_REMOTA: {
     codigo: "FLEX_AVALIACAO_REMOTA", etapa: "Avaliação inicial",
