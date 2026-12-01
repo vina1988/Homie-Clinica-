@@ -67,7 +67,7 @@ export async function autenticar(req: Request): Promise<Sessao | null> {
 export const ACOES: Record<string, Record<string, Requisito>> = {
   kanban: {
     listar: ["fila", "ver"], tarefas: ["fila", "ver"], serie: ["fila", "ver"], mover: ["fila", "decidir"], concluir: ["fila", "editar"],
-    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"],
+    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"], ia_fila: ["conversa", "ver"], ia_validar: ["conversa", "editar"], ia_politica: ["conversa", "ver"], ia_politica_salvar: ["equipe", "administrar"],
     indicadores: ["indicadores", "ver"], equipe: ["equipe", "ver"], semear: ["equipe", "administrar"], marcar_teste: ["equipe", "administrar"],
     respostas: ["protocolo", "ver"], resposta_usar: ["conversa", "editar"], resposta_salvar: ["protocolo", "editar"], resposta_status: ["protocolo", "administrar"],
   },

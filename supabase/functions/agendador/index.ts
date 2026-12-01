@@ -84,8 +84,28 @@ Deno.serve(async (req) => {
   const consultas = { lembretes_email: 0, lembretes_whatsapp: 0, sem_inicio: 0 };
   try { await lembretesConsultas(s, consultas); } catch (e) { console.error("consultas", e); }
 
-  return json({ ...relatorio, consultas });
+  // 7) Validação de IA: item pendente com prazo vencido vira tarefa (uma aberta por paciente)
+  const ia = { vencidas: 0 };
+  try { ia.vencidas = await validacaoVencida(s); } catch (e) { console.error("validacao_ia", e); }
+
+  return json({ ...relatorio, consultas, ia });
 });
+
+// deno-lint-ignore no-explicit-any
+async function validacaoVencida(s: any): Promise<number> {
+  const { data: venc } = await s.from("ia_saidas").select("paciente_id, categoria").eq("status", "pendente").lt("prazo_ate", new Date().toISOString()).limit(200);
+  const porPaciente = new Map<string, string[]>();
+  for (const v of venc ?? []) porPaciente.set(v.paciente_id, [...(porPaciente.get(v.paciente_id) ?? []), v.categoria]);
+  let n = 0;
+  for (const [pid, cats] of porPaciente) {
+    const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pid).eq("tipo", "validacao_ia").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+    if (aberta) continue;
+    await s.from("tarefas").insert({ paciente_id: pid, tipo: "validacao_ia", prioridade: "alta", sla_ate: new Date(Date.now() + 3600_000).toISOString(),
+      descricao: `Resposta da IA aguardando validação além do prazo (${[...new Set(cats)].join(", ")}). Valide em Validação de IA; o paciente está esperando.` });
+    n++;
+  }
+  return n;
+}
 
 // deno-lint-ignore no-explicit-any
 async function regua(s: any, cfg: Config, rel: Record<string, number>) {

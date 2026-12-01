@@ -13,6 +13,7 @@ import * as wa from "./whatsapp.ts";
 import { emailValido } from "./email.ts";
 import { emailConsulta } from "./teleconsulta.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
+import { proporSaida, avisoEmRevisao } from "./ia_saida.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
@@ -29,7 +30,7 @@ const LINK_TERMOS = MARCA.linkTermos;
 const LINK_AVALIACAO = MARCA.linkAvaliacao;
 /** true: quem chega direto ao WhatsApp faz a triagem inteira aqui, sem passar pelo questionário do site. */
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
-const MSG_CONSENT = () => `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
+const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaúde: o acompanhamento é feito a distância, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo.\n\n2. Inteligência artificial: parte da jornada é conduzida por assistentes de IA treinados nos protocolos da equipe. Eles organizam perguntas e orientam hábitos; as respostas individuais são revisadas pela equipe antes do envio, e as decisões clínicas são sempre de um médico. Você pode recusar a IA e seguir só com a equipe.\n\nTermos: ${LINK_TERMOS}`;
 
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
 
@@ -148,6 +149,19 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const msg = tri.codigos.includes("ideacao_suicida")
         ? "Obrigado por nos contar. Você não está sozinho(a). Uma pessoa da nossa equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 (SAMU) ou 188 (CVV, 24 h, gratuito)."
         : "Entendi. Isso precisa de atenção de um profissional. Se a pessoa estiver com dor muito forte, desmaio, falta de ar ou piora rápida, procure o pronto-socorro ou ligue 192. Já acionei a equipe médica, que vai falar com você em instantes. Se estiver usando a medicação, não aplique a próxima dose até falar com o médico.";
+      return enviar(wa.texto(waId, msg), msg);
+    }
+    // Sinais de risco alimentar ou emocional sem urgência imediata: humano em até 2 h, sem IA (categoria nunca libera).
+    // Se a equipe já conduz a conversa, só registra a tarefa (se não houver) e segue para o modo humano.
+    if (tri.cuidado.length && conv.modo === "humano") {
+      const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "saude_mental").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+      if (!ja) await criarTarefa({ tipo: "saude_mental", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Sinal de cuidado (${tri.cuidado.join(", ")}): "${textoLivre.slice(0, 300)}"` });
+    }
+    if (tri.cuidado.length && conv.modo !== "humano") {
+      const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "saude_mental").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+      if (!ja) await criarTarefa({ tipo: "saude_mental", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Sinal de cuidado (${tri.cuidado.join(", ")}): "${textoLivre.slice(0, 300)}"` });
+      await setEstado(conv.estado, ctx, { modo: "humano" });
+      const msg = "Obrigado por confiar isso a nós. É importante e uma pessoa da equipe vai conversar com você por aqui ainda hoje. Se em algum momento sentir que não está seguro(a), ligue 188 (CVV, 24 h, gratuito) ou 192.";
       return enviar(wa.texto(waId, msg), msg);
     }
   }
@@ -312,7 +326,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         await enviar(wa.texto(waId, intro), intro);
         const msg = MSG_CONSENT();
         await setEstado("consent_canal", { respostas: {} });
-        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo" }, { id: "canal:n", titulo: "Não autorizo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
+        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
       }
       if (conv.estado === "aguardando_site") {
         const msg = `Ainda não recebi sua avaliação inicial. O link é ${LINK_AVALIACAO}. Se tiver alguma dúvida, posso chamar a equipe.`;
@@ -328,15 +342,24 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       // Telessaúde exige consentimento livre e esclarecido (Lei 14.510/2022, art. 26-G, I); IA exige transparência (CFM 2.454/2026).
       const { data: cons } = await s.from("consentimentos").select("tipo").eq("paciente_id", pac.id).eq("aceito", true);
       const tem = new Set((cons ?? []).map((c: { tipo: string }) => c.tipo));
+      const { data: recusas } = await s.from("consentimentos").select("tipo").eq("paciente_id", pac.id).eq("tipo", "uso_ia").eq("aceito", false).limit(1);
+      if (recusas?.length) tem.add("uso_ia"); // recusou a IA: não pergunta de novo
       const falta = ["telessaude", "uso_ia"].filter((t) => !tem.has(t));
       if (falta.length && conv.estado === "consent_canal") {
-        const ok = idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo)\b/i.test(textoLivre);
-        if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. Sem essa autorização não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
-        await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: true, evidencia: { wa_message_id: m.id } })));
+        const semIA = idInterativo === "canal:semia" || /\b(sem (ia|intelig[eê]ncia)|s[oó] telessa[uú]de|s[oó] (com )?(a )?equipe|s[oó] humano)\b/i.test(textoLivre);
+        const ok = semIA || idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo)\b/i.test(textoLivre);
+        if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. Sem a autorização de telessaúde não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
+        // Recusa da IA é respeitada (Res. CFM 2.454/2026): telessaúde aceita, uso de IA registrado como recusado
+        await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: !(semIA && tipo === "uso_ia"), evidencia: { wa_message_id: m.id } })));
+        if (semIA) {
+          await s.from("conversas").update({ sem_ia: true }).eq("id", conv.id);
+          conv.sem_ia = true;
+          await enviar(wa.texto(waId, "Combinado: seguimos sem inteligência artificial. As perguntas de segurança continuam automáticas (são fixas, sem IA) e toda dúvida que você escrever vai direto para a equipe."), "sem IA");
+        }
       } else if (falta.length) {
         const msg = MSG_CONSENT();
         await setEstado("consent_canal");
-        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo" }, { id: "canal:n", titulo: "Não autorizo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
+        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
       }
       const respostas = ctx.respostas ?? {};
       const faltam = itensFaltantes(QUESTIONARIOS.triagem_inicial, respostas);
@@ -405,7 +428,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       valor = item.opcoes?.find((o) => o.id === opId)?.valor;
     } else if (textoLivre) {
       valor = interpretar(item, textoLivre);
-      if (valor === undefined && LLM_ATIVO) {
+      if (valor === undefined && LLM_ATIVO && !conv.sem_ia) {
         const r = await interpretarResposta(item, textoLivre);
         await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: "interpretar_resposta", modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: { item: item.id, valor: r.valor, bruto: r.bruto } });
         if (r.valor !== null && r.valor !== undefined) valor = r.valor;
@@ -564,13 +587,27 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (hit) {
       await s.from("respostas_usos").insert({ resposta_id: hit.id, paciente_id: pac.id, canal: "bot" });
       if (hit.canal === "equipe" || hit.clinico) await criarTarefa({ tipo: hit.categoria === "Sintomas e efeitos" ? "evento_adverso" : "escalonamento_conversa", prioridade: hit.canal === "equipe" ? "alta" : "normal", sla_ate: horasDepois(hit.canal === "equipe" ? 4 : 24), descricao: `FAQ "${hit.titulo}" enviada; mensagem: "${textoLivre.slice(0, 200)}"${hit.canal === "equipe" ? " — exige contato da equipe" : " — registro para acompanhamento"}` });
+      await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "biblioteca", categoria: "conteudo_biblioteca", entrada: textoLivre, proposta: hit.texto });
       return enviar(wa.botoes(waId, hit.texto, [{ id: `faq:ok:${hit.id}`, titulo: "Ajudou" }, { id: "humano", titulo: "Falar com a equipe" }]), hit.texto, "ia");
+    }
+    // Recusou a IA: dúvida livre vai direto para a equipe, sem classificar com IA
+    if (conv.sem_ia) {
+      const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
+      if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: `Paciente sem IA: "${textoLivre.slice(0, 200)}"` });
+      await setEstado(conv.estado, ctx, { modo: "humano" });
+      const msg = "Recebi sua mensagem e passei para a equipe, que responde por aqui (atendimento das 8h às 20h). Se for urgente, procure o pronto-socorro ou ligue 192.";
+      return enviar(wa.texto(waId, msg), msg);
     }
     const resumo = `etapa=${pac.etapa}`;
     const c = await classificar(textoLivre, resumo, faqParaIA(faqs));
     await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: "classificar_intencao", modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: c });
 
-    if (c.intencao === "duvida_servico" && c.resposta) return enviar(wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
+    if (c.intencao === "duvida_servico" && c.resposta) {
+      const r = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "atendimento", categoria: "resposta_servico", entrada: textoLivre, proposta: c.resposta, modelo: MODELO });
+      if (r.modo === "direto") return enviar(wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
+      const aviso = avisoEmRevisao(r.prazo);
+      return enviar(wa.texto(waId, aviso), aviso);
+    }
     if (c.intencao === "check_in") return iniciarQuestionario("seguimento_semanal");
     if (c.intencao === "agendar") {
       await criarTarefa({ tipo: "teleconsulta", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Pedido de consulta: ${c.resumo_para_equipe}` });

@@ -447,7 +447,7 @@ export function avaliarRetorno(d: DadosRetorno, politica: Politica = POLITICA_HO
 
 // ---------------- Triagem de mensagem livre (determinística, antes do LLM) ----------------
 const ALERTAS: [RegExp, string][] = [
-  [/\b(me matar|suic[ií]d|tirar (a )?minha vida|n[aã]o quero (mais )?viver|acabar com tudo)\b/i, "ideacao_suicida"],
+  [/\b(me matar|suic[ií]d|tirar (a )?minha vida|n[aã]o quero (mais )?viver|acabar com tudo|quero morrer|vontade de morrer|me (cortar|machucar|ferir)|autoles|n[aã]o aguento mais viver|melhor (eu )?n[aã]o existir)\b/i, "ideacao_suicida"],
   [/\bdor\b(?=.{0,60}(barriga|abd[oô]m|est[oô]mago))(?=.{0,60}(forte|intensa|insuport|horr[ií]vel))|\b(forte|intensa|muita)\s+dor\b.{0,30}(barriga|abd[oô]m|est[oô]mago)/i, "dor_abdominal_intensa"],
   [/\b(vomit|v[oô]mito)\w*\b.{0,40}\b(n[aã]o para|sem parar|o dia todo|v[aá]rias vezes|n[aã]o consigo beber)\b/i, "vomitos_persistentes"],
   [/\b(amarel|icter)/i, "dor_hipocondrio_ictericia"],
@@ -457,7 +457,18 @@ const ALERTAS: [RegExp, string][] = [
   [/\b(hipoglicemia|glicose (baixa|caiu))\b/i, "hipoglicemia"],
 ];
 
-export function triarTexto(texto: string): { alerta: boolean; codigos: string[] } {
+// Sinais de cuidado (sem urgência imediata, mas exigem humano em horas e nunca resposta de IA):
+// comportamento alimentar de risco, que o GLP-1 pode mascarar ao reduzir o apetite.
+const CUIDADOS: [RegExp, string][] = [
+  [/\b(provoc|induz|for[cç])\w*\s+(o\s+)?v[oô]mito|\bvomit\w*\s+de\s+prop[oó]sito|\bp[oô]r\s+(a\s+)?comida\s+pra\s+fora\b/i, "purgacao"],
+  [/\b(laxante|diur[eé]tico)s?\b.{0,40}\b(emagrec|perder peso|secar)/i, "laxante_para_emagrecer"],
+  [/\b(fico|fiquei|passo|passei)\s+(o\s+dia\s+(todo|inteiro)|\d+\s+dias?|dias?)\s+sem\s+comer\b|\bparei\s+de\s+comer\b|\bn[aã]o\s+(estou|t[oô])\s+comendo\s+nada\b/i, "restricao_grave"],
+  [/\b(compuls[aã]o|como\s+escondid|como\s+sem\s+parar|perco\s+o\s+controle\s+(quando|com|da)\s+comida)\b/i, "compulsao"],
+  [/\b(nojo|[oó]dio)\s+do\s+meu\s+corpo\b|\bmedo\s+de\s+engordar\b/i, "imagem_corporal"],
+];
+
+export function triarTexto(texto: string): { alerta: boolean; codigos: string[]; cuidado: string[] } {
   const codigos = ALERTAS.filter(([re]) => re.test(texto)).map(([, c]) => c);
-  return { alerta: codigos.length > 0, codigos };
+  const cuidado = CUIDADOS.filter(([re]) => re.test(texto)).map(([, c]) => c);
+  return { alerta: codigos.length > 0, codigos, cuidado };
 }

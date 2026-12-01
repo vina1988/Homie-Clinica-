@@ -58,15 +58,18 @@ Deno.serve(async (req) => {
   try {
     if (b.acao === "ficha") {
       const pid = b.paciente_id;
-      const [h, e, a, at] = await Promise.all([
+      const [h, e, a, at, ia, cons] = await Promise.all([
         s.from("historico").select("*").eq("paciente_id", pid).order("tipo").order("created_at"),
         s.from("exames").select("*").eq("paciente_id", pid).order("data_coleta", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }),
         s.from("arquivos").select("*").eq("paciente_id", pid).is("excluido_em", null).order("created_at", { ascending: false }),
         s.from("atendimentos").select("id, modalidade, dominio, queixa, anamnese, exame_fisico, dados_informados, hipoteses, cid10, conduta, orientacoes, proximo_retorno, inicio, fim, agendamento_id, assinado_em, assinatura, pdf_sha256, created_at, profissionais(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }),
+        // Apoio de IA registrado no prontuário (Res. CFM 2.454/2026): o que a IA propôs, quem validou e o que foi enviado
+        s.from("ia_saidas").select("id, agente, versao_agente, categoria, modelo, entrada, proposta, final, status, motivo_recusa, validado_em, enviado_em, created_at, profissionais:validado_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(200),
+        s.from("consentimentos").select("tipo, aceito, versao_termo, created_at").eq("paciente_id", pid).eq("tipo", "uso_ia").order("created_at", { ascending: false }).limit(1),
       ]);
       const arquivos = await Promise.all((a.data ?? []).map(async (x) => ({ ...x, url: (await s.storage.from(BUCKET).createSignedUrl(x.caminho, 600)).data?.signedUrl ?? null })));
       await audit("PRONTUARIO_ACESSO", pid, { arquivos: arquivos.length });   // acesso a dado sensível fica registrado
-      return json({ historico: h.data, exames: e.data, arquivos, atendimentos: at.data, catalogo: Object.fromEntries(Object.entries(EXAMES_REF).map(([k, v]) => [k, { nome: v.nome, unidade: v.unidade, min: v.min, max: v.max }])), ia_ativa: LLM_ATIVO });
+      return json({ historico: h.data, exames: e.data, arquivos, atendimentos: at.data, apoio_ia: ia.data ?? [], consentimento_ia: cons.data?.[0] ?? null, catalogo: Object.fromEntries(Object.entries(EXAMES_REF).map(([k, v]) => [k, { nome: v.nome, unidade: v.unidade, min: v.min, max: v.max }])), ia_ativa: LLM_ATIVO });
     }
     if (b.acao === "historico_salvar") {
       if (!b.descricao || !b.tipo) return json({ erro: "tipo e descrição são obrigatórios" }, 400);

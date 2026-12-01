@@ -166,6 +166,7 @@
   <a href="#/kanban" data-p="kanban"><span class="ic">▥</span>Kanban do funil</a>
   <a href="#/agenda" data-p="agenda"><span class="ic">◷</span>Agenda e teleconsulta<span class="badge" id="bAgenda">–</span></a>
   <a href="#/conversas" data-p="conversas"><span class="ic">✉</span>Conversas (WhatsApp)<span class="badge r" id="bConv">–</span></a>
+  <a href="#/ia" data-p="ia"><span class="ic">✓</span>Validação de IA<span class="badge" id="bIA">–</span></a>
   <div class="grupo">Indicadores</div>
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
   <a href="#/ind-operacao" data-p="ind-operacao"><span class="ic">◔</span>Operação</a>
@@ -273,6 +274,7 @@
   <section class="pag" id="pAgenda" hidden><div id="agCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pConsulta" hidden><div id="csCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pConversas" hidden><div id="cvCorpo"></div></section>
+  <section class="pag" id="pIA" hidden><div class="abas" id="iaAbas"><button data-a="fila">Fila de validação</button><button data-a="politica">Política e indicadores</button><button data-a="inventario">Inventário de IA</button></div><div id="iaCorpo"></div></section>
   <section class="pag" id="pCertificado" hidden><div id="ctCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pRegua" hidden><div id="rgCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pEquipe" hidden>
@@ -425,7 +427,7 @@ async function api(body, url = URL_FN) {
 }
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
 const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
 async function iniciarSessao() {
@@ -449,7 +451,7 @@ const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médi
 const ENG = { "1_engajado": "Engajado", "2_atencao": "Atenção", "3_em_risco": "Em risco", "4_inativo": "Inativo", "5_encerrado": "Encerrado" };
 const FASE_ETAPA = { "4_inicio": "em_tratamento", "5_titulacao": "em_tratamento", "6_resposta": "em_tratamento", "7_manutencao": "manutencao", "8_pausado": "pausado", "10_encerrado": "encerrado" };
 const FARM = { tirzepatida: "Tirzepatida", semaglutida_2_4: "Semaglutida", liraglutida_3: "Liraglutida" };
-const TIPOS = { revisao_assincrona: "Revisão médica", teleconsulta: "Teleconsulta", urgencia: "Urgência", evento_adverso: "Evento adverso", retorno: "Retorno/seguimento", renovacao_receita: "Emitir/renovar receita", presencial: "Presencial", escalonamento_conversa: "Conversa com a equipe", nutricao: "Nutrição", psicologia: "Psicologia", educacao_fisica: "Educação física" };
+const TIPOS = { revisao_assincrona: "Revisão médica", teleconsulta: "Teleconsulta", urgencia: "Urgência", evento_adverso: "Evento adverso", retorno: "Retorno/seguimento", renovacao_receita: "Emitir/renovar receita", presencial: "Presencial", escalonamento_conversa: "Conversa com a equipe", nutricao: "Nutrição", psicologia: "Psicologia", educacao_fisica: "Educação física", saude_mental: "Sinal de cuidado (saúde mental)", validacao_ia: "Validação de IA vencendo" };
 const SINT = { nausea_leve: "Náusea", constipacao: "Constipação", diarreia_leve: "Diarreia", vomitos_persistentes: "Vômitos persistentes", dor_abdominal_intensa: "Dor abdominal intensa", dor_hipocondrio_ictericia: "Icterícia", hipoglicemia: "Hipoglicemia", perda_visual_subita: "Alteração visual", reacao_local: "Reação local", ideacao_suicida: "Ideação suicida", gravidez: "Gravidez", desidratacao: "Desidratação", nodulo_cervical: "Nódulo cervical" };
 const INT = { 1: "pouco", 2: "atrapalhou o dia", 3: "impediu a rotina" };
 const ORDEM_P = { urgente: 0, alta: 1, normal: 2, baixa: 3 };
@@ -508,7 +510,7 @@ async function carregar(auto = false) {
     aplicarCanal();
     $("#atualizado").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   } catch (e) { $("#atualizado").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
-  badges(); badgeAgenda(); if (posso("conversa", "ver")) carregarConversas().catch(() => {});
+  badges(); badgeAgenda(); if (posso("conversa", "ver")) { carregarConversas().catch(() => {}); badgeIA().catch(() => {}); }
   if (!auto || pagina === "conversas") return auto ? undefined : render();
   if (!podeRedesenhar()) return;
   const m = $(".main"), y = m ? m.scrollTop : 0;
@@ -533,6 +535,7 @@ function render() {
   if (pagina === "agenda") renderAgenda();
   if (pagina === "certificado") renderCertificado();
   if (pagina === "conversas") renderConversas();
+  if (pagina === "ia") renderIA();
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -1116,12 +1119,81 @@ async function atualizarMsgsCv(rolar) {
   box.innerHTML = (m.mensagens || []).map((x) => `<div class="msg ${x.direcao === "entrada" ? "in" : "out"}">${fmt(x.conteudo || "")}<small>${x.direcao === "entrada" ? "" : x.autor === "profissional" ? "equipe · " : "assistente · "}${new Date(x.created_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</small></div>`).join("") || '<div class="muted">Sem mensagens.</div>';
   if (rolar || noFim) box.scrollTop = 1e6;
 }
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+
+// ---------- VALIDAÇÃO DE IA (trava antes do envio; política por categoria; inventário) ----------
+const CATS_IA = { conteudo_biblioteca: "Biblioteca aprovada", resposta_servico: "Resposta sobre o serviço", orientacao_habito: "Orientação de hábito", sintoma_efeito: "Sintoma ou efeito", encaminhamento_parceiro: "Encaminhamento a parceiro", conduta_medica: "Conduta médica", risco_emocional_alimentar: "Risco emocional ou alimentar" };
+const MODOS_IA = { direto: "Envio direto", validacao: "Validação antes do envio", humano: "Só humano" };
+let iaAba = "fila", iaFila = [];
+const dataHoraBR = (t) => (t ? new Date(t).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
+async function badgeIA() {
+  const d = await api({ acao: "ia_fila", incluir_teste: MOSTRAR_TESTE }, URL_K); iaFila = d.fila || [];
+  const n = iaFila.length, venc = iaFila.filter((x) => x.vencida).length;
+  $("#bIA").textContent = n; $("#bIA").className = "badge" + (venc ? " r" : "");
+  return iaFila;
+}
+async function renderIA() {
+  $$("#iaAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === iaAba); b.onclick = () => { iaAba = b.dataset.a; renderIA(); }; });
+  const el = $("#iaCorpo"); el.innerHTML = '<div class="vazio">Carregando…</div>';
+  try {
+    if (iaAba === "fila") return await renderIAFila(el);
+    const d = await api({ acao: "ia_politica" }, URL_K);
+    if (iaAba === "politica") return renderIAPolitica(el, d);
+    renderIAInventario(el, d);
+  } catch (e) { el.innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
+}
+async function renderIAFila(el) {
+  await badgeIA();
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Respostas redigidas pelos assistentes de IA que só chegam ao paciente depois de validadas. Aprovar envia o texto como está; editar envia a sua versão; recusar não envia nada (responda pela caixa de Conversas, se precisar). Conduta médica só um médico valida.</p>
+    ${iaFila.length ? iaFila.map((x) => `<div class="card" style="margin:10px 0;${x.vencida ? "border-color:var(--urg)" : ""}" data-ia="${x.id}">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(x.nome || "Sem nome")}</b> ${tagTeste(x)} <span class="muted">final ${esc(x.wa_final || "—")}</span>
+        <div class="muted">${esc(CATS_IA[x.categoria] || x.categoria)} · valida: ${esc(x.quem_valida)} · ${esc(x.agente)} (${esc(x.versao_agente)})</div></div>
+        <div style="text-align:right">${x.vencida ? '<span class="chip r">prazo vencido</span>' : `<span class="chip">até ${dataHoraBR(x.prazo_ate)}</span>`}${x.dentro_janela ? "" : '<div><span class="chip r">fora das 24 h</span></div>'}</div></div>
+      ${x.entrada ? `<div style="margin-top:8px"><span class="muted">Paciente escreveu:</span><div class="msg in" style="max-width:100%">${fmt(x.entrada)}</div></div>` : ""}
+      <div style="margin-top:6px"><span class="muted">Proposta da IA (edite se precisar):</span><textarea data-txt rows="4" style="width:100%">${esc(x.proposta)}</textarea></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-dec="aprovar">Aprovar e enviar</button><button class="btn sec" data-dec="editar">Enviar minha versão</button><button class="btn sec" data-dec="recusar">Recusar</button><a class="btn sec" href="#/paciente/${x.paciente_id}" onclick="fichaAba='conversa'">Abrir conversa</a></div>
+      <div class="erro" data-res></div></div>`).join("") : '<div class="vazio">Nada aguardando validação. 🎉</div>'}</div>`;
+  $$("[data-ia]").forEach((card) => card.querySelectorAll("[data-dec]").forEach((b) => (b.onclick = async () => {
+    const id = card.dataset.ia, dec = b.dataset.dec, x = iaFila.find((y) => y.id === id), txt = card.querySelector("[data-txt]").value.trim();
+    let motivo = null;
+    if (dec === "recusar") { motivo = prompt("Motivo da recusa (ajuda a melhorar o assistente):", ""); if (motivo === null) return; }
+    // Se o texto foi alterado, "Aprovar" vira "editar": o que sai é sempre o que está na caixa
+    const decisao = dec === "aprovar" && txt !== (x.proposta || "").trim() ? "editar" : dec;
+    card.querySelectorAll("button").forEach((z) => (z.disabled = true));
+    try { const r = await api({ acao: "ia_validar", id, decisao, texto: txt, motivo }, URL_K); if (r.erro) card.querySelector("[data-res]").textContent = "WhatsApp recusou: " + r.erro; else renderIA(); }
+    catch (e) { card.querySelector("[data-res]").textContent = e.message; card.querySelectorAll("button").forEach((z) => (z.disabled = false)); }
+  })));
+}
+function renderIAPolitica(el, d) {
+  const dt = ME?.papel === "diretor_tecnico", ind = d.indicadores || {};
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">O que cada categoria de resposta da IA pode fazer. "Nunca libera" não aceita envio direto em hipótese nenhuma. Só o diretor técnico altera; toda mudança fica na auditoria. Os números são dos últimos 90 dias e servem para decidir quando destravar uma categoria.</p>
+    <table class="lista"><tr><th>Categoria</th><th>Modo</th><th class="num">Prazo (h)</th><th>Quem valida</th><th>Critério para destravar</th><th class="num">Saídas</th><th class="num">Aprovadas sem edição</th><th class="num">Editadas</th><th class="num">Recusadas</th></tr>
+    ${(d.politica || []).map((p) => { const k = ind[p.categoria] || { total: 0, aprovadas: 0, editadas: 0, recusadas: 0, diretas: 0 }; const val = k.aprovadas + k.editadas + k.recusadas; const pct = val ? Math.round((100 * k.aprovadas) / val) + "%" : "—";
+      return `<tr style="cursor:default" data-cat="${p.categoria}"><td><b>${esc(CATS_IA[p.categoria] || p.categoria)}</b><div class="muted">${esc(p.descricao)}</div>${p.nunca_libera ? '<span class="chip r">nunca libera</span>' : ""}</td>
+        <td>${dt ? `<select data-modo>${Object.entries(MODOS_IA).filter(([m]) => !(p.nunca_libera && m === "direto")).map(([m, r]) => `<option value="${m}" ${m === p.modo ? "selected" : ""}>${r}</option>`).join("")}</select>` : esc(MODOS_IA[p.modo])}</td>
+        <td class="num">${dt ? `<input data-prazo type="number" min="0" max="72" step="0.5" value="${p.prazo_horas}" style="width:64px">` : esc(String(p.prazo_horas))}</td>
+        <td>${esc(p.quem_valida)}</td><td class="muted">${esc(p.criterio_liberacao || "")}</td><td class="num">${k.total}</td><td class="num">${k.aprovadas} (${pct})</td><td class="num">${k.editadas}</td><td class="num">${k.recusadas}</td></tr>`; }).join("")}</table>
+    ${dt ? '<button class="btn" id="iaPolSalvar" style="margin-top:8px">Salvar alterações</button>' : '<p class="muted">Somente leitura: alterações são feitas pelo diretor técnico.</p>'}<div id="iaPolRes" class="erro"></div></div>`;
+  if (!dt) return;
+  $("#iaPolSalvar").onclick = async () => {
+    const mud = [...el.querySelectorAll("[data-cat]")].map((tr) => ({ categoria: tr.dataset.cat, modo: tr.querySelector("[data-modo]").value, prazo_horas: Number(tr.querySelector("[data-prazo]").value) }))
+      .filter((m) => { const p = d.politica.find((x) => x.categoria === m.categoria); return p.modo !== m.modo || Number(p.prazo_horas) !== m.prazo_horas; });
+    if (!mud.length) { $("#iaPolRes").textContent = "Nada mudou."; return; }
+    if (mud.some((m) => m.modo === "direto") && !confirm("Você está liberando envio direto (sem validação) para alguma categoria. Confirma que o critério de liberação foi atingido e aprovado pela Comissão de IA?")) return;
+    try { for (const m of mud) await api({ acao: "ia_politica_salvar", ...m }, URL_K); renderIA(); } catch (e) { $("#iaPolRes").textContent = e.message; }
+  };
+}
+function renderIAInventario(el, d) {
+  const RISCO = { baixo: "Baixo", medio: "Médio", alto: "Alto", inaceitavel: "Inaceitável" };
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Inventário dos sistemas de IA da clínica com classificação de risco, como pede a Res. CFM 2.454/2026 para instituições que usam IA própria. Base para a Comissão de IA e Telemedicina.</p>
+    <table class="lista"><tr><th>Sistema</th><th>Finalidade</th><th>Modelo</th><th>Risco</th><th>Supervisão humana</th><th>Fala com paciente</th><th>Situação</th><th>Revisado em</th></tr>
+    ${(d.sistemas || []).map((x) => `<tr style="cursor:default"><td><b>${esc(x.nome)}</b>${x.observacoes ? `<div class="muted">${esc(x.observacoes)}</div>` : ""}</td><td>${esc(x.finalidade)}</td><td>${esc(x.modelo || "regras, sem IA generativa")}</td><td><span class="chip ${x.risco === "alto" || x.risco === "inaceitavel" ? "r" : x.risco === "medio" ? "a" : ""}">${RISCO[x.risco]}</span></td><td>${esc(x.supervisao)}</td><td>${x.fala_com_paciente ? "Sim" : "Não"}</td><td>${esc(x.status)}</td><td>${dataBR(x.revisado_em)}</td></tr>`).join("")}</table></div>`;
+}
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -1568,6 +1640,10 @@ async function renderProntuario(alvo, c) {
         <button class="btn sec w" id="arqUp">Anexar documento</button>
         <h3 style="margin-top:18px">Pedido do titular (LGPD)</h3><p class="refs">O prontuário é conservado por no mínimo 20 anos (Lei 13.787/2018) e não pode ser apagado; a pedido do titular, o tratamento é encerrado, as mensagens param e o consentimento de comunicação é revogado (LGPD art. 16, I e art. 18).</p>
         <button class="btn sec w" id="lgpd">Registrar pedido de exclusão / oposição</button></div>
+    </div>
+    <div class="card" style="margin-top:14px"><h2>Apoio de IA</h2>
+      <p class="refs">Registro do uso de inteligência artificial no cuidado (Res. CFM 2.454/2026): o que o assistente propôs, quem validou e o que foi enviado. ${j.consentimento_ia ? (j.consentimento_ia.aceito ? `Paciente autorizou o uso de IA em ${dataBR(j.consentimento_ia.created_at)}.` : `<b>Paciente recusou o uso de IA</b> em ${dataBR(j.consentimento_ia.created_at)}: atendimento só com a equipe.`) : "Sem registro de consentimento de IA."}</p>
+      ${(j.apoio_ia || []).length ? `<table class="lista"><tr><th>Quando</th><th>Assistente</th><th>Categoria</th><th>Situação</th><th>Texto</th></tr>${(j.apoio_ia || []).map((x) => `<tr style="cursor:default"><td>${dataHoraBR(x.created_at)}</td><td>${esc(x.agente)}<div class="muted">${esc(x.versao_agente)}</div></td><td>${esc(CATS_IA[x.categoria] || x.categoria)}</td><td>${{ direta: "Enviada direto (biblioteca)", pendente: "Aguardando validação", aprovada: "Aprovada sem edição", editada: "Editada e enviada", recusada: "Recusada", expirada: "Expirada" }[x.status] || x.status}${x.profissionais?.nome ? `<div class="muted">${esc(x.profissionais.nome)}${x.validado_em ? " · " + dataHoraBR(x.validado_em) : ""}</div>` : ""}</td><td>${esc((x.final || x.proposta || "").slice(0, 220))}${x.status === "editada" ? `<div class="muted">Proposta original: ${esc((x.proposta || "").slice(0, 160))}</div>` : ""}${x.motivo_recusa ? `<div class="muted">Motivo: ${esc(x.motivo_recusa)}</div>` : ""}</td></tr>`).join("")}</table>` : '<div class="vazio">Nenhuma saída de IA registrada para este paciente.</div>'}
     </div>`;
   const recarregar = () => renderProntuario(alvo, c);
   $$("[data-hst]").forEach((b) => (b.onclick = async () => { const h = hist.find((x) => x.id === b.dataset.hst); await api({ acao: "historico_salvar", id: h.id, paciente_id: c.id, tipo: h.tipo, descricao: h.descricao, codigo: h.codigo, status: b.dataset.st }, URL_P); recarregar(); }));

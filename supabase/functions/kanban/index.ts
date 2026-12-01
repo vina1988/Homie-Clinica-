@@ -11,6 +11,10 @@
  *  mensagens { paciente_id }                → histórico da conversa no WhatsApp
  *  responder { paciente_id, texto }         → mensagem da equipe ao paciente (dentro da janela de 24 h); quem responde assume a conversa
  *  conversas { incluir_teste?, canal? }     → caixa de conversas do WhatsApp (clinica.v_conversas), mais recentes primeiro
+ *  ia_fila { incluir_teste? }                → saídas de IA aguardando validação humana (mais antigas primeiro)
+ *  ia_validar { id, decisao, texto?, motivo? } → aprovar / editar (envia ao paciente) ou recusar; conduta médica só médico
+ *  ia_politica                              → política por categoria, inventário de IA e indicadores de 90 dias
+ *  ia_politica_salvar { categoria, modo, prazo_horas } → só diretor técnico; categorias "nunca libera" não aceitam direto
  *  conversa_modo { paciente_id, modo }      → "humano" (equipe assume) ou "ia" (devolve ao assistente e conclui a tarefa de conversa)
  *  respostas                                → base de respostas prontas (FAQ + modelos) com uso
  *  resposta_salvar { id, ...campos }         → cria/edita (editar texto aprovado volta para rascunho)
@@ -21,7 +25,7 @@
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { exigir } from "../_shared/acesso.ts";
+import { exigir, eMedico } from "../_shared/acesso.ts";
 
 const s = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "clinica" }, auth: { persistSession: false } });
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-prototipo-token, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -153,6 +157,84 @@ Deno.serve(async (req) => {
       // Quem responde assume a conversa: o assistente para de responder até a equipe devolver
       if (b.assumir !== false) await s.from("conversas").update({ modo: "humano", profissional_atribuido: prof.id }).eq("id", conv!.id);
       return json({ ok: true, erro: r.erro });
+    }
+
+    // ---------- Governança de IA: fila de validação, política por categoria e inventário ----------
+    if (b.acao === "ia_fila") {
+      let q = s.from("v_ia_fila").select("*").order("prazo_ate", { ascending: true }).limit(200);
+      if (!b.incluir_teste) q = q.eq("teste", false);
+      const { data, error } = await q;
+      if (error) return json({ erro: error.message }, 400);
+      return json({ fila: data });
+    }
+
+    if (b.acao === "ia_validar") {
+      const decisao = String(b.decisao ?? "");
+      if (!["aprovar", "editar", "recusar"].includes(decisao)) return json({ erro: "decisão inválida" }, 400);
+      const { data: it } = await s.from("ia_saidas").select("id, paciente_id, conversa_id, categoria, proposta, status").eq("id", b.id).single();
+      if (!it) return json({ erro: "item não encontrado" }, 404);
+      if (it.status !== "pendente") return json({ erro: "este item já foi validado" }, 409);
+      if (it.categoria === "conduta_medica" && !eMedico(prof)) return json({ erro: "conduta médica: só um médico valida" }, 403);
+      const agora = new Date().toISOString();
+      // Sem mais pendências do paciente: fecha a tarefa de validação vencida, se houver
+      const fecharTarefa = async () => {
+        const { count } = await s.from("ia_saidas").select("id", { count: "exact", head: true }).eq("paciente_id", it.paciente_id).eq("status", "pendente");
+        if (!count) await s.from("tarefas").update({ status: "concluida", concluida_em: agora, resolucao: { por: prof.id, como: "fila de validação de IA zerada" } })
+          .eq("paciente_id", it.paciente_id).eq("tipo", "validacao_ia").in("status", ["aberta", "em_andamento"]);
+      };
+      if (decisao === "recusar") {
+        await s.from("ia_saidas").update({ status: "recusada", motivo_recusa: String(b.motivo ?? "").slice(0, 500) || null, validado_por: prof.id, validado_em: agora }).eq("id", it.id).eq("status", "pendente");
+        await s.from("auditoria").insert({ ator: prof.id, acao: "IA_SAIDA_RECUSADA", tabela: "ia_saidas", registro_id: it.id, dados: { motivo: b.motivo ?? null } });
+        await fecharTarefa();
+        return json({ ok: true });
+      }
+      const texto = decisao === "editar" ? String(b.texto ?? "").trim() : it.proposta;
+      if (!texto) return json({ erro: "mensagem vazia" }, 400);
+      const { data: p } = await s.from("pacientes").select("wa_id").eq("id", it.paciente_id).single();
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", it.paciente_id).single();
+      const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
+      if (!dentro) return json({ erro: "Fora da janela de 24 h do WhatsApp: recuse este item e use o reengajamento (modelo aprovado)." }, 400);
+      // Trava contra validação dupla: só segue quem conseguir mudar de pendente para aprovada/editada
+      const status = decisao === "editar" && texto !== it.proposta ? "editada" : "aprovada";
+      const { data: mudou } = await s.from("ia_saidas").update({ status, final: texto, validado_por: prof.id, validado_em: agora }).eq("id", it.id).eq("status", "pendente").select("id");
+      if (!mudou?.length) return json({ erro: "este item já foi validado por outra pessoa" }, 409);
+      const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
+      await s.from("ia_saidas").update({ enviado_em: r.erro ? null : agora, envio_erro: r.erro ?? null, wa_message_id: r.id ?? null }).eq("id", it.id);
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "ia", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, tipo: "text",
+        payload: { type: "text", text: { body: texto }, ia_saida_id: it.id, validado_por: prof.id, status_validacao: status } });
+      await fecharTarefa();
+      return json({ ok: true, status, erro: r.erro });
+    }
+
+    if (b.acao === "ia_politica") {
+      const [{ data: pol }, { data: sis }, { data: stats }] = await Promise.all([
+        s.from("ia_politica").select("*").order("nunca_libera").order("categoria"),
+        s.from("ia_sistemas").select("*").order("risco").order("nome"),
+        s.from("ia_saidas").select("categoria, status").gte("created_at", new Date(Date.now() - 90 * 864e5).toISOString()).limit(5000),
+      ]);
+      // Indicadores por categoria (90 dias): base para destravar por critério
+      const ind: Record<string, { total: number; aprovadas: number; editadas: number; recusadas: number; diretas: number }> = {};
+      for (const r of stats ?? []) {
+        const k = (ind[r.categoria] ??= { total: 0, aprovadas: 0, editadas: 0, recusadas: 0, diretas: 0 });
+        k.total++;
+        if (r.status === "aprovada") k.aprovadas++; else if (r.status === "editada") k.editadas++; else if (r.status === "recusada") k.recusadas++; else if (r.status === "direta") k.diretas++;
+      }
+      return json({ politica: pol, sistemas: sis, indicadores: ind });
+    }
+
+    if (b.acao === "ia_politica_salvar") {
+      if (prof.papel !== "diretor_tecnico") return json({ erro: "só o diretor técnico altera a política de IA" }, 403);
+      const { data: atual } = await s.from("ia_politica").select("*").eq("categoria", b.categoria).single();
+      if (!atual) return json({ erro: "categoria não encontrada" }, 404);
+      const modo = String(b.modo ?? atual.modo);
+      if (!["direto", "validacao", "humano"].includes(modo)) return json({ erro: "modo inválido" }, 400);
+      if (atual.nunca_libera && modo === "direto") return json({ erro: "esta categoria nunca libera envio direto" }, 400);
+      const prazo = b.prazo_horas != null ? Number(b.prazo_horas) : Number(atual.prazo_horas);
+      if (!(prazo >= 0 && prazo <= 72)) return json({ erro: "prazo entre 0 e 72 horas" }, 400);
+      const { error } = await s.from("ia_politica").update({ modo, prazo_horas: prazo, updated_by: prof.id, updated_at: new Date().toISOString() }).eq("categoria", b.categoria);
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ ator: prof.id, acao: "IA_POLITICA_ALTERADA", tabela: "ia_politica", dados: { categoria: b.categoria, de: { modo: atual.modo, prazo_horas: atual.prazo_horas }, para: { modo, prazo_horas: prazo } } });
+      return json({ ok: true });
     }
 
     if (b.acao === "conversas") {
