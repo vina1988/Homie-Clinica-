@@ -16,7 +16,7 @@ import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
-import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes } from "./questionarios.ts";
+import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
 import { MARCA, CANAL_DIRETO } from "./marca.ts";
@@ -29,7 +29,7 @@ const LINK_AVALIACAO = MARCA.linkAvaliacao;
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
 const MSG_CONSENT = () => `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
 
-type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string };
+type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number };
 
 // deno-lint-ignore no-explicit-any
 export async function processar(m: Record<string, any>, contato?: Record<string, any>) {
@@ -60,16 +60,20 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   const criarTarefa = (t: Record<string, unknown>) => s.from("tarefas").insert({ paciente_id: pac.id, ...t }).select().single();
 
   // ---------- coleta de dados para a receita ----------
-  async function coletarDados(inicio: boolean): Promise<unknown> {
+  async function coletarDados(inicio: boolean, modoInicial: "receita" | "cadastro" = "receita", extraCtx: Ctx = {}): Promise<unknown> {
     const { data: p } = await s.from("pacientes").select("*").eq("id", pac.id).single();
-    const ORDEM = ["cpf", "data_nascimento", "endereco", "numero", "tabagismo"];
-    const pend = () => { const f = faltantes(p!).map((x) => x.campo); const l = ORDEM.filter((c) => c === "numero" ? (p!.cep && !p!.numero) : f.includes(c)); return l; };
+    const modo = inicio ? modoInicial : (ctx.modo ?? "receita");
+    const base: Ctx = inicio ? { ...extraCtx, modo } : { modo, msg_final: ctx.msg_final, exames: ctx.exames };
+    // Cadastro (após a triagem): só o necessário para identificar e localizar (UF da telemedicina). CPF e número ficam para a receita (LGPD, minimização).
+    const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero", "tabagismo"];
+    const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (p!.cep && !p!.numero) : c === "endereco" && modo === "cadastro" ? !p!.cidade : f.includes(c)); };
     const perguntar = async (campo: string, extra = "") => {
-      await setEstado("coleta_dados", { campo });
+      await setEstado("coleta_dados", { ...base, campo });
       const T: Record<string, string> = {
+        nome: "Qual o seu *nome completo*? (como no documento)",
         cpf: "Qual o seu *CPF*? (só números)",
         data_nascimento: "Qual a sua *data de nascimento*? (ex.: 19/12/1990)",
-        endereco: "Qual o *CEP* do endereço onde você quer receber o medicamento?",
+        endereco: modo === "cadastro" ? "Qual o *CEP* da sua casa? (usamos para saber sua cidade e estado)" : "Qual o *CEP* do endereço onde você quer receber o medicamento?",
         numero: `Endereço: ${p!.logradouro || "(rua não encontrada)"}, ${p!.bairro || ""} — ${p!.cidade}/${p!.uf}.\nQual o *número* e o *complemento*? (ex.: 243, apto 32 — ou 243, sem complemento)`,
       };
       if (campo === "tabagismo") return enviar(wa.botoes(waId, `${extra}Última: você fuma (cigarro, vape ou outro)?`, [{ id: "tab:nunca", titulo: "Nunca fumei" }, { id: "tab:ex", titulo: "Já fumei, parei" }, { id: "tab:atual", titulo: "Fumo atualmente" }]), "pergunta tabagismo");
@@ -82,16 +86,20 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     const campo = String(ctx.campo ?? ""); const v = textoLivre.trim();
     const upd: Record<string, unknown> = {};
-    if (campo === "cpf") { const c = validarCPF(v); if (!c) return perguntar("cpf", "Esse CPF não parece válido. "); upd.cpf = c; }
+    if (campo === "nome") {
+      const n = v.replace(/\s+/g, " ").trim();
+      if (n.split(" ").length < 2 || /\d/.test(n) || n.length > 120) return perguntar("nome", "Preciso do nome e sobrenome, sem números. ");
+      upd.nome = n;
+    } else if (campo === "cpf") { const c = validarCPF(v); if (!c) return perguntar("cpf", "Esse CPF não parece válido. "); upd.cpf = c; }
     else if (campo === "data_nascimento") { const d = normalizarNascimento(v); if (!d) return perguntar("data_nascimento", "Não entendi a data (ou ela indica menos de 18 anos). "); upd.data_nascimento = d; }
     else if (campo === "endereco") {
       const cep = normalizarCEP(v);
       if (cep) { const e = await buscarCEP(cep); if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep; }
       else return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
-      if (!upd.cidade) { await setEstado("coleta_dados", { campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+      if (!upd.cidade) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(wa.texto(waId, t), t); }
     } else if (campo === "endereco_manual") {
       const partes = v.split(",").map((x) => x.trim()).filter(Boolean); const cu = (partes.at(-1) ?? "").match(/^(.+?)\s*[\/\-]\s*([A-Za-z]{2})$/);
-      if (partes.length < 4 || !cu) { await setEstado("coleta_dados", { campo: "endereco_manual" }); const t = "Não consegui separar o endereço. Use vírgulas: *Rua X, 243, apto 32, Bairro, Cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+      if (partes.length < 4 || !cu) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); const t = "Não consegui separar o endereço. Use vírgulas: *Rua X, 243, apto 32, Bairro, Cidade/UF*."; return enviar(wa.texto(waId, t), t); }
       Object.assign(upd, { logradouro: partes[0], numero: partes[1], complemento: partes.length > 4 ? partes.slice(2, -2).join(", ") : null, bairro: partes.at(-2), cidade: cu[1], uf: cu[2].toUpperCase(), endereco_validado: false });
     } else if (campo === "numero") {
       const m = v.match(/^\s*(\d+[A-Za-z]?|s\/?n)\s*,?\s*(.*)$/i); if (!m) return perguntar("numero", "Comece pelo número (ex.: 243, apto 32). ");
@@ -105,6 +113,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await s.from("auditoria").insert({ acao: "DADOS_RECEITA", tabela: "pacientes", registro_id: pac.id, dados: { campos: Object.keys(upd) } });
     const l = pend();
     if (l.length) return perguntar(l[0], "Anotado ✓ ");
+    if (modo === "cadastro") return fecharTriagem(base.msg_final ?? "Cadastro completo ✓ O médico vai revisar sua avaliação e responde por aqui.", base.exames);
     await setEstado("acompanhamento", {});
     await s.from("tarefas").update({ descricao: "Emitir a receita na plataforma (Memed): dados do paciente completos; pacote pronto na ficha, aba Prescrição." }).eq("paciente_id", pac.id).eq("tipo", "renovacao_receita").in("status", ["aberta", "em_andamento"]);
     return enviar(wa.texto(waId, "Pronto, dados completos ✓ O médico vai emitir a sua receita digital e eu te envio aqui assim que estiver assinada."), "dados completos");
@@ -184,7 +193,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     return pedirArquivo("foto_progresso", "Vamos tirar 3 fotos, sempre do mesmo jeito para comparar depois:\n• roupa justa (top/short ou roupa íntima)\n• fundo liso, boa luz, celular na altura do umbigo, a uns 2 metros\n• corpo inteiro, braços soltos\n\n*Foto 1 de 3: de frente.*", "frente");
   }
-  if (idInterativo === "arq:cancelar") { await voltarEstado(); return enviar(wa.texto(waId, "Sem problema. Quando quiser, use *menu > Enviar exame ou foto*."), "arquivo cancelado"); }
+  if (idInterativo === "arq:cancelar") { await voltarEstado(); return enviar(wa.texto(waId, "Combinado. Quando quiser enviar um arquivo, use *menu > Enviar exame ou foto*."), "arquivo cancelado"); }
 
   // Arquivo recebido: responde de forma honesta sobre o que aconteceu com ele
   if (midiaFalhou) {
@@ -298,6 +307,25 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   }
 
   // ---------- helpers que usam o escopo da mensagem ----------
+  /** Fim da triagem: mensagem com a rota e, se o paciente disse que tem exames à mão, já pede o arquivo. */
+  async function fecharTriagem(msgFinal: string, exames?: string) {
+    if (exames === "envio_agora") {
+      await enviar(wa.texto(waId, msgFinal), msgFinal);
+      const t = "Para adiantar: mande a foto ou o PDF dos seus exames (glicemia ou hemoglobina glicada, colesterol, rins e fígado). Um arquivo por mensagem.";
+      await setEstado("aguardando_arquivo", { arquivo_tipo: "exame", angulo: null, estado_anterior: "aguardando_medico" });
+      return enviar(wa.botoes(waId, t, [{ id: "arq:cancelar", titulo: "Mando depois" }]), t);
+    }
+    await setEstado("aguardando_medico", {});
+    return enviar(wa.texto(waId, msgFinal), msgFinal);
+  }
+  /** Progresso discreto: tempo restante a cada 5 respostas (~12 s por pergunta). */
+  function progresso(qid: string, idx: number, respostas: Record<string, unknown>, n: number) {
+    if (!n || n % 5 !== 0) return "";
+    const q = QUESTIONARIOS[qid];
+    const rest = q.itens.slice(idx).filter((i) => condicaoOk(i, respostas) && !respondido(i, respostas)).length;
+    const min = Math.max(1, Math.round((rest * 12) / 60));
+    return rest <= 2 ? "Quase lá!" : `Faltam cerca de ${min} min`;
+  }
   async function iniciarQuestionario(qid: string, intro?: string, prefill: Record<string, unknown> = {}, respostaId?: string) {
     const q = QUESTIONARIOS[qid];
     let rid = respostaId;
@@ -305,14 +333,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const { data: resp } = await s.from("respostas_questionario").insert({ paciente_id: pac.id, questionario_id: q.id, questionario_versao: q.versao, respostas: prefill }).select().single();
       rid = resp.id;
     }
-    const novo: Ctx = { qid, idx: proximoItem(q, -1, prefill), resposta_id: rid, respostas: prefill, tentativas: 0 };
+    const novo: Ctx = { qid, idx: proximoItem(q, -1, prefill), resposta_id: rid, respostas: prefill, tentativas: 0, n: 0 };
     if (novo.idx === -1) return concluirQuestionario(qid, prefill, rid);
     await setEstado("questionario", novo);
     if (qid === "triagem_inicial") await s.from("pacientes").update({ etapa: "triagem" }).eq("id", pac.id);
-    if (intro) await enviar(wa.texto(waId, intro), intro);
+    const total = q.itens.filter((i) => condicaoOk(i, prefill) && !respondido(i, prefill)).length;
+    const dur = Math.max(1, Math.round((total * 12) / 60));
+    const introT = intro ? `${intro} Leva cerca de ${dur} min.` : "";
+    if (introT) await enviar(wa.texto(waId, introT), introT);
     const item = q.itens[novo.idx!];
-    const total = q.itens.filter((i) => condicaoOk(i, prefill) && getCampo(prefill, i.campo) === undefined).length;
-    return enviar(wa.perguntar(waId, item, `faltam ~${total}`), item.texto);
+    return enviar(wa.perguntar(waId, item, ""), item.texto);
   }
 
   async function responderQuestionario() {
@@ -346,9 +376,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await s.from("respostas_questionario").update({ respostas }).eq("id", ctx.resposta_id);
     const prox = proximoItem(q, ctx.idx!, respostas);
     if (prox >= 0) {
-      await setEstado("questionario", { ...ctx, idx: prox, respostas, tentativas: 0 });
-      const restantes = q.itens.slice(prox).filter((i) => condicaoOk(i, respostas)).length;
-      return enviar(wa.perguntar(waId, q.itens[prox], `faltam ~${restantes}`), q.itens[prox].texto);
+      const n = (ctx.n ?? 0) + 1;
+      await setEstado("questionario", { ...ctx, idx: prox, respostas, tentativas: 0, n });
+      return enviar(wa.perguntar(waId, q.itens[prox], progresso(q.id, prox, respostas, n)), q.itens[prox].texto);
     }
     return concluirQuestionario(q.id, respostas);
   }
@@ -360,8 +390,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const reg = await registrarAvaliacaoInicial(s, pac.id, respostaId!, respostas);
       await popularHistorico(s, pac.id, respostas).catch((e) => console.error("historico", e));
       if (respostas.tabagismo) await s.from("pacientes").update({ tabagismo: respostas.tabagismo }).eq("id", pac.id);
-      await setEstado("aguardando_medico", {});
-      return enviar(wa.texto(waId, reg.msg), reg.msg);
+      const exames = respostas.exames_recentes as string | undefined;
+      const { data: pAtual } = await s.from("pacientes").select("*").eq("id", pac.id).single();
+      const faltaCad = !pAtual?.cidade || faltantes(pAtual).some((f) => ["nome", "data_nascimento"].includes(f.campo));
+      if (faltaCad) {
+        const t = "Obrigado! Para concluir, preciso de 3 dados de cadastro.";
+        await enviar(wa.texto(waId, t), t);
+        return coletarDados(true, "cadastro", { msg_final: reg.msg, exames });
+      }
+      return fecharTriagem(reg.msg, exames);
     }
 
     if (qid === "seguimento_semanal") {
@@ -433,6 +470,13 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     if (!textoLivre && ["audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Ainda não consigo receber áudio ou vídeo por aqui. Pode escrever? Se preferir, digite *equipe*."), "audio/video");
     if (!textoLivre) return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+    // Confirmações e agradecimentos não viram tarefa para a equipe
+    if (/^\s*(ok(ay|ey)?|t[aá]( bom)?|beleza|blz|certo|combinado|entendi|entendido|obrigad[oa]|obg|valeu|vlw|perfeito|show|top|fico no aguardo|aguardo|no aguardo|tudo bem|👍|🙏|😊|✅)[\s!.,]*(obrigad[oa]|valeu)?[\s!.]*$/i.test(textoLivre)) {
+      const t = pac.etapa === "aguardando_medico" || conv.estado === "aguardando_medico"
+        ? "Combinado! O médico revisa sua avaliação e responde por aqui. Se surgir alguma dúvida, é só escrever."
+        : "Por nada! Se precisar, digite *menu* ou *equipe*.";
+      return enviar(wa.texto(waId, t), t);
+    }
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
     const faqs = paraCanal(await faqsAprovadas(s), pac.canal ?? CANAL_DIRETO);
     const hit = buscarFAQ(textoLivre, faqs);
@@ -452,7 +496,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return enviar(wa.texto(waId, "Pedido de consulta registrado. A equipe envia opções de horário por aqui."), "agendar");
     }
     const tipo = c.intencao === "efeito_colateral" ? "evento_adverso" : "escalonamento_conversa";
-    await criarTarefa({ tipo, prioridade: c.intencao === "efeito_colateral" ? "alta" : "normal", sla_ate: horasDepois(c.intencao === "efeito_colateral" ? 4 : 8), descricao: c.resumo_para_equipe });
+    // Uma tarefa de conversa aberta por paciente: mensagens seguintes entram nela em vez de abrir outra
+    const { data: jaAberta } = tipo === "escalonamento_conversa"
+      ? await s.from("tarefas").select("id, descricao").eq("paciente_id", pac.id).eq("tipo", tipo).in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle()
+      : { data: null };
+    if (jaAberta) await s.from("tarefas").update({ descricao: `${jaAberta.descricao}\n+ ${c.resumo_para_equipe}`.slice(0, 2000) }).eq("id", jaAberta.id);
+    else await criarTarefa({ tipo, prioridade: c.intencao === "efeito_colateral" ? "alta" : "normal", sla_ate: horasDepois(c.intencao === "efeito_colateral" ? 4 : 8), descricao: c.resumo_para_equipe });
     const msg = c.intencao === "logistica_entrega"
       ? "A compra e a entrega do medicamento são combinadas com a farmácia onde você comprou. Registrei sua pergunta: se o atraso puder afetar a próxima aplicação, a equipe orienta por aqui."
       : "Encaminhei sua mensagem para a equipe clínica, que responde por aqui. Se for algo urgente (dor forte, vômitos que não param, desmaio), procure o pronto-socorro ou ligue 192.";

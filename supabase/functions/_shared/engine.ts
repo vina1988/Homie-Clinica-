@@ -17,7 +17,11 @@ import { POLITICA_HOMIE, SALVAGUARDAS_BLOQUEANTES, desvio, type Desvio, type Pol
 export type Sexo = "F" | "M";
 export type Comorbidade =
   | "dm2" | "pre_diabetes" | "has" | "dislipidemia" | "dcv" | "ic"
-  | "mash" | "aos" | "oa_joelho" | "drc" | "sop" | "drge";
+  | "mash" | "aos" | "oa_joelho" | "drc" | "sop" | "drge" | "hipogonadismo" | "hipotireoidismo";
+
+/** Comorbidades que contam para a faixa IMC 27–29,9 (bula: disglicemia, HAS, dislipidemia, AOS, DCV; ABESO R13–R27).
+ *  Refluxo e hipotireoidismo são registrados, mas não qualificam. */
+export const COMORB_QUALIFICA: Comorbidade[] = ["dm2", "pre_diabetes", "has", "dislipidemia", "dcv", "ic", "mash", "aos", "oa_joelho", "drc", "sop", "hipogonadismo"];
 
 export interface Respostas {
   idade: number;
@@ -47,6 +51,8 @@ export interface Respostas {
   retinopatia_diabetica?: boolean;
   usa_outro_glp1_prescrito?: boolean;
   usa_glp1_sem_prescricao?: boolean;
+  /** Peso antes de iniciar o GLP-1 em uso (ABESO R4: a elegibilidade considera o IMC pré-tratamento). */
+  peso_antes_glp1_kg?: number | null;
   // B1 — comorbidades
   comorbidades?: Comorbidade[];
   // B3 — rastreios estruturados
@@ -128,7 +134,15 @@ const soma = (xs?: number[]) => (xs ?? []).reduce((a, b) => a + (Number(b) || 0)
 const conta = (xs?: boolean[]) => (xs ?? []).filter(Boolean).length;
 
 export function escorePHQ9(itens?: number[]) {
-  if (!itens || itens.length !== 9) return { total: null, ideacao: false, faixa: null as string | null };
+  if (!itens) return { total: null, ideacao: false, faixa: null as string | null };
+  // Triagem em dois tempos: PHQ-2 (itens 1 e 2) + item 9 sempre; itens 3 a 8 só se PHQ-2 ≥ 3 (Kroenke 2003).
+  const def = (i: number) => typeof itens[i] === "number";
+  if (def(0) && def(1) && def(8) && ![2, 3, 4, 5, 6, 7].some(def)) {
+    const phq2 = (itens[0] || 0) + (itens[1] || 0);
+    if (phq2 < 3) return { total: phq2 + (itens[8] || 0), ideacao: itens[8] > 0, faixa: "phq2_negativo" };
+    return { total: null, ideacao: itens[8] > 0, faixa: null };
+  }
+  if (itens.length !== 9 || [0, 1, 2, 3, 4, 5, 6, 7, 8].some((i) => !def(i))) return { total: null, ideacao: def(8) && itens[8] > 0, faixa: null as string | null };
   const total = soma(itens);
   const faixa = total >= 20 ? "grave" : total >= 15 ? "moderadamente_grave" : total >= 10 ? "moderada" : total >= 5 ? "leve" : "minima";
   return { total, ideacao: itens[8] > 0, faixa };
@@ -153,6 +167,10 @@ export function avaliarInicial(r: Respostas, politica: Politica = POLITICA_HOMIE
   const com = new Set(r.comorbidades ?? []);
 
   const vImc = imc(r.peso_kg, r.altura_cm);
+  const usaGlp1 = !!r.usa_outro_glp1_prescrito || !!r.usa_glp1_sem_prescricao;
+  const imcAntes = usaGlp1 && r.peso_antes_glp1_kg && r.peso_antes_glp1_kg > r.peso_kg ? imc(r.peso_antes_glp1_kg, r.altura_cm) : null;
+  const imcEleg = imcAntes ?? vImc;
+  const comQ = new Set([...com].filter((c) => COMORB_QUALIFICA.includes(c)));
   const rce = r.cintura_cm ? Math.round((r.cintura_cm / r.altura_cm) * 100) / 100 : null;
   const phq = escorePHQ9(r.phq9);
   const escores: ResultadoAvaliacao["escores"] = {
@@ -172,24 +190,27 @@ export function avaliarInicial(r: Respostas, politica: Politica = POLITICA_HOMIE
   }
 
   // ---------- N1. Elegibilidade antropométrica (ABESO R4; bula; OMS cobre só ≥30) ----------
-  const tem27Com = vImc >= 27 && com.size > 0;
+  if (imcAntes) add({ codigo: "IMC_ANTES_GLP1", no: "N1", severidade: "info",
+    descricao: `Elegibilidade pelo IMC antes do GLP-1 em uso (${imcAntes}; atual ${vImc}). Confirmar o peso inicial (receita, prontuário ou foto).`,
+    referencias: ["ABESO R4", "Bula"] });
+  const tem27Com = imcEleg >= 27 && comQ.size > 0;
   if (r.idade < 18) {
     add({ codigo: "MENOR_IDADE", no: "N1", severidade: "bloqueio", descricao: "Menor de 18 anos: fora do escopo do serviço.", referencias: ["B2"] });
     nos.N1 = "menor_idade";
-  } else if (vImc >= 30) nos.N1 = "elegivel_imc30";
+  } else if (imcEleg >= 30) nos.N1 = "elegivel_imc30";
   else if (tem27Com) {
     nos.N1 = "elegivel_imc27_comorbidade";
     add({ codigo: "IMC27_30", no: "N1", severidade: "info",
       descricao: "IMC 27–29,9 com comorbidade: coberto por bula e ABESO R4, não pelo guideline da OMS (só ≥ 30). Documentar a comorbidade.",
       referencias: ["ABESO R4", "OMS R1"] });
-  } else if (vImc >= 27 && politica.regras.imc27_sem_comorbidade) {
+  } else if (imcEleg >= 27 && politica.regras.imc27_sem_comorbidade) {
     nos.N1 = "elegivel_flex_imc27_sem_comorbidade";
     add({ codigo: "FLEX_IMC27_SEM_COMORB", no: "N1", severidade: "cautela",
       descricao: "IMC 27–29,9 sem comorbidade: fora da ABESO R4 e da bula. Elegível só por decisão médica individual, após vídeo, exames e TCLE de uso fora da bula. Procurar comorbidade não diagnosticada (pré-diabetes, dislipidemia, MASLD, apneia, osteoartrose): se aparecer, o caso volta para a bula.",
       referencias: ["ABESO R4", "Bula", "Política Homie"] });
   } else {
     nos.N1 = "nao_elegivel";
-    if (rce && rce > 0.5 && com.size > 0) {
+    if (rce && rce > 0.5 && comQ.size > 0) {
       add({ codigo: "ABESO_R5_FORA_TELEMED", no: "N1", severidade: "info",
         descricao: "RCE > 0,5 com complicação e IMC < 27: ABESO R5 (IIb, C) permite, mas a política da operação não trata essa faixa por telemedicina (cintura autoinformada).",
         referencias: ["ABESO R5"] });
@@ -311,13 +332,13 @@ export function avaliarInicial(r: Respostas, politica: Politica = POLITICA_HOMIE
     if (flex) desvios.push(desvio("FLEX_IMC27_SEM_COMORB", politica));
     if (politica.regras.avaliacao_remota) desvios.push(desvio("FLEX_AVALIACAO_REMOTA", politica));
     if (nos.N3 === "consulta_sincrona" && politica.regras.sincrona_no_lugar_presencial) desvios.push(desvio("FLEX_SINCRONA_NO_LUGAR_PRESENCIAL", politica));
-    if (!flex && com.size === 0 && nos.N5 === "exames_para_primeiro_retorno" && politica.regras.exames_postergados) desvios.push(desvio("FLEX_EXAMES_POSTERGADOS", politica));
+    if (!flex && comQ.size === 0 && nos.N5 === "exames_para_primeiro_retorno" && politica.regras.exames_postergados) desvios.push(desvio("FLEX_EXAMES_POSTERGADOS", politica));
     if (r.idade >= 60 && politica.regras.sarcopenia_remota) desvios.push(desvio("FLEX_SARCOPENIA_REMOTA", politica));
   }
   const bloqueantes = new Set<Salvaguarda>();
   for (const d of desvios) for (const sg of d.salvaguardas) if (SALVAGUARDAS_BLOQUEANTES.includes(sg)) bloqueantes.add(sg);
   // Com comorbidade, exames antes da receita (padrão ouro mantido).
-  if (tratavel && com.size > 0 && nos.N5 === "exames_para_primeiro_retorno") bloqueantes.add("exames_antes_da_receita");
+  if (tratavel && comQ.size > 0 && nos.N5 === "exames_para_primeiro_retorno") bloqueantes.add("exames_antes_da_receita");
   nos.N7 = desvios.length ? `desvios:${desvios.map((d) => d.codigo).join("+")}` : "padrao_ouro";
 
   return {

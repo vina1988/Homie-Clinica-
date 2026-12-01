@@ -5,7 +5,7 @@
  */
 
 export type TipoItem = "numero" | "sim_nao" | "escolha" | "multipla" | "texto";
-export interface Condicao { campo: string; op: "eq" | "gte" | "lte" | "in" | "naovazio"; valor?: unknown }
+export interface Condicao { campo: string; op: "eq" | "gte" | "lte" | "in" | "naovazio" | "umde" | "soma_gte"; valor?: unknown }
 export interface Opcao { id: string; titulo: string; valor: unknown }
 export interface Item {
   id: string;
@@ -17,6 +17,7 @@ export interface Item {
   condicao?: Condicao[];   // todas precisam ser verdadeiras
   bloco: string;           // referência do protocolo
   opcional?: boolean;
+  intro?: string;          // frase curta antes da pergunta (abre um bloco)
 }
 export interface Questionario { id: string; versao: number; dominio: "medico" | "nutricional" | "mental" | "fisico"; titulo: string; itens: Item[] }
 
@@ -65,16 +66,18 @@ const scoffTxt = [
 ];
 
 export const TRIAGEM_INICIAL: Questionario = {
-  id: "triagem_inicial", versao: 1, dominio: "medico", titulo: "Avaliação inicial",
+  id: "triagem_inicial", versao: 2, dominio: "medico", titulo: "Avaliação inicial",
   itens: [
     { id: "idade", campo: "idade", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
     { id: "sexo", campo: "sexo", texto: "Qual o seu sexo biológico? (usamos para cálculos clínicos)", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
     { id: "peso", campo: "peso_kg", texto: "Qual o seu peso atual, em kg? Se puder, pese-se agora, de manhã e sem roupa pesada.", tipo: "numero", min: 35, max: 350, unidade: "kg", bloco: "B1" },
     { id: "altura", campo: "altura_cm", texto: "Qual a sua altura, em centímetros? (ex.: 168)", tipo: "numero", min: 120, max: 230, unidade: "cm", bloco: "B1" },
     { id: "cintura", campo: "cintura_cm", texto: "Qual a sua circunferência abdominal em cm? Meça com fita na altura do umbigo, sem apertar. Se não tiver fita, responda \"não sei\".", tipo: "numero", min: 50, max: 250, unidade: "cm", bloco: "B1", opcional: true },
-    { id: "peso_max", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida (fora de gestação)?", tipo: "numero", min: 35, max: 400, unidade: "kg", bloco: "ABESO R8", opcional: true },
+    { id: "peso_max_f", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida (fora de gestação)?", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "F" }], bloco: "ABESO R8", opcional: true },
+    { id: "peso_max_m", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida?", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "M" }], bloco: "ABESO R8", opcional: true },
+    { id: "pa", campo: "pa_autorrelato", texto: "Sua pressão foi medida nos últimos 3 meses? Se sim, qual foi o valor? (ex.: 13 por 8). Se não mediu, responda \"não medi\".", tipo: "texto", bloco: "ABESO (orientação 4)", opcional: true },
     // Bloqueios
-    { id: "gestante", campo: "gestante", texto: "Você está grávida ou pode estar grávida?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], bloco: "OMS C5" },
+    { id: "gestante", intro: "Agora algumas perguntas de segurança.", campo: "gestante", texto: "Você está grávida ou pode estar grávida?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], bloco: "OMS C5" },
     { id: "lactante", campo: "lactante", texto: "Você está amamentando?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], bloco: "OMS C5" },
     { id: "planeja", campo: "planeja_gravidez", texto: "Você planeja engravidar nos próximos 6 meses?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], bloco: "OMS C5" },
     { id: "aco", campo: "usa_anticoncepcional_oral", texto: "Você usa anticoncepcional em comprimido?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], bloco: "B2" },
@@ -88,7 +91,8 @@ export const TRIAGEM_INICIAL: Questionario = {
       { id: "7", titulo: "Gordura no fígado", valor: "mash" }, { id: "8", titulo: "Apneia do sono", valor: "aos" },
       { id: "9", titulo: "Artrose no joelho", valor: "oa_joelho" }, { id: "10", titulo: "Doença nos rins", valor: "drc" },
       { id: "11", titulo: "Ovários policísticos", valor: "sop" }, { id: "12", titulo: "Refluxo", valor: "drge" },
-    ], bloco: "B1" },
+      { id: "13", titulo: "Testosterona baixa", valor: "hipogonadismo" }, { id: "14", titulo: "Hipotireoidismo", valor: "hipotireoidismo" },
+    ], bloco: "B1; ABESO R24" },
     // Fora do fluxo
     { id: "dm1", campo: "dm1", texto: "Você tem diabetes tipo 1?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
     { id: "insulina", campo: "usa_insulina_ou_sulfonilureia", texto: "Você usa insulina ou remédios como glibenclamida, glimepirida ou gliclazida?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
@@ -100,15 +104,53 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "bari", campo: "bariatrica_ha_meses", texto: "Se você fez cirurgia bariátrica, há quantos meses? Se nunca fez, responda 0 e eu sigo.", tipo: "numero", min: 0, max: 600, unidade: "meses", bloco: "B2" },
     { id: "renal", campo: "drc_avancada", texto: "Você faz diálise ou tem insuficiência renal avançada?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
     { id: "figado", campo: "hepatopatia_grave", texto: "Você tem cirrose ou doença grave no fígado?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
-    { id: "glp_prescr", campo: "usa_outro_glp1_prescrito", texto: "Você usa hoje alguma caneta para emagrecer ou diabetes receitada por médico (Ozempic, Wegovy, Mounjaro, Saxenda, Victoza etc.)?", tipo: "sim_nao", opcoes: SN, bloco: "ABESO R11" },
-    { id: "glp_sem", campo: "usa_glp1_sem_prescricao", texto: "E sem receita médica, você usa ou usou alguma dessas canetas ou versões manipuladas nos últimos 3 meses?", tipo: "sim_nao", opcoes: SN, bloco: "OMS C4" },
+    { id: "glp_uso", campo: "glp1.uso", texto: "Você usa hoje, ou usou nos últimos 3 meses, alguma caneta ou comprimido para emagrecer ou diabetes (Wegovy, Ozempic, Mounjaro, Saxenda, Rybelsus, manipulado etc.)?", tipo: "escolha", opcoes: [
+      { id: "atual", titulo: "Uso hoje", valor: "atual" }, { id: "recente", titulo: "Parei há < 3 meses", valor: "recente" }, { id: "nao", titulo: "Não uso", valor: "nao" },
+    ], bloco: "ABESO R11" },
+    { id: "glp_produto", campo: "glp1.produto", texto: "Qual?", tipo: "escolha", opcoes: [
+      { id: "wegovy", titulo: "Wegovy (caneta)", valor: "wegovy" }, { id: "ozempic", titulo: "Ozempic", valor: "ozempic" }, { id: "mounjaro", titulo: "Mounjaro", valor: "mounjaro" },
+      { id: "saxenda", titulo: "Saxenda", valor: "saxenda" }, { id: "lira", titulo: "Victoza ou outra liraglutida", valor: "liraglutida" }, { id: "oral", titulo: "Wegovy comprimido ou Rybelsus", valor: "semaglutida_oral" },
+      { id: "similar", titulo: "Ozivy, Semavy ou outra semaglutida", valor: "semaglutida_similar" }, { id: "manip", titulo: "Manipulado ou sem marca", valor: "manipulado" },
+      { id: "outra", titulo: "Outra", valor: "outra" }, { id: "nsei", titulo: "Não sei", valor: "nao_sei" },
+    ], condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "ABESO R32; catálogo Anvisa" },
+    { id: "glp_dose", campo: "glp1.dose_mg", texto: "Qual a dose, em mg? (ex.: 0,25 · 1 · 2,4 · 5). Se não souber, responda \"não sei\".", tipo: "numero", min: 0, max: 50, unidade: "mg", condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "Bula do produto", opcional: true },
+    { id: "glp_tempo", campo: "glp1.tempo_na_dose", texto: "Há quanto tempo está nessa dose?", tipo: "escolha", opcoes: [
+      { id: "lt4", titulo: "Menos de 4 semanas", valor: "lt4" }, { id: "4a8", titulo: "4 a 8 semanas", valor: "4a8" }, { id: "gt8", titulo: "Mais de 8 semanas", valor: "gt8" },
+    ], condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "Bula (titulação)" },
+    { id: "glp_ultima", campo: "glp1.ultima_aplicacao", texto: "Quando foi a última aplicação (ou o último comprimido)?", tipo: "escolha", opcoes: [
+      { id: "lt1", titulo: "Menos de 1 semana", valor: "lt1" }, { id: "1a2", titulo: "1 a 2 semanas", valor: "1a2" }, { id: "2a4", titulo: "2 a 4 semanas", valor: "2a4" }, { id: "gt4", titulo: "Mais de 4 semanas", valor: "gt4" },
+    ], condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "Bula (dose esquecida)" },
+    { id: "glp_tol", campo: "glp1.tolerancia", texto: "Como tem sido a tolerância?", tipo: "escolha", opcoes: [
+      { id: "bem", titulo: "Bem", valor: "bem" }, { id: "gi", titulo: "Enjoo ou intestino", valor: "gi" }, { id: "parei", titulo: "Parei por efeito", valor: "parou_por_efeito" },
+    ], condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "Bula" },
+    { id: "glp_receita", campo: "glp1.receitada", texto: "Foi receitada por médico?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "OMS C4" },
+    { id: "peso_antes", campo: "peso_antes_glp1_kg", texto: "Quanto você pesava antes de começar? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "ABESO R4; bula", opcional: true },
+    { id: "meds_peso", campo: "meds_ganho_peso", texto: "Você usa algum destes remédios? Responda os números separados por vírgula, ou 0 para nenhum.", tipo: "multipla", opcoes: [
+      { id: "1", titulo: "Para psicose ou bipolaridade", valor: "antipsicotico_estabilizador" }, { id: "2", titulo: "Corticoide por mais de 1 mês", valor: "corticoide_cronico" },
+      { id: "3", titulo: "Antidepressivo", valor: "antidepressivo" }, { id: "4", titulo: "Para epilepsia", valor: "anticonvulsivante" },
+    ], bloco: "ABESO (avaliação inicial)" },
     { id: "janela", campo: "usa_med_janela_estreita", texto: "Você usa varfarina (Marevan) ou levotiroxina (Puran, Synthroid)?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
     { id: "psiq", campo: "psiquiatrico_instavel", texto: "Você foi internado(a) ou mudou de medicação psiquiátrica nos últimos 6 meses?", tipo: "sim_nao", opcoes: SN, bloco: "B3" },
     { id: "ta", campo: "transtorno_alimentar_ativo", texto: "Você está em tratamento para anorexia, bulimia ou compulsão alimentar?", tipo: "sim_nao", opcoes: SN, bloco: "B3" },
-    // PHQ-9
-    ...phqTxt.map((t, i): Item => ({ id: `phq9_${i + 1}`, campo: `phq9.${i}`, texto: `Nas últimas 2 semanas, com que frequência você foi incomodado(a) por: ${t}?`, tipo: "escolha", opcoes: PHQ, bloco: "B3" })),
+    { id: "tentativas", campo: "tentativas_previas", texto: "O que você já tentou para emagrecer? Responda os números separados por vírgula, ou 0 se nunca tentou.", tipo: "multipla", opcoes: [
+      { id: "1", titulo: "Dieta com nutricionista", valor: "nutricionista" }, { id: "2", titulo: "Dieta por conta própria", valor: "dieta_propria" },
+      { id: "3", titulo: "Remédio para emagrecer", valor: "remedio" }, { id: "4", titulo: "Caneta", valor: "caneta" }, { id: "5", titulo: "Cirurgia bariátrica", valor: "bariatrica" },
+    ], bloco: "ABESO R8, R12" },
+    { id: "reganho", campo: "reganho_previo", texto: "Depois de emagrecer, você voltou a ganhar peso?", tipo: "escolha", opcoes: [
+      { id: "tudo", titulo: "Sim, quase tudo", valor: "quase_tudo" }, { id: "parte", titulo: "Sim, uma parte", valor: "parte" }, { id: "nao", titulo: "Não", valor: "nao" },
+    ], condicao: [{ campo: "tentativas_previas", op: "naovazio" }], bloco: "ABESO R12" },
+    { id: "gi_previo", campo: "gi_previo", texto: "Mesmo sem remédio, você costuma ter algum destes? Responda os números, ou 0 para nenhum.", tipo: "multipla", opcoes: [
+      { id: "1", titulo: "Enjoo", valor: "nausea" }, { id: "2", titulo: "Refluxo ou azia", valor: "refluxo" }, { id: "3", titulo: "Intestino preso", valor: "constipacao" },
+    ], bloco: "Bula (efeitos gastrointestinais)" },
+    // Humor: PHQ-2 + item 9 sempre; itens 3 a 8 só se PHQ-2 ≥ 3 (Kroenke 2003). O item 9 nunca é cortado (segurança).
+    { id: "phq9_1", campo: "phq9.0", intro: "Agora 3 perguntas rápidas sobre como você tem se sentido nas últimas 2 semanas.", texto: `Com que frequência você teve: ${phqTxt[0].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "B3" },
+    { id: "phq9_2", campo: "phq9.1", texto: `E com que frequência: ${phqTxt[1].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "B3" },
+    { id: "phq9_9", campo: "phq9.8", texto: `E com que frequência: ${phqTxt[8].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "B3" },
+    ...phqTxt.slice(2, 8).map((t, k): Item => ({ id: `phq9_${k + 3}`, campo: `phq9.${k + 2}`, intro: k === 0 ? "Obrigado. Mais algumas perguntas sobre o mesmo período." : undefined,
+      texto: `Nas últimas 2 semanas, com que frequência: ${t.toLowerCase()}?`, tipo: "escolha", opcoes: PHQ,
+      condicao: [{ campo: "phq9", op: "soma_gte", valor: { indices: [0, 1], min: 3 } }], bloco: "B3" })),
     // SCOFF
-    ...scoffTxt.map((t, i): Item => ({ id: `scoff_${i + 1}`, campo: `scoff.${i}`, texto: t, tipo: "sim_nao", opcoes: SN, bloco: "B3" })),
+    ...scoffTxt.map((t, i): Item => ({ id: `scoff_${i + 1}`, campo: `scoff.${i}`, intro: i === 0 ? "Sobre alimentação, responda sim ou não:" : undefined, texto: t, tipo: "sim_nao", opcoes: SN, bloco: "B3" })),
     // AUDIT-C
     { id: "audit_1", campo: "auditc.0", texto: "Com que frequência você toma bebidas alcoólicas?", tipo: "escolha", opcoes: AUDQ1, bloco: "B3" },
     { id: "audit_2", campo: "auditc.1", texto: "Nos dias em que bebe, quantas doses toma? (1 dose = 1 lata de cerveja, 1 taça de vinho ou 1 dose de destilado)", tipo: "escolha", opcoes: AUDQ2, condicao: [{ campo: "auditc.0", op: "gte", valor: 1 }], bloco: "B3" },
@@ -125,6 +167,12 @@ export const TRIAGEM_INICIAL: Questionario = {
     ], bloco: "B2" },
     { id: "ativ", campo: "estilo.atividade_min_semana", texto: "Quantos minutos por semana, somando tudo, você faz de atividade física (caminhada, academia, esporte)?", tipo: "numero", min: 0, max: 3000, unidade: "min", bloco: "ABESO R3" },
     { id: "resist", campo: "estilo.resistido_vezes_semana", texto: "Quantas vezes por semana você faz musculação ou exercício de força?", tipo: "numero", min: 0, max: 14, bloco: "ABESO R3" },
+    { id: "proteina", campo: "estilo.proteina_refeicoes", texto: "Ontem, em quantas refeições você comeu proteína (ovo, carne, frango, peixe, laticínio, feijão)?", tipo: "escolha", opcoes: [
+      { id: "0", titulo: "0 ou 1", valor: 1 }, { id: "2", titulo: "2", valor: 2 }, { id: "3", titulo: "3 ou mais", valor: 3 },
+    ], bloco: "ABESO R2, R29" },
+    { id: "exames", campo: "exames_recentes", texto: "Você fez exames de sangue nos últimos 6 meses?", tipo: "escolha", opcoes: [
+      { id: "envio", titulo: "Sim, envio agora", valor: "envio_agora" }, { id: "depois", titulo: "Sim, não tenho aqui", valor: "tem_sem_acesso" }, { id: "nao", titulo: "Não fiz", valor: "nao" },
+    ], bloco: "ABESO (orientação 4); política Homie" },
     { id: "objetivo", campo: "estilo.objetivo", texto: "Em poucas palavras, o que mais te motiva a tratar o peso agora?", tipo: "texto", bloco: "OMS C1", opcional: true },
   ],
 };
@@ -175,27 +223,38 @@ export function condicaoOk(item: Item, resp: Record<string, unknown>): boolean {
     if (c.op === "lte") return typeof v === "number" && v <= (c.valor as number);
     if (c.op === "in") return Array.isArray(v) && v.includes(c.valor);
     if (c.op === "naovazio") return Array.isArray(v) && v.length > 0;
+    if (c.op === "umde") return Array.isArray(c.valor) && (c.valor as unknown[]).includes(v);
+    if (c.op === "soma_gte") {
+      const { indices, min } = c.valor as { indices: number[]; min: number };
+      if (!Array.isArray(v) || indices.some((i) => typeof v[i] !== "number")) return false;
+      return indices.reduce((a, i) => a + (v[i] as number), 0) >= min;
+    }
     return true;
   });
+}
+/** null só conta como resposta em item opcional ("não sei"); em listas (ex.: PHQ-9 em dois tempos) é posição ainda vazia. */
+export function respondido(it: Item, resp: Record<string, unknown>): boolean {
+  const v = getCampo(resp, it.campo);
+  return v !== undefined && !(v === null && !it.opcional);
 }
 /** Próximo item aplicável e ainda não respondido (respostas vindas do site já contam como respondidas). */
 export function proximoItem(q: Questionario, indiceAtual: number, resp: Record<string, unknown>): number {
   for (let i = indiceAtual + 1; i < q.itens.length; i++) {
     const it = q.itens[i];
-    if (condicaoOk(it, resp) && getCampo(resp, it.campo) === undefined) return i;
+    if (condicaoOk(it, resp) && !respondido(it, resp)) return i;
   }
   return -1;
 }
 
 /** Itens obrigatórios que o site não coletou (vão para o complemento no WhatsApp). */
 export function itensFaltantes(q: Questionario, resp: Record<string, unknown>): Item[] {
-  return q.itens.filter((it) => !it.opcional && condicaoOk(it, resp) && getCampo(resp, it.campo) === undefined);
+  return q.itens.filter((it) => !it.opcional && condicaoOk(it, resp) && !respondido(it, resp));
 }
 
 /** Interpretação determinística; retorna undefined se não entender (aí entra o LLM). */
 export function interpretar(item: Item, texto: string): unknown {
   const t = texto.trim().toLowerCase();
-  if (item.opcional && /^(n[aã]o sei|nao sei|pular|sei l[aá])$/.test(t)) return null;
+  if (item.opcional && /^(n[aã]o sei|pular|sei l[aá]|n[aã]o lembro|n[aã]o medi|n[aã]o tenho( fita)?)\.?$/.test(t)) return null;
   if (item.tipo === "texto") return texto.trim().slice(0, 500);
   if (item.tipo === "numero") {
     const m = t.replace(",", ".").match(/-?\d+(\.\d+)?/); if (!m) return undefined;

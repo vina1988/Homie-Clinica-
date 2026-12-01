@@ -152,7 +152,7 @@ test("Questionário: interpretação e condições", () => {
   assert.equal(interpretar(peso, "uns 98 kg"), 98);
   const resp: Record<string, unknown> = {};
   setCampo(resp, "sexo", "M"); setCampo(resp, "idade", 40);
-  const iSexo = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "peso_max");
+  const iSexo = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "pa");
   const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iSexo, resp)];
   assert.equal(prox.id, "cmt"); // pula gestação para homem
   setCampo(resp, "phq9.8", 1);
@@ -373,4 +373,44 @@ test("Receita na faixa flexibilizada: pendências verificadas nos dados e teto d
   assert.ok(checarDoseFlex("semaglutida_2_4", 7.2, true));
   assert.equal(checarDoseFlex("semaglutida_2_4", 2.4, true), null);
   assert.equal(checarDoseFlex("semaglutida_2_4", 7.2, false), null);
+});
+
+import { respondido } from "../supabase/functions/_shared/questionarios.ts";
+import { escorePHQ9 } from "../supabase/functions/_shared/engine.ts";
+
+test("Árvore v2: peso máximo sem 'gestação' para homem", () => {
+  const resp: Record<string, unknown> = { sexo: "M", idade: 40 };
+  const iCint = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "cintura");
+  const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iCint, resp)];
+  assert.equal(prox.id, "peso_max_m");
+  assert.ok(!/gesta/i.test(prox.texto));
+});
+
+test("Humor em dois tempos: PHQ-2 negativo pula itens 3–8, item 9 sempre", () => {
+  const resp: Record<string, unknown> = {};
+  setCampo(resp, "phq9.0", 1); setCampo(resp, "phq9.1", 1);
+  const i3 = TRIAGEM_INICIAL.itens.find((i) => i.id === "phq9_3")!;
+  const i9 = TRIAGEM_INICIAL.itens.find((i) => i.id === "phq9_9")!;
+  assert.equal(condicaoOk(i9, resp), true);
+  assert.equal(condicaoOk(i3, resp), false);
+  setCampo(resp, "phq9.8", 0);
+  const ida = JSON.parse(JSON.stringify(resp)); // ida e volta pelo banco: buracos viram null
+  assert.equal(respondido(i3, ida), false);
+  assert.deepEqual(escorePHQ9(ida.phq9 as number[]), { total: 2, ideacao: false, faixa: "phq2_negativo" });
+  setCampo(ida, "phq9.1", 2);
+  assert.equal(condicaoOk(i3, ida), true);
+  assert.equal(escorePHQ9([0, 0, null as unknown as number, null as unknown as number, null as unknown as number, null as unknown as number, null as unknown as number, null as unknown as number, 1]).ideacao, true);
+});
+
+test("Refluxo e hipotireoidismo não qualificam IMC 27–29,9", () => {
+  const r = avaliarInicial({ ...base, peso_kg: 79, altura_cm: 170, comorbidades: ["drge", "hipotireoidismo"] } as never);
+  assert.notEqual(r.nos.N1, "elegivel_imc27_comorbidade");
+  const r2 = avaliarInicial({ ...base, peso_kg: 79, altura_cm: 170, comorbidades: ["hipogonadismo"] } as never);
+  assert.equal(r2.nos.N1, "elegivel_imc27_comorbidade");
+});
+
+test("Elegibilidade pelo IMC antes do GLP-1 em uso", () => {
+  const r = avaliarInicial({ ...base, peso_kg: 80, altura_cm: 170, comorbidades: [], usa_outro_glp1_prescrito: true, peso_antes_glp1_kg: 95 } as never);
+  assert.equal(r.nos.N1, "elegivel_imc30");
+  assert.ok(r.flags.some((f) => f.codigo === "IMC_ANTES_GLP1"));
 });

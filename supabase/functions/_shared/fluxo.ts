@@ -11,6 +11,14 @@ const TIPO_TAREFA: Record<string, string> = {
 /** Roda o motor (N1–N6), grava a avaliação, abre a tarefa na fila e devolve a mensagem ao paciente. */
 // deno-lint-ignore no-explicit-any
 export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>, pacienteId: string, respostaId: string, respostas: Record<string, unknown>) {
+  // Bloco de caneta atual (WhatsApp) → campos do motor, sem sobrescrever o que veio do site
+  const g = respostas.glp1 as { uso?: string; produto?: string; receitada?: boolean } | undefined;
+  if (g?.uso) {
+    const usa = g.uso === "atual" || g.uso === "recente";
+    const semReceita = usa && (g.receitada === false || g.produto === "manipulado");
+    if (respostas.usa_outro_glp1_prescrito === undefined) respostas.usa_outro_glp1_prescrito = usa && !semReceita;
+    if (respostas.usa_glp1_sem_prescricao === undefined) respostas.usa_glp1_sem_prescricao = semReceita;
+  }
   const r = avaliarInicial(respostas as unknown as Respostas);
   await s.from("respostas_questionario").update({ status: "concluido", concluido_em: new Date().toISOString(), escores: r.escores, respostas }).eq("id", respostaId);
   await s.from("medidas").insert({ paciente_id: pacienteId, tipo: "peso", valor: respostas.peso_kg, unidade: "kg" });
@@ -36,6 +44,6 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     ? "Obrigado! Pelas suas respostas, o próximo passo é uma consulta por vídeo com um médico da equipe. Vamos te enviar opções de horário por aqui em até 24 horas."
     : r.rota === "urgencia"
     ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
-    : "Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui, em geral em até 24 horas. Se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui.";
+    : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui, em geral em até 24 horas.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui." : ""}`;
   return { resultado: r, avaliacaoId: av.id as string, msg };
 }

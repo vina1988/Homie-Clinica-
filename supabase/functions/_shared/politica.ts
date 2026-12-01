@@ -109,7 +109,7 @@ export const DESVIOS: Record<string, ModeloDesvio> = {
   FLEX_AVALIACAO_REMOTA: {
     codigo: "FLEX_AVALIACAO_REMOTA", etapa: "Avaliação inicial",
     padrao_ouro: "Avaliação com composição corporal e função muscular (ABESO, base da R2).",
-    pratica_homie: "Questionário e escalas por WhatsApp; cintura autoaferida e peso por foto, sem bioimpedância.",
+    pratica_homie: "Questionário e escalas por WhatsApp; peso informado (foto da balança opcional, pedida pelo médico quando o caso exigir) e cintura autoaferida com orientação, sem bioimpedância.",
     salvaguardas: ["registrar_sem_bioimpedancia", "cintura_guiada"],
     referencias: ["ABESO R2", "ABESO R28"],
   },

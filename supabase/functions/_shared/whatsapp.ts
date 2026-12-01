@@ -49,7 +49,8 @@ export function template(to: string, nome: string, parametros: string[] = [], id
 
 /** Renderiza um item de questionário no formato mais adequado ao WhatsApp. */
 export function perguntar(to: string, item: Item, progresso: string) {
-  const corpo = `${item.texto}\n\n_${progresso}_`;
+  const rod = progresso ? `\n\n_${progresso}_` : "";
+  const corpo = `${item.intro ? item.intro + "\n\n" : ""}${item.texto}${rod}`;
   const ops = item.opcoes ?? [];
   if ((item.tipo === "sim_nao" || item.tipo === "escolha") && ops.length <= 3 && ops.every((o) => o.titulo.length <= 20)) {
     return botoes(to, corpo, ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo })));
@@ -58,7 +59,7 @@ export function perguntar(to: string, item: Item, progresso: string) {
     return lista(to, corpo, "Escolher", ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo.slice(0, 24), descricao: o.titulo.length > 24 ? o.titulo : undefined })));
   }
   if (item.tipo === "multipla") {
-    return texto(to, `${item.texto}\n\n${ops.map((o) => `${o.id}. ${o.titulo}`).join("\n")}\n\n_${progresso}_`);
+    return texto(to, `${item.intro ? item.intro + "\n\n" : ""}${item.texto}\n\n${ops.map((o) => `${o.id}. ${o.titulo}`).join("\n")}${rod}`);
   }
   return texto(to, corpo);
 }
