@@ -19,7 +19,8 @@
  *  salvaguarda_marcar { avaliacao_id, salvaguarda, observacao? }  → médico confirma salvaguarda (justificativa: mín. 40 caracteres)
  *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
  */
-import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
+import { db, json, cors } from "../_shared/db.ts";
+import { exigir } from "../_shared/acesso.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
 import { LLM_ATIVO } from "../_shared/llm.ts";
 import { faltantes, validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, APRESENTACOES, POLITICA_PADRAO, montarItem, pacote, apresentacaoPara, validarSNCR } from "../_shared/receita.ts";
@@ -43,23 +44,15 @@ async function estadoSalvaguardas(s: any, pid: string) {
   return { avaliacao: av, desvios: av.desvios ?? [], registros: reg ?? [], pendentes, tcle: tcle ?? null };
 }
 
-let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
-async function autorizado(req: Request) {
-  const prof = await profissionalDaRequisicao(req).catch(() => null);
-  if (prof) return prof;
-  const s = db();
-  if (!TOKEN) TOKEN = (await s.from("prototipo_config").select("token").eq("id", 1).maybeSingle()).data?.token ?? "";
-  if (!TOKEN || req.headers.get("x-prototipo-token") !== TOKEN) return null;
-  return (await s.from("profissionais").select("*").eq("nome", "Médico Protótipo (simulação)").maybeSingle()).data;
-}
 const TIPOS = ["exame", "foto_progresso", "foto_balanca", "documento"];
 const MIMES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const prof = await autorizado(req);
-  if (!prof) return json({ erro: "não autorizado" }, 401);
   const b = await req.json().catch(() => ({}));
+  const ex = await exigir(req, "prontuario", String(b.acao ?? ""));
+  if ("erro" in ex) return json({ erro: ex.erro }, ex.status);
+  const prof = ex.ses.prof;
   const s = db();
   const audit = (acao: string, registro_id: string | null, dados: unknown) => s.from("auditoria").insert({ ator: null, acao, tabela: "prontuario", registro_id, dados: { ...dados as object, profissional: prof.id } });
   try {

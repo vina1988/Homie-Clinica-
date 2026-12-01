@@ -5,27 +5,19 @@
  *  ultimo  { paciente_id }                         → último parecer (e se já foi decidido)
  *  decidir { parecer_id, conduta_final, dose_final_mg?, concordancia, justificativa?, orientacoes?, mensagem_paciente?, proximo_retorno_dias? }
  */
-import { db, json, cors, profissionalDaRequisicao } from "../_shared/db.ts";
+import { db, json, cors } from "../_shared/db.ts";
+import { exigir } from "../_shared/acesso.ts";
 import { gerarParecer, decidirParecer } from "../_shared/parecer.ts";
 import { CONDUTAS, DEGRAUS } from "../_shared/seguimento.ts";
 import * as wa from "../_shared/whatsapp.ts";
 
-let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
-async function autorizado(req: Request) {
-  const prof = await profissionalDaRequisicao(req).catch(() => null);
-  if (prof) return prof;
-  const s = db();
-  if (!TOKEN) TOKEN = (await s.from("prototipo_config").select("token").eq("id", 1).maybeSingle()).data?.token ?? "";
-  if (!TOKEN || req.headers.get("x-prototipo-token") !== TOKEN) return null;
-  const { data } = await s.from("profissionais").select("*").eq("nome", "Médico Protótipo (simulação)").maybeSingle();
-  return data;
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  const prof = await autorizado(req);
-  if (!prof) return json({ erro: "não autorizado" }, 401);
   const b = await req.json().catch(() => ({}));
+  const ex = await exigir(req, "seguimento", String(b.acao ?? ""));
+  if ("erro" in ex) return json({ erro: ex.erro }, ex.status);
+  const prof = ex.ses.prof;
   const s = db();
   wa.caixaSaida.length = 0;
   try {

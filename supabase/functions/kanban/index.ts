@@ -19,6 +19,7 @@
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { exigir } from "../_shared/acesso.ts";
 
 const s = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "clinica" }, auth: { persistSession: false } });
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-prototipo-token, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -36,14 +37,14 @@ async function enviarWA(to: string, body: Record<string, unknown>) {
   return r.ok ? { id: j.messages?.[0]?.id } : { erro: JSON.stringify(j.error ?? j) };
 }
 
-let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
 const MOVIMENTOS_PERMITIDOS = ["pausado", "encerrado", "manutencao", "em_tratamento"];
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (!TOKEN) TOKEN = (await s.from("prototipo_config").select("token").eq("id", 1).maybeSingle()).data?.token ?? "";
-  if (!TOKEN || req.headers.get("x-prototipo-token") !== TOKEN) return json({ erro: "token inválido" }, 401);
   const b = await req.json().catch(() => ({}));
+  const ex = await exigir(req, "kanban", String(b.acao ?? ""));
+  if ("erro" in ex) return json({ erro: ex.erro }, ex.status);
+  const prof = ex.ses.prof;
 
   try {
     if (b.acao === "listar") {
@@ -154,12 +155,11 @@ Deno.serve(async (req) => {
     }
     if (b.acao === "resposta_status") {
       if (!["aprovado", "arquivado", "rascunho"].includes(b.status)) return json({ erro: "status inválido" }, 400);
-      const { data: prof } = await s.from("profissionais").select("id").eq("nome", "Médico Protótipo (simulação)").maybeSingle(); // produção: profissional do JWT, papel médico/diretor técnico
       const upd: Record<string, unknown> = { status: b.status };
       if (b.status === "aprovado") Object.assign(upd, { aprovado_por: prof?.id ?? null, aprovado_em: new Date().toISOString() });
       const { error } = await s.from("respostas_prontas").update(upd).eq("id", b.id);
       if (error) return json({ erro: error.message.includes("A DEFINIR") ? "Preencha os campos [A DEFINIR] antes de aprovar." : error.message }, 400);
-      await s.from("auditoria").insert({ acao: "RESPOSTA_STATUS", tabela: "respostas_prontas", dados: { id: b.id, status: b.status } });
+      await s.from("auditoria").insert({ acao: "RESPOSTA_STATUS", tabela: "respostas_prontas", dados: { id: b.id, status: b.status, profissional: prof.id } });
       return json({ ok: true });
     }
     if (b.acao === "resposta_usar") {

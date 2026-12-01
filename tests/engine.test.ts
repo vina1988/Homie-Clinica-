@@ -414,3 +414,18 @@ test("Elegibilidade pelo IMC antes do GLP-1 em uso", () => {
   assert.equal(r.nos.N1, "elegivel_imc30");
   assert.ok(r.flags.some((f) => f.codigo === "IMC_ANTES_GLP1"));
 });
+
+import { calcularNiveis, atende, ACOES, SO_MEDICO } from "../supabase/functions/_shared/acesso.ts";
+
+test("Acesso: ajuste individual vence o perfil; sem linha = nenhum", () => {
+  const perfil = [{ papel: "enfermagem", modulo: "prescricao", nivel: "ver" }, { papel: "enfermagem", modulo: "fila", nivel: "editar" }, { papel: "medico", modulo: "prescricao", nivel: "decidir" }];
+  const n = calcularNiveis("enfermagem", perfil, [{ modulo: "fila", nivel: "ver" }]);
+  assert.equal(n.prescricao, "ver"); assert.equal(n.fila, "ver"); assert.equal(n.equipe, "nenhum");
+  assert.ok(atende("decidir", "editar")); assert.ok(!atende("ver", "editar")); assert.ok(!atende(undefined, "ver"));
+});
+
+test("Acesso: toda ação de receita exige médico e nível decidir", () => {
+  assert.deepEqual(ACOES.prontuario.receita_registrar, ["prescricao", "decidir"]);
+  assert.ok(SO_MEDICO.has("prontuario.receita_registrar") && SO_MEDICO.has("seguimento.decidir"));
+  assert.equal(ACOES.kanban["acao_inexistente"], undefined); // padrão fechado
+});
