@@ -478,7 +478,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return enviar(wa.texto(waId, t), t);
     }
     // "E aí, como está?" — status do próprio caso, direto do banco (sem IA)
-    if (/(pendente|pend[eê]ncia|status|andamento|novidade|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
+    if (/(pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
       const [{ data: tarefas }, { data: av }, { count: nExames }] = await Promise.all([
         s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "retorno"]).order("created_at"),
         s.from("avaliacoes").select("salvaguardas_bloqueantes, revisada_em, created_at").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
