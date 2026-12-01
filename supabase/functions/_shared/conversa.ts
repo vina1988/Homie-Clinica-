@@ -645,7 +645,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (c.intencao === "duvida_habito") {
       const pilar = c.pilar || "alimentacao";
       const TAREFA_PILAR: Record<string, string> = { alimentacao: "nutricao", movimento: "educacao_fisica", bem_estar: "psicologia", sono: "escalonamento_conversa" };
-      const ag = await carregarAgente(s, pilar);
+      const ag = await carregarAgente(s, pilar, pac.id);
       if (ag && ag.status !== "desligado") {
         const r = await responderAgente(s, ag, textoLivre);
         await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: `agente_${ag.id}`, modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: { ...r, versao: ag.versao } });

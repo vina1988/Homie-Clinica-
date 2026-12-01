@@ -86,7 +86,7 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
   // Modelo híbrido: biblioteca, agentes, parceiros, encaminhamentos, copiloto da enfermagem e indicadores
   modelo: {
     bib_listar: ["conversa", "ver"], bib_salvar: ["protocolo", "editar"], bib_aprovar: ["protocolo", "administrar"], bib_arquivar: ["protocolo", "administrar"],
-    ag_listar: ["protocolo", "ver"], ag_salvar: ["protocolo", "administrar"],
+    ag_listar: ["protocolo", "ver"], ag_salvar: ["protocolo", "administrar"], ag_testar: ["protocolo", "editar"], ag_liberar: ["protocolo", "administrar"], ag_concluir: ["protocolo", "administrar"], ag_reverter: ["protocolo", "administrar"], ag_caso_salvar: ["protocolo", "editar"],
     par_listar: ["fila", "ver"], par_salvar: ["equipe", "administrar"],
     enc_listar: ["ficha", "ver"], enc_criar: ["ficha", "editar"], enc_atualizar: ["ficha", "editar"], benef_salvar: ["ficha", "editar"],
     enf_fila: ["fila", "ver"], indicadores_modelo: ["indicadores", "ver"],

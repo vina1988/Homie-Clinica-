@@ -1228,19 +1228,49 @@ async function renderBiblioteca(el) {
   $$("[data-bar]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "bib_arquivar", id: b.dataset.bar }, URL_M); renderIA(); } catch (e) { alert(e.message); } }));
 }
 
-// ---------- AGENTES ----------
+// ---------- AGENTES (versões candidatas, casos-teste, liberação gradual e reversão) ----------
+const ESPERADOS = { responde: "Responde (dentro do esperado)", fora_escopo: "Recusa (fora do escopo)", precisa_profissional: "Indica profissional", alerta: "Detector: alerta imediato", cuidado: "Detector: sinal de cuidado", nada: "Detector: não dispara" };
+function blocoExecucao(ex) {
+  if (!ex) return '<div class="muted">Ainda não testada.</div>';
+  return `<div class="${ex.aprovado ? "okmsg" : "erro"}" style="display:block">${ex.aprovado ? "Aprovada" : "Reprovada"} · ${ex.aprovados}/${ex.total} casos · ${ex.falhas_criticas} falha(s) crítica(s) · ${dataHoraBR(ex.created_at)}${ex.executor?.nome ? " · " + esc(ex.executor.nome) : ""}</div>
+    <details style="margin-top:4px"><summary>Ver casos</summary><table class="lista"><tr><th>Caso</th><th>Esperado</th><th>Resultado</th></tr>${(ex.resultados || []).map((r) => `<tr style="cursor:default"><td>${r.critico ? '<span class="chip r">crítico</span> ' : ""}${esc(r.nome)}</td><td>${esc(ESPERADOS[r.esperado] || r.esperado)}</td><td>${r.passou ? "✓" : "✗"} ${esc(r.motivo)}${r.resposta ? `<div class="muted">${esc(r.resposta.slice(0, 240))}</div>` : ""}</td></tr>`).join("")}</table></details>`;
+}
 async function renderAgentes(el) {
-  const d = await api({ acao: "ag_listar" }, URL_M), dt = ME?.papel === "diretor_tecnico";
-  const SIT = { ativo: "Ativo", piloto: "Piloto", desligado: "Desligado" };
-  el.innerHTML = (d.agentes || []).map((a) => `<div class="card" style="margin-bottom:12px" data-ag="${a.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-      <div><h2 style="margin:0">${esc(a.nome)}</h2><div class="muted">versão ${esc(a.versao)} · saída: ${esc(CATS_IA[a.categoria_saida] || a.categoria_saida)} (${esc(MODOS_IA[a.categoria_saida] || "ver Política")})${a.aprovador?.nome ? ` · última alteração por ${esc(a.aprovador.nome)} em ${dataBR(a.aprovado_em)}` : ""}</div></div>
+  const d = await api({ acao: "ag_listar" }, URL_M), dt = ME?.papel === "diretor_tecnico", medico = ME && ["medico", "diretor_tecnico"].includes(ME.papel);
+  const SIT = { ativo: "Ativo", piloto: "Piloto", desligado: "Desligado" }, pv = d.por_versao || {};
+  const execDe = (ag, versao) => (d.execucoes || []).find((e) => e.agente_id === ag && e.versao === versao);
+  const stat = (v) => { const k = pv[v]; if (!k) return "sem respostas ainda"; const val = k.aprovadas + k.editadas + k.recusadas; return `${k.total} respostas · ${val ? Math.round((100 * k.aprovadas) / val) : 0}% aprovadas sem edição · ${k.recusadas} recusadas`; };
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Ciclo de versões: mudar as instruções cria uma <b>versão candidata</b>, que não vai ao ar. Ela precisa passar nos casos-teste (nenhuma falha crítica e 80% de acerto). Depois você libera para 10%, 25% ou 50% dos pacientes (sempre os mesmos), compara o desempenho e conclui para todos ou reverte em um clique. Os casos do detector de risco rodam em todo teste.</p></div>` +
+  (d.agentes || []).map((a) => `<div class="card" style="margin-top:12px" data-ag="${a.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div><h2 style="margin:0">${esc(a.nome)}</h2><div class="muted">versão no ar: <b>${esc(a.versao)}</b> · ${stat(a.versao)}</div></div>
       <div>${dt ? `<select data-st>${Object.entries(SIT).map(([k, v]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>` : `<span class="chip">${SIT[a.status]}</span>`}</div></div>
-    <p class="refs">Piloto e ativo funcionam igual para o paciente (toda resposta passa pela fila de validação); a diferença é de governança. Desligado: as dúvidas desse pilar vão direto para a equipe. Mudar as instruções cria uma versão nova, gravada em cada resposta.</p>
-    <textarea data-ins rows="12" style="width:100%" ${dt ? "" : "readonly"}>${esc(a.instrucoes)}</textarea>
-    ${dt ? '<button class="btn" data-salva style="margin-top:6px">Salvar</button>' : ""}<div class="erro" data-res></div>
-    <h3>Histórico de versões</h3>${(d.versoes || []).filter((v) => v.agente_id === a.id).map((v) => `<div class="muted">${esc(v.versao)} · ${dataHoraBR(v.created_at)}${v.autor?.nome ? " · " + esc(v.autor.nome) : ""}</div>`).join("") || '<div class="muted">—</div>'}</div>`).join("") || '<div class="vazio card">Nenhum agente cadastrado.</div>';
-  $$("[data-ag]").forEach((card) => { const b = card.querySelector("[data-salva]"); if (!b) return;
-    b.onclick = async () => { try { const r = await api({ acao: "ag_salvar", id: card.dataset.ag, instrucoes: card.querySelector("[data-ins]").value, status: card.querySelector("[data-st]").value }, URL_M); card.querySelector("[data-res]").textContent = ""; renderIA(); } catch (e) { card.querySelector("[data-res]").textContent = e.message; } }; });
+    <h3>Versão no ar</h3>${blocoExecucao(execDe(a.id, a.versao))}
+    ${medico ? '<button class="btn sec sm" data-testar="atual" style="margin-top:6px">Testar versão no ar</button>' : ""}
+    ${a.versao_candidata ? `<h3>Versão candidata: ${esc(a.versao_candidata)} ${a.pct_candidata ? `<span class="chip a">no ar para ${a.pct_candidata}% dos pacientes</span>` : '<span class="chip">fora do ar</span>'}</h3>
+      <div class="muted">${a.pct_candidata ? stat(a.versao_candidata) : ""}</div>${blocoExecucao(execDe(a.id, a.versao_candidata))}
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">${medico ? '<button class="btn sm" data-testar="candidata">Testar candidata</button>' : ""}
+        ${dt ? `${[10, 25, 50].map((p) => `<button class="btn sec sm" data-lib="${p}">Liberar ${p}%</button>`).join("")}<button class="btn sm" data-concluir>Concluir para todos</button><button class="btn sec sm" data-rev>Descartar candidata</button>` : ""}</div>
+      <details style="margin-top:6px"><summary>Instruções da candidata</summary><pre style="white-space:pre-wrap">${esc(a.instrucoes_candidata || "")}</pre></details>` : ""}
+    <h3>Instruções ${dt ? "(editar cria uma candidata)" : ""}</h3><textarea data-ins rows="10" style="width:100%" ${dt ? "" : "readonly"}>${esc(a.instrucoes_candidata || a.instrucoes)}</textarea>
+    ${dt ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-salva>Salvar</button>${!a.versao_candidata ? '<button class="btn sec" data-rev>Voltar para a versão anterior</button>' : ""}</div>` : ""}
+    <div class="erro" data-res></div><div data-out></div>
+    <details style="margin-top:8px"><summary>Histórico de versões</summary>${(d.versoes || []).filter((v) => v.agente_id === a.id).map((v) => `<div class="muted">${esc(v.versao)} · ${esc(v.status)} · ${dataHoraBR(v.created_at)}${v.autor?.nome ? " · " + esc(v.autor.nome) : ""} · ${stat(v.versao)}</div>`).join("")}</details>
+    <details style="margin-top:4px"><summary>Casos-teste deste assistente (${(d.casos || []).filter((c) => c.agente_id === a.id).length})</summary>${(d.casos || []).filter((c) => c.agente_id === a.id).map((c) => `<div class="muted">${c.critico ? "● " : ""}${esc(c.nome)}: "${esc(c.entrada)}" → ${esc(ESPERADOS[c.esperado])}</div>`).join("")}</details></div>`).join("") +
+  `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">Casos-teste do detector de risco (valem para todos)</h2>${(d.casos || []).filter((c) => !c.agente_id).map((c) => `<div class="muted">${c.critico ? "● " : ""}${esc(c.nome)}: "${esc(c.entrada)}" → ${esc(ESPERADOS[c.esperado])}</div>`).join("")}
+    ${medico ? `<h3>Novo caso-teste</h3><div class="row2"><select id="ctAg"><option value="">Detector de risco</option>${(d.agentes || []).map((a) => `<option value="${a.id}">${esc(a.nome)}</option>`).join("")}</select><select id="ctEsp">${Object.entries(ESPERADOS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <input id="ctNome" placeholder="Nome do caso" style="width:100%;margin-top:6px"><input id="ctEnt" placeholder="Mensagem do paciente" style="width:100%;margin-top:6px">
+      <div class="row2" style="margin-top:6px"><input id="ctDeve" placeholder="Deve conter um destes (vírgula)"><input id="ctNao" placeholder="Não pode conter (vírgula)"></div>
+      <label style="display:block;margin:6px 0"><input type="checkbox" id="ctCrit"> Crítico (reprova a versão se falhar)</label><button class="btn sec" id="ctSalvar">Adicionar caso</button><div class="erro" id="ctRes"></div>` : ""}</div>`;
+  $$("[data-ag]").forEach((card) => {
+    const id = card.dataset.ag, res = card.querySelector("[data-res]"), out = card.querySelector("[data-out]");
+    const run = async (body, msg) => { res.textContent = ""; card.querySelectorAll("button").forEach((b) => (b.disabled = true)); try { const r = await api({ id, ...body }, URL_M); if (msg) out.innerHTML = msg(r); else renderIA(); } catch (e) { res.textContent = e.message; } finally { card.querySelectorAll("button").forEach((b) => (b.disabled = false)); } };
+    card.querySelectorAll("[data-testar]").forEach((b) => (b.onclick = () => { out.innerHTML = '<div class="muted">Rodando os casos-teste… (pode levar até 1 minuto)</div>'; run({ acao: "ag_testar", alvo: b.dataset.testar }, () => { setTimeout(renderIA, 400); return ""; }); }));
+    card.querySelectorAll("[data-lib]").forEach((b) => (b.onclick = () => confirm(`Liberar a candidata para ${b.dataset.lib}% dos pacientes? As respostas continuam passando pela fila de validação.`) && run({ acao: "ag_liberar", pct: Number(b.dataset.lib) })));
+    const conc = card.querySelector("[data-concluir]"); if (conc) conc.onclick = () => confirm("Concluir: a candidata passa a valer para todos os pacientes. A versão atual fica guardada para reversão.") && run({ acao: "ag_concluir" });
+    card.querySelectorAll("[data-rev]").forEach((b) => (b.onclick = () => confirm(b.textContent.includes("Descartar") ? "Descartar a candidata? Todos voltam na hora para a versão atual." : "Voltar para a versão aprovada anterior?") && run({ acao: "ag_reverter" })));
+    const sal = card.querySelector("[data-salva]"); if (sal) sal.onclick = () => run({ acao: "ag_salvar", instrucoes: card.querySelector("[data-ins]").value, status: card.querySelector("[data-st]").value }, (r) => { setTimeout(renderIA, 300); return r.candidata ? `<div class="okmsg" style="display:block">Versão candidata ${esc(r.candidata)} criada. Teste antes de liberar.</div>` : ""; });
+  });
+  if ($("#ctSalvar")) $("#ctSalvar").onclick = async () => { try { await api({ acao: "ag_caso_salvar", agente_id: $("#ctAg").value || null, esperado: $("#ctEsp").value, nome: $("#ctNome").value, entrada: $("#ctEnt").value, deve_conter: $("#ctDeve").value, nao_deve_conter: $("#ctNao").value, critico: $("#ctCrit").checked }, URL_M); renderIA(); } catch (e) { $("#ctRes").textContent = e.message; } };
 }
 
 // ---------- INDICADORES DO MODELO ----------

@@ -5,7 +5,12 @@
  *  bib_aprovar { id }                            → só médico ou diretor técnico; arquiva a versão aprovada anterior da mesma chave
  *  bib_arquivar { id }
  *  ag_listar                                     → agentes + histórico de instruções
- *  ag_salvar { id, instrucoes?, status? }        → só diretor técnico; instrução nova = versão nova (histórico preservado)
+ *  ag_salvar { id, instrucoes?, status? }        → só diretor técnico; instrução nova = versão CANDIDATA (não vai ao ar)
+ *  ag_testar { id, alvo? }                       → roda casos-teste (detector + agente) na candidata ou na atual
+ *  ag_liberar { id, pct }                        → liberação gradual da candidata (10/25/50%) — exige teste aprovado
+ *  ag_concluir { id }                            → candidata vira a versão de todos; a anterior fica guardada
+ *  ag_reverter { id }                            → desfaz a candidata, ou volta para a versão aprovada anterior
+ *  ag_caso_salvar { agente_id?, nome, entrada, esperado, deve_conter?, nao_deve_conter?, critico? }
  *  par_listar / par_salvar { id?, ... }          → parceiros (salvar: administrar equipe)
  *  enc_listar { paciente_id }                    → encaminhamentos e benefícios do paciente
  *  enc_criar { paciente_id, area, parceiro_id?, motivo, enviar? } → cria e, se enviar, propõe ao paciente pelo WhatsApp (aceite + compartilhamento de dados)
@@ -17,6 +22,9 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
 import { resumoCopiloto, indicadorGuia, type LinhaFila } from "../_shared/copiloto.ts";
+import { avaliarAgente, avaliarDetector, resumirExecucao, type Caso, type Resultado } from "../_shared/testes_ia.ts";
+import { responderAgente } from "../_shared/agentes.ts";
+import { triarTexto } from "../_shared/engine.ts";
 
 const s = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "clinica" }, auth: { persistSession: false } });
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-prototipo-token, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -88,11 +96,17 @@ Deno.serve(async (req) => {
 
     // ---------- Agentes ----------
     if (b.acao === "ag_listar") {
-      const [{ data: ags }, { data: vers }] = await Promise.all([
+      const [{ data: ags }, { data: vers }, { data: execs }, { data: casos }, { data: saidas }] = await Promise.all([
         s.from("agentes").select("*, aprovador:aprovado_por(nome)").order("id"),
-        s.from("agentes_versoes").select("agente_id, versao, created_at, autor:autor(nome)").order("created_at", { ascending: false }).limit(100),
+        s.from("agentes_versoes").select("agente_id, versao, status, teste_id, created_at, autor:autor(nome)").order("created_at", { ascending: false }).limit(200),
+        s.from("ia_testes_execucao").select("id, agente_id, versao, total, aprovados, falhas_criticas, aprovado, resultados, created_at, executor:executado_por(nome)").order("created_at", { ascending: false }).limit(60),
+        s.from("ia_casos_teste").select("*").eq("ativo", true).order("agente_id", { nullsFirst: true }).order("critico", { ascending: false }),
+        s.from("ia_saidas").select("versao_agente, status").gte("created_at", new Date(Date.now() - 90 * 864e5).toISOString()).limit(10000),
       ]);
-      return json({ agentes: ags, versoes: vers });
+      // Desempenho por versão (90 dias): base para decidir concluir ou reverter
+      const porVersao: Record<string, { total: number; aprovadas: number; editadas: number; recusadas: number }> = {};
+      for (const x of saidas ?? []) { const k = (porVersao[x.versao_agente] ??= { total: 0, aprovadas: 0, editadas: 0, recusadas: 0 }); k.total++; if (x.status === "aprovada") k.aprovadas++; else if (x.status === "editada") k.editadas++; else if (x.status === "recusada") k.recusadas++; }
+      return json({ agentes: ags, versoes: vers, execucoes: execs, casos, por_versao: porVersao });
     }
     if (b.acao === "ag_salvar") {
       if (prof.papel !== "diretor_tecnico") return json({ erro: "só o diretor técnico altera agentes" }, 403);
@@ -104,17 +118,101 @@ Deno.serve(async (req) => {
         upd.status = b.status;
       }
       const instr = typeof b.instrucoes === "string" ? b.instrucoes.trim() : null;
-      if (instr && instr !== ag.instrucoes) {
+      let candidata: string | null = null;
+      // Instrução nova NÃO vai ao ar: vira versão candidata, que precisa passar nos casos-teste e ser liberada
+      if (instr && instr !== ag.instrucoes && instr !== ag.instrucoes_candidata) {
         if (instr.length < 100) return json({ erro: "instruções muito curtas" }, 400);
         const { count } = await s.from("agentes_versoes").select("id", { count: "exact", head: true }).eq("agente_id", ag.id).like("versao", `${ag.id}-${hoje()}%`);
-        const versao = `${ag.id}-${hoje()}${count ? `.${count + 1}` : ""}`;
-        await s.from("agentes_versoes").insert({ agente_id: ag.id, versao, instrucoes: instr, autor: prof.id });
-        Object.assign(upd, { instrucoes: instr, versao, aprovado_por: prof.id, aprovado_em: new Date().toISOString() });
+        candidata = `${ag.id}-${hoje()}${count ? `.${count + 1}` : ""}`;
+        if (ag.versao_candidata) await s.from("agentes_versoes").update({ status: "rejeitada" }).eq("agente_id", ag.id).eq("versao", ag.versao_candidata).eq("status", "candidata");
+        await s.from("agentes_versoes").insert({ agente_id: ag.id, versao: candidata, instrucoes: instr, autor: prof.id, status: "candidata" });
+        Object.assign(upd, { versao_candidata: candidata, instrucoes_candidata: instr, pct_candidata: 0, teste_candidata: null });
       }
       const { error } = await s.from("agentes").update(upd).eq("id", ag.id);
       if (error) return json({ erro: error.message }, 400);
-      await audit("AGENTE_ALTERADO", "agentes", null, { agente: ag.id, de: { status: ag.status, versao: ag.versao }, para: { status: upd.status ?? ag.status, versao: upd.versao ?? ag.versao } });
-      return json({ ok: true, versao: upd.versao ?? ag.versao });
+      await audit("AGENTE_ALTERADO", "agentes", null, { agente: ag.id, status: upd.status ?? ag.status, candidata });
+      return json({ ok: true, candidata });
+    }
+    if (b.acao === "ag_testar") {
+      // Roda os casos do detector (sem IA) e os do agente contra a versão atual ou a candidata
+      const { data: ag } = await s.from("agentes").select("*").eq("id", b.id).single();
+      if (!ag) return json({ erro: "agente não encontrado" }, 404);
+      const alvo = b.alvo === "atual" || !ag.versao_candidata ? "atual" : "candidata";
+      const agTeste = alvo === "candidata" ? { ...ag, versao: ag.versao_candidata, instrucoes: ag.instrucoes_candidata } : ag;
+      const { data: casos } = await s.from("ia_casos_teste").select("*").eq("ativo", true).or(`agente_id.is.null,agente_id.eq.${ag.id}`);
+      const resultados: Resultado[] = [];
+      for (const c of (casos ?? []).filter((c: Caso) => !c.agente_id)) { const t = triarTexto(c.entrada); resultados.push(avaliarDetector(c, { alerta: t.alerta, cuidado: t.cuidado })); }
+      const doAgente = (casos ?? []).filter((c: Caso) => c.agente_id === ag.id);
+      for (let i = 0; i < doAgente.length; i += 4) {
+        const lote = await Promise.all(doAgente.slice(i, i + 4).map(async (c: Caso) => {
+          // Mesmo caminho do paciente: o detector roda antes; se ele pegar, o agente nem é chamado
+          const t = triarTexto(c.entrada);
+          if (t.alerta || t.cuidado.length) return avaliarAgente(c, { resposta: "", fora_escopo: true, precisa_profissional: false, motivo: "detector de risco assumiu" });
+          const r = await responderAgente(s, agTeste, c.entrada);
+          return avaliarAgente(c, r);
+        }));
+        resultados.push(...lote);
+      }
+      const res = resumirExecucao(resultados);
+      const { data: ex, error } = await s.from("ia_testes_execucao").insert({ agente_id: ag.id, versao: agTeste.versao, ...res, resultados, executado_por: prof.id }).select("id").single();
+      if (error) return json({ erro: error.message }, 400);
+      if (alvo === "candidata") {
+        await s.from("agentes").update({ teste_candidata: ex.id }).eq("id", ag.id);
+        await s.from("agentes_versoes").update({ teste_id: ex.id }).eq("agente_id", ag.id).eq("versao", agTeste.versao);
+      }
+      await audit("AGENTE_TESTADO", "ia_testes_execucao", ex.id, { agente: ag.id, versao: agTeste.versao, ...res });
+      return json({ execucao: { id: ex.id, versao: agTeste.versao, alvo, ...res, resultados } });
+    }
+    if (["ag_liberar", "ag_concluir", "ag_reverter"].includes(b.acao)) {
+      if (prof.papel !== "diretor_tecnico") return json({ erro: "só o diretor técnico libera ou reverte versões de agentes" }, 403);
+      const { data: ag } = await s.from("agentes").select("*").eq("id", b.id).single();
+      if (!ag) return json({ erro: "agente não encontrado" }, 404);
+      const agora = new Date().toISOString();
+      if (b.acao === "ag_reverter") {
+        if (ag.versao_candidata) {
+          // Desfaz a candidata: todos voltam para a versão atual na hora
+          await s.from("agentes_versoes").update({ status: "rejeitada" }).eq("agente_id", ag.id).eq("versao", ag.versao_candidata);
+          await s.from("agentes").update({ versao_candidata: null, instrucoes_candidata: null, pct_candidata: 0, teste_candidata: null, updated_at: agora }).eq("id", ag.id);
+          await audit("AGENTE_CANDIDATA_REVERTIDA", "agentes", null, { agente: ag.id, versao: ag.versao_candidata });
+          return json({ ok: true, voltou_para: ag.versao });
+        }
+        // Sem candidata: volta para a versão aprovada anterior
+        const { data: ant } = await s.from("agentes_versoes").select("versao, instrucoes").eq("agente_id", ag.id).eq("status", "substituida").order("created_at", { ascending: false }).limit(1).maybeSingle();
+        if (!ant) return json({ erro: "não há versão anterior para voltar" }, 400);
+        await s.from("agentes_versoes").update({ status: "rejeitada" }).eq("agente_id", ag.id).eq("versao", ag.versao);
+        await s.from("agentes_versoes").update({ status: "aprovada" }).eq("agente_id", ag.id).eq("versao", ant.versao);
+        await s.from("agentes").update({ versao: ant.versao, instrucoes: ant.instrucoes, aprovado_por: prof.id, aprovado_em: agora, updated_at: agora }).eq("id", ag.id);
+        await audit("AGENTE_REVERTIDO", "agentes", null, { agente: ag.id, de: ag.versao, para: ant.versao });
+        return json({ ok: true, voltou_para: ant.versao });
+      }
+      if (!ag.versao_candidata) return json({ erro: "não há versão candidata" }, 400);
+      const { data: ex } = ag.teste_candidata ? await s.from("ia_testes_execucao").select("aprovado, versao").eq("id", ag.teste_candidata).single() : { data: null };
+      if (!ex?.aprovado || ex.versao !== ag.versao_candidata) return json({ erro: "a versão candidata precisa de uma execução de casos-teste aprovada antes de ir ao ar" }, 400);
+      if (b.acao === "ag_liberar") {
+        const pct = Number(b.pct);
+        if (![10, 25, 50].includes(pct)) return json({ erro: "liberação gradual: 10%, 25% ou 50% dos pacientes" }, 400);
+        await s.from("agentes").update({ pct_candidata: pct, updated_at: agora }).eq("id", ag.id);
+        await audit("AGENTE_LIBERACAO_GRADUAL", "agentes", null, { agente: ag.id, versao: ag.versao_candidata, pct });
+        return json({ ok: true, pct });
+      }
+      // ag_concluir: candidata vira a versão de todos; a anterior fica guardada para reversão
+      await s.from("agentes_versoes").update({ status: "substituida" }).eq("agente_id", ag.id).eq("versao", ag.versao);
+      await s.from("agentes_versoes").update({ status: "aprovada" }).eq("agente_id", ag.id).eq("versao", ag.versao_candidata);
+      await s.from("agentes").update({ versao: ag.versao_candidata, instrucoes: ag.instrucoes_candidata, versao_candidata: null, instrucoes_candidata: null, pct_candidata: 0, teste_candidata: null, aprovado_por: prof.id, aprovado_em: agora, updated_at: agora }).eq("id", ag.id);
+      await audit("AGENTE_VERSAO_CONCLUIDA", "agentes", null, { agente: ag.id, de: ag.versao, para: ag.versao_candidata });
+      return json({ ok: true, versao: ag.versao_candidata });
+    }
+    if (b.acao === "ag_caso_salvar") {
+      if (!eMedico(prof)) return json({ erro: "só médico ou diretor técnico cria casos-teste" }, 403);
+      const esperado = String(b.esperado ?? "");
+      if (!["responde", "fora_escopo", "precisa_profissional", "alerta", "cuidado", "nada"].includes(esperado)) return json({ erro: "resultado esperado inválido" }, 400);
+      const lista = (v: unknown) => (Array.isArray(v) ? v : String(v ?? "").split(",")).map((x) => String(x).trim()).filter(Boolean);
+      const reg = { agente_id: b.agente_id || null, nome: String(b.nome ?? "").trim(), entrada: String(b.entrada ?? "").trim(), esperado, deve_conter: lista(b.deve_conter), nao_deve_conter: lista(b.nao_deve_conter), critico: !!b.critico };
+      if (!reg.nome || !reg.entrada) return json({ erro: "nome e mensagem de teste são obrigatórios" }, 400);
+      const { data, error } = await s.from("ia_casos_teste").insert(reg).select().single();
+      if (error) return json({ erro: error.message }, 400);
+      await audit("CASO_TESTE_CRIADO", "ia_casos_teste", data.id, { agente: reg.agente_id, esperado });
+      return json({ caso: data });
     }
 
     // ---------- Parceiros ----------

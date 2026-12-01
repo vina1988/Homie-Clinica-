@@ -32,3 +32,17 @@ Base: Res. CFM 2.454/2026 (em vigor desde 26/08/2026). Desenho completo no docum
 | Parceiros e encaminhamentos | Função `modelo`; Console → Parceiros; Ficha → Encaminhamentos | Proposta ao paciente pelo WhatsApp com aceite e consentimento de compartilhamento (`compartilhamento_parceiro`); retorno do parceiro registrado; benefícios do paciente (Wellhub, TotalPass, plano) |
 | Copiloto da enfermagem | View `v_enfermagem_fila`; Console → Meu dia (enfermagem) | Fila por risco com motivos e rascunho de mensagem montados a partir dos dados, sem IA generativa |
 | Indicadores do modelo | Aba Indicadores do modelo | Indicador-guia (perda ≥ 5% em 24 semanas, sem evento grave, ativo), aprovação da IA sem edição, tempo de validação, recusas de IA, sinais de cuidado |
+
+## Etapa 4: ciclo de versões dos agentes
+
+- Instrução nova = **versão candidata** (`agentes.versao_candidata`), fora do ar.
+- **Casos-teste** (`ia_casos_teste`): os do detector de risco (sem IA) rodam em todo teste; os de cada agente simulam o mesmo caminho do paciente (detector antes, agente depois). Execução aprovada = nenhuma falha crítica e ≥ 80% de acerto (`ia_testes_execucao`).
+- **Liberação gradual**: 10%, 25% ou 50% dos pacientes, por sorteio estável (`faixaPaciente`), só com teste aprovado da própria candidata.
+- **Concluir** promove a candidata para todos e guarda a anterior (`substituida`); **reverter** descarta a candidata ou volta para a versão aprovada anterior. Tudo auditado.
+- Desempenho por versão (aprovadas sem edição, recusadas) aparece na aba Agentes para decidir concluir ou reverter.
+
+## Etapa 5: assistentes de movimento e bem-estar emocional
+
+- Agentes `movimento` e `bem_estar` em piloto, com biblioteca inicial em rascunho (8 conteúdos) e casos-teste próprios.
+- Bem-estar emocional: psicoeducação e autocuidado, nunca terapia; desesperança passou a ser sinal de cuidado no detector.
+- Sono ainda não tem assistente (dúvidas vão para a equipe); o conteúdo de sono fica na biblioteca para uso futuro.

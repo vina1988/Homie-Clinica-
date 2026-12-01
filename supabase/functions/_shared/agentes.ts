@@ -8,6 +8,7 @@
  */
 // deno-lint-ignore-file no-explicit-any
 import { gerarJSON, MODELO } from "./llm.ts";
+import { faixaPaciente } from "./testes_ia.ts";
 
 type Db = any;
 export type Agente = { id: string; nome: string; pilar: string; versao: string; instrucoes: string; categoria_saida: string; status: "ativo" | "piloto" | "desligado" };
@@ -35,9 +36,17 @@ export function escolherConteudos(pergunta: string, lista: Conteudo[], n = 4): C
   return lista.map((c) => ({ c, p: pontua(c) })).filter((x) => x.p >= 2).sort((a, b) => b.p - a.p).slice(0, n).map((x) => x.c);
 }
 
-export async function carregarAgente(s: Db, id: string): Promise<Agente | null> {
-  const { data } = await s.from("agentes").select("id, nome, pilar, versao, instrucoes, categoria_saida, status").eq("id", id).maybeSingle();
-  return data ?? null;
+/**
+ * Carrega o agente. Com versão candidata em liberação gradual, o paciente cai na candidata se a faixa
+ * estável dele (0–99) for menor que o percentual liberado; senão usa a versão atual.
+ */
+export async function carregarAgente(s: Db, id: string, pacienteId?: string): Promise<Agente | null> {
+  const { data } = await s.from("agentes").select("id, nome, pilar, versao, instrucoes, categoria_saida, status, versao_candidata, instrucoes_candidata, pct_candidata").eq("id", id).maybeSingle();
+  if (!data) return null;
+  const { versao_candidata, instrucoes_candidata, pct_candidata, ...ag } = data;
+  if (pacienteId && versao_candidata && instrucoes_candidata && pct_candidata > 0 && faixaPaciente(pacienteId) < pct_candidata)
+    return { ...ag, versao: versao_candidata, instrucoes: instrucoes_candidata };
+  return ag;
 }
 
 export async function bibliotecaAprovada(s: Db, pilar: string): Promise<Conteudo[]> {

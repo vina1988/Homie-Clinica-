@@ -465,6 +465,7 @@ const CUIDADOS: [RegExp, string][] = [
   [/\b(fico|fiquei|passo|passei)\s+(o\s+dia\s+(todo|inteiro)|\d+\s+dias?|dias?)\s+sem\s+comer\b|\bparei\s+de\s+comer\b|\bn[aã]o\s+(estou|t[oô])\s+comendo\s+nada\b/i, "restricao_grave"],
   [/\b(compuls[aã]o|como\s+escondid|como\s+sem\s+parar|perco\s+o\s+controle\s+(quando|com|da)\s+comida)\b/i, "compulsao"],
   [/\b(nojo|[oó]dio)\s+do\s+meu\s+corpo\b|\bmedo\s+de\s+engordar\b/i, "imagem_corporal"],
+  [/\bn[aã]o\s+vejo\s+(mais\s+)?sentido\b|\bsem\s+esperan[cç]a\b|\bnada\s+(mais\s+)?faz\s+sentido\b|\bqueria\s+sumir\b/i, "desesperanca"],
 ];
 
 export function triarTexto(texto: string): { alerta: boolean; codigos: string[]; cuidado: string[] } {
