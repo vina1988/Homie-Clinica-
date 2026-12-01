@@ -87,8 +87,12 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
   const { data: regras } = await s.from("regua_regras").select("*").eq("status", "aprovada");
   if (!regras?.length) return;
   const porGatilho = (g: string) => (regras as Regra[]).filter((r) => r.gatilho === g);
-  const devidos: Devido[] = [];
-  const add = (r: Regra, paciente_id: string, chave: string) => devidos.push({ regra: r, paciente_id, chave });
+  const devidos: (Devido & { texto?: string; personalizado_id?: string })[] = [];
+  // Personalização por paciente (aba "Contatos" da ficha): regra desligada, parâmetros e texto próprios
+  const { data: ovs } = await s.from("regua_paciente").select("paciente_id, regra_id, ativo, parametros, mensagem");
+  const ov = new Map<string, { ativo: boolean | null; parametros: Record<string, unknown> | null; mensagem: string | null }>((ovs ?? []).map((o: { paciente_id: string; regra_id: string }) => [`${o.paciente_id}|${o.regra_id}`, o as never]));
+  const par = (r: Regra, pid: string) => ({ ...r.parametros, ...(ov.get(`${pid}|${r.id}`)?.parametros ?? {}) }) as Record<string, unknown>;
+  const add = (r: Regra, paciente_id: string, chave: string) => { if (ov.get(`${paciente_id}|${r.id}`)?.ativo === false) return; devidos.push({ regra: r, paciente_id, chave }); };
   const ativos = ["em_tratamento", "manutencao"];
   const { data: pacs } = await s.from("pacientes").select("id, etapa, data_inicio_tratamento").in("etapa", ["aguardando_medico", "aguardando_exames", "em_tratamento", "manutencao"]);
   const ids = (pacs ?? []).map((p: { id: string }) => p.id);
@@ -103,12 +107,12 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
       for (const r of porGatilho("receita_emitida")) if (dias <= 3) add(r, pid, `rx:${rx.id}`);
       const dia = (rx.esquema as Record<string, string> | null)?.dia_aplicacao;
       for (const r of porGatilho("dia_aplicacao")) if (dia && dia.toLowerCase() === diaSemanaLocal(agora, cfg.fuso).toLowerCase()) add(r, pid, `dose:${dataLocal(agora, cfg.fuso)}`);
-      for (const r of porGatilho("receita_vencendo")) { const falta = Number(rx.validade_dias ?? 90) - dias, alvo = Number(r.parametros.dias ?? 7); if (falta <= alvo && falta >= alvo - 2) add(r, pid, `rxv:${rx.id}`); }
+      for (const r of porGatilho("receita_vencendo")) { const falta = Number(rx.validade_dias ?? 90) - dias, alvo = Number(par(r, pid).dias ?? 7); if (falta <= alvo && falta >= alvo - 2) add(r, pid, `rxv:${rx.id}`); }
     }
   }
   for (const r of porGatilho("plano_nao_aberto")) {
     const { data } = await s.from("planos_terapeuticos").select("id, paciente_id").eq("status", "publicado").is("visto_em", null).lte("publicado_em", new Date(+agora - Number(r.parametros.horas ?? 72) * 3600000).toISOString());
-    for (const p of data ?? []) add(r, p.paciente_id, `plano:${p.id}`);
+    for (const p of data ?? []) add(r, p.paciente_id, `plano:${p.id}`); // horas por paciente: usa o padrão da regra
   }
   for (const r of porGatilho("exames_pendentes")) {
     const { data: avs } = await s.from("avaliacoes").select("id, paciente_id, created_at").in("paciente_id", ids).contains("salvaguardas_bloqueantes", ["exames_antes_da_receita"]).gte("created_at", new Date(+agora - 10 * 86400000).toISOString());
@@ -116,22 +120,33 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
       const { count } = await s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", a.paciente_id).eq("tipo", "exame");
       if (count) continue;
       const d = Math.floor((+agora - +new Date(a.created_at)) / 86400000);
-      for (const alvo of (r.parametros.dias_lista as number[] | undefined) ?? [2, 7]) if (noDia(d, alvo, 1)) add(r, a.paciente_id, `exames:${a.id}:d${alvo}`);
+      for (const alvo of (par(r, a.paciente_id).dias_lista as number[] | undefined) ?? [2, 7]) if (noDia(d, alvo, 1)) add(r, a.paciente_id, `exames:${a.id}:d${alvo}`);
     }
   }
   for (const p of (pacs ?? []).filter((x: { etapa: string }) => ativos.includes(x.etapa))) {
     const d = diaDeTratamento(p.data_inicio_tratamento, agora);
-    for (const r of porGatilho("semana_tratamento")) if (noDia(d, Number(r.parametros.dias))) add(r, p.id, `d${r.parametros.dias}`);
+    for (const r of porGatilho("semana_tratamento")) { const dias = Number(par(r, p.id).dias); if (noDia(d, dias)) add(r, p.id, `d${dias}`); }
     if (porGatilho("plato_peso").length) {
       const { data: pesos } = await s.from("medidas").select("valor, medido_em").eq("paciente_id", p.id).eq("tipo", "peso").gte("medido_em", new Date(+agora - 35 * 86400000).toISOString()).order("medido_em");
-      for (const r of porGatilho("plato_peso")) if (plato(pesos ?? [], agora, Number(r.parametros.semanas ?? 4), Number(r.parametros.variacao_pct ?? 0.5))) add(r, p.id, `plato:${semanaISO(agora)}`);
+      for (const r of porGatilho("plato_peso")) { const q = par(r, p.id); if (plato(pesos ?? [], agora, Number(q.semanas ?? 4), Number(q.variacao_pct ?? 0.5))) add(r, p.id, `plato:${semanaISO(agora)}`); }
     }
     for (const r of porGatilho("dica_semanal")) add(r, p.id, `dica:${semanaISO(agora)}`);
   }
 
+  // Contatos personalizados (escritos pela equipe para um paciente, com data e recorrência)
+  const rPers = (regras as Regra[]).find((r) => r.id === "personalizado");
+  if (rPers) {
+    const { data: pers } = await s.from("regua_personalizados").select("*").eq("ativo", true).lte("proximo_envio", iso);
+    for (const pz of pers ?? []) {
+      devidos.push({ regra: rPers, paciente_id: pz.paciente_id, chave: `p:${pz.id}:${pz.proximo_envio}`, texto: pz.mensagem, personalizado_id: pz.id });
+      const prox = pz.recorrencia_dias ? new Date(+new Date(pz.proximo_envio) + pz.recorrencia_dias * 86400000) : null;
+      await s.from("regua_personalizados").update(prox && (!pz.fim_em || prox <= new Date(pz.fim_em)) ? { proximo_envio: prox.toISOString() } : { ativo: false }).eq("id", pz.id);
+    }
+  }
+
   // Grava os devidos (a chave impede repetição) e cria as tarefas da equipe no momento em que o contato nasce
   for (const d of devidos) {
-    const { data: novo } = await s.from("regua_envios").upsert({ regra_id: d.regra.id, paciente_id: d.paciente_id, chave: d.chave, status: "pendente", expira_em: new Date(+agora + d.regra.validade_horas * 3600000).toISOString() }, { onConflict: "paciente_id,regra_id,chave", ignoreDuplicates: true }).select("id");
+    const { data: novo } = await s.from("regua_envios").upsert({ regra_id: d.regra.id, paciente_id: d.paciente_id, chave: d.chave, status: "pendente", expira_em: new Date(+agora + d.regra.validade_horas * 3600000).toISOString(), texto: d.texto ?? null, personalizado_id: d.personalizado_id ?? null }, { onConflict: "paciente_id,regra_id,chave", ignoreDuplicates: true }).select("id");
     if (novo?.length) {
       rel.novos++;
       const t = (d.regra as unknown as { cria_tarefa?: { tipo: string; prioridade: string; descricao: string } }).cria_tarefa;
@@ -144,26 +159,27 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
   rel.expirados += exp?.length ?? 0;
 
   // Fila: no máximo 1 contato por paciente por rodada, o mais prioritário
-  const { data: fila } = await s.from("regua_envios").select("id, regra_id, paciente_id, chave").in("status", ["pendente", "aguardando_janela"]).gte("expira_em", iso).limit(500);
+  const { data: fila } = await s.from("regua_envios").select("id, regra_id, paciente_id, chave, texto").in("status", ["pendente", "aguardando_janela"]).gte("expira_em", iso).limit(500);
   const regraPorId = new Map((regras as (Regra & Record<string, unknown>)[]).map((r) => [r.id, r]));
-  const porPaciente = new Map<string, { id: string; regra: Regra & Record<string, unknown> }[]>();
-  for (const f of fila ?? []) { const r = regraPorId.get(f.regra_id); if (!r) continue; (porPaciente.get(f.paciente_id) ?? porPaciente.set(f.paciente_id, []).get(f.paciente_id)!).push({ id: f.id, regra: r }); }
+  const porPaciente = new Map<string, { id: string; regra: Regra & Record<string, unknown>; texto: string | null }[]>();
+  for (const f of fila ?? []) { const r = regraPorId.get(f.regra_id); if (!r) continue; (porPaciente.get(f.paciente_id) ?? porPaciente.set(f.paciente_id, []).get(f.paciente_id)!).push({ id: f.id, regra: r, texto: f.texto }); }
   const iniDia = new Date(`${dataLocal(agora, cfg.fuso)}T00:00:00-03:00`).toISOString(), iniSemana = new Date(+agora - 7 * 86400000).toISOString();
   for (const [pid, itens] of porPaciente) {
     const ord = ordenar(itens.map((i) => ({ regra: i.regra, paciente_id: pid, chave: i.id })));
     const alvo = ord[0], item = itens.find((i) => i.id === alvo.chave)!;
     const [{ data: pac }, { data: conv }, { count: hoje }, { count: semana }] = await Promise.all([
-      s.from("pacientes").select("wa_id, etapa, optout_proativo").eq("id", pid).single(),
+      s.from("pacientes").select("wa_id, etapa, optout_proativo, regua_max_dia, regua_max_semana").eq("id", pid).single(),
       s.from("conversas").select("id, ultima_entrada_em, modo, estado").eq("paciente_id", pid).single(),
       s.from("regua_envios").select("id", { count: "exact", head: true }).eq("paciente_id", pid).in("status", ["enviado", "respondido"]).gte("enviado_em", iniDia),
       s.from("regua_envios").select("id", { count: "exact", head: true }).eq("paciente_id", pid).in("status", ["enviado", "respondido"]).gte("enviado_em", iniSemana),
     ]);
     if (!pac || !conv || ["encerrado", "pausado"].includes(pac.etapa)) continue;
     if (conv.estado === "questionario" || conv.modo === "humano") continue; // não interrompe questionário nem atendimento humano
-    const dec = decidir(item.regra, { agora, cfg, optout: !!pac.optout_proativo, enviadosHoje: hoje ?? 0, enviadosSemana: semana ?? 0, janelaAberta: wa.dentroJanela24h(conv.ultima_entrada_em) });
+    const cfgP = { ...cfg, ...(pac.regua_max_dia != null ? { max_dia: pac.regua_max_dia } : {}), ...(pac.regua_max_semana != null ? { max_semana: pac.regua_max_semana } : {}) };
+    const dec = decidir(item.regra, { agora, cfg: cfgP, optout: !!pac.optout_proativo, enviadosHoje: hoje ?? 0, enviadosSemana: semana ?? 0, janelaAberta: wa.dentroJanela24h(conv.ultima_entrada_em) });
     if (dec.acao === "descartar") { await s.from("regua_envios").update({ status: dec.status, motivo: dec.motivo }).eq("id", item.id); if (dec.status === "limite") rel.limite++; continue; }
     if (dec.acao === "esperar") { await s.from("regua_envios").update({ status: dec.status, motivo: dec.motivo }).eq("id", item.id); if (dec.status === "aguardando_janela") rel.aguardando_janela++; continue; }
-    let texto = String(item.regra.mensagem);
+    let texto = item.texto ?? ov.get(`${pid}|${item.regra.id}`)?.mensagem ?? String(item.regra.mensagem);
     const botoes = (item.regra.botoes as { id: string; titulo: string }[]) ?? [];
     if (item.regra.gatilho === "dica_semanal") {
       const { data: cont } = await s.from("conteudos_educativos").select("titulo, url, fonte").eq("status", "aprovado");

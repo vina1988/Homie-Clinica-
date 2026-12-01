@@ -620,6 +620,47 @@ async function renderRegua() {
   } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
 }
 
+// ---------- CONTATOS AUTOMÁTICOS DO PACIENTE (régua personalizada) ----------
+async function renderContatosPaciente(alvo, c) {
+  const d = await api({ acao: "paciente", paciente_id: c.id }, URL_RG);
+  const aj = Object.fromEntries(d.ajustes.map((a) => [a.regra_id, a]));
+  const ed = d.pode_editar, cfg = d.config || {}, p = d.paciente || {};
+  const ST = { pendente: "pendente", aguardando_janela: "aguardando janela", enviado: "enviado", respondido: "respondido ✓", expirado: "expirado", limite: "limite", descadastrado: "descadastrado", erro: "erro" };
+  const nomeRegra = Object.fromEntries(d.regras.map((r) => [r.id, r.nome])); nomeRegra.personalizado = "Personalizado";
+  const paramEdit = (r) => { const q = { ...r.parametros, ...(aj[r.id]?.parametros || {}) }; return "dias" in r.parametros ? `<label style="display:inline">dia <input data-cpd="${esc(r.id)}" type="number" min="1" max="365" value="${esc(q.dias)}" style="width:64px" ${ed ? "" : "disabled"}></label>` : ""; };
+  alvo.innerHTML = `<div class="duas" style="align-items:start">
+    <div><div class="card"><h2 style="margin-top:0">Regras para este paciente</h2>
+      <p class="muted" style="font-size:13px">Parte da régua padrão. Desligue, mude o dia ou escreva um texto próprio só para este paciente. ${cfg.templates_ativos ? "" : "Sem modelos na Meta: contatos fora da janela de 24 h aguardam o paciente escrever."}</p>
+      <div class="scroll"><table class="lista">${d.regras.map((r) => { const a = aj[r.id]; const off = a?.ativo === false; return `<tr style="cursor:default"><td><b>${esc(r.nome)}</b> ${r.status !== "aprovada" ? '<span class="chip">régua: ' + esc(r.status) + "</span>" : ""}${r.essencial ? ' <span class="chip">essencial</span>' : ""}<br><span class="muted" style="font-size:12px">${esc(r.descricao)}</span>${a ? `<br><span class="muted" style="font-size:12px">Ajuste: ${esc(a.justificativa)}</span>` : ""}
+        <details><summary class="muted" style="font-size:12px">Texto ${a?.mensagem ? "(próprio)" : "(padrão)"}</summary><textarea data-cpm="${esc(r.id)}" rows="3" style="width:100%" ${ed ? "" : "disabled"}>${esc(a?.mensagem || r.mensagem)}</textarea></details></td>
+        <td style="white-space:nowrap">${paramEdit(r)}<br><label style="display:inline"><input type="checkbox" data-cpa="${esc(r.id)}" ${off ? "" : "checked"} ${ed ? "" : "disabled"}> ligada</label></td>
+        <td>${ed ? `<button class="btn sec sm" data-cps="${esc(r.id)}">Salvar</button>${a ? ` <button class="btn sec sm" data-cpl="${esc(r.id)}">Padrão</button>` : ""}` : ""}</td></tr>`; }).join("")}</table></div>
+      ${ed ? '<label>Motivo do ajuste (vai para a auditoria)</label><input id="cpJust" style="width:100%" placeholder="Ex.: paciente prefere menos mensagens; aplica no domingo">' : ""}<div id="cpMsg" class="erro"></div></div></div>
+    <div><div class="card"><h2 style="margin-top:0">Limites e preferências</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+        <label>Por dia<br><input id="cpDia" type="number" min="0" max="5" placeholder="${esc(cfg.max_dia)}" value="${p.regua_max_dia ?? ""}" style="width:70px" ${ed ? "" : "disabled"}></label>
+        <label>Por semana<br><input id="cpSem" type="number" min="0" max="21" placeholder="${esc(cfg.max_semana)}" value="${p.regua_max_semana ?? ""}" style="width:70px" ${ed ? "" : "disabled"}></label>
+        <label style="display:inline"><input type="checkbox" id="cpOpt" ${p.optout_proativo ? "checked" : ""} ${ed ? "" : "disabled"}> não receber contatos não essenciais</label>
+        ${ed ? '<button class="btn sec sm" id="cpLim">Salvar</button>' : ""}</div>
+      <p class="muted" style="font-size:12px">Em branco = padrão da clínica (${esc(cfg.max_dia)}/dia, ${esc(cfg.max_semana)}/semana, das ${esc(cfg.hora_inicio)}h às ${esc(cfg.hora_fim)}h).${p.optout_proativo ? ` Descadastrado em ${dataBR(p.optout_em)}.` : ""}</p></div>
+      <div class="card" style="margin-top:10px"><h2 style="margin-top:0">Contato personalizado</h2>
+      ${(d.personalizados.filter((x) => x.ativo).map((x) => `<div style="padding:6px 0;border-top:1px solid #eee"><b>${new Date(x.proximo_envio).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</b>${x.recorrencia_dias ? ` · a cada ${x.recorrencia_dias} dia(s)` : ""}${x.fim_em ? ` até ${dataBR(x.fim_em)}` : ""}<br>${esc(x.mensagem)} ${ed ? `<button class="btn sec sm" data-cpr="${esc(x.id)}">Remover</button>` : ""}</div>`).join("")) || '<p class="muted">Nenhum agendado.</p>'}
+      ${ed ? `<label>Mensagem</label><textarea id="cpTxt" rows="3" style="width:100%" placeholder="Ex.: Oi, Ana! Como foi a primeira semana com o treino de força?"></textarea>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><label>Quando<br><input id="cpQuando" type="datetime-local"></label><label>Repetir a cada (dias)<br><input id="cpRec" type="number" min="1" max="90" style="width:80px" placeholder="não"></label><label>Até<br><input id="cpFim" type="date"></label><button class="btn sm" id="cpAdd">Agendar</button></div>
+        <p class="muted" style="font-size:12px">Segue os mesmos limites, horário e janela de 24 h.</p>` : ""}</div>
+      <div class="card" style="margin-top:10px"><h2 style="margin-top:0">Histórico</h2><div class="scroll"><table class="lista"><tr><th>Quando</th><th>Contato</th><th>Situação</th></tr>${d.envios.map((e) => `<tr style="cursor:default"><td style="white-space:nowrap">${new Date(e.enviado_em || e.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}</td><td>${esc(nomeRegra[e.regra_id] || e.regra_id)}${e.texto ? `<br><span class="muted" style="font-size:12px">${esc(e.texto.slice(0, 80))}</span>` : ""}</td><td>${esc(ST[e.status] || e.status)}${e.motivo ? `<br><span class="muted" style="font-size:12px">${esc(e.motivo)}</span>` : ""}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Sem contatos ainda.</td></tr>'}</table></div></div></div></div>`;
+  const msg = (t) => ($("#cpMsg").textContent = t);
+  $$("[data-cps]").forEach((b) => (b.onclick = async () => {
+    const id = b.dataset.cps, r = d.regras.find((x) => x.id === id), dias = $(`[data-cpd="${id}"]`), txt = $(`[data-cpm="${id}"]`).value.trim();
+    try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: id, ativo: $(`[data-cpa="${id}"]`).checked ? null : false, parametros: dias && Number(dias.value) !== Number(r.parametros.dias) ? { dias: Number(dias.value) } : null, mensagem: txt !== r.mensagem ? txt : null, justificativa: $("#cpJust").value }, URL_RG); renderContatosPaciente(alvo, c); }
+    catch (e) { msg(e.message); }
+  }));
+  $$("[data-cpl]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: b.dataset.cpl, limpar: true }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { msg(e.message); } }));
+  if ($("#cpLim")) $("#cpLim").onclick = async () => { try { await api({ acao: "paciente_limites", paciente_id: c.id, max_dia: $("#cpDia").value, max_semana: $("#cpSem").value, optout: $("#cpOpt").checked }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } };
+  if ($("#cpAdd")) $("#cpAdd").onclick = async () => { try { await api({ acao: "personalizado_salvar", paciente_id: c.id, mensagem: $("#cpTxt").value, enviar_em: $("#cpQuando").value ? new Date($("#cpQuando").value).toISOString() : "", recorrencia_dias: $("#cpRec").value || null, fim_em: $("#cpFim").value || null }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } };
+  $$("[data-cpr]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "personalizado_remover", paciente_id: c.id, id: b.dataset.cpr }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } }));
+}
+
 // ---------- PLANO DE CUIDADO (entregável ao paciente) ----------
 const linhas = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 async function renderPlano(alvo, c) {
@@ -907,7 +948,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="plano">Plano de cuidado</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="plano">Plano de cuidado</button><button data-a="contatos">Contatos automáticos</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -927,6 +968,8 @@ async function abrirFicha(pid) {
       await renderPrescricao(alvo, c);
     } else if (fichaAba === "plano") {
       await renderPlano(alvo, c);
+    } else if (fichaAba === "contatos") {
+      await renderContatosPaciente(alvo, c);
     } else if (fichaAba === "prontuario") {
       await renderProntuario(alvo, c);
     } else if (fichaAba === "fotos") {
