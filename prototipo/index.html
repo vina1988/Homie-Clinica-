@@ -320,8 +320,27 @@
 <div class="modal" id="modal"><div><b id="mTitulo"></b><label id="mLabel">Motivo (vai para a auditoria)</label><textarea id="mMotivo" rows="3"></textarea><div id="mErro" class="erro"></div>
   <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="mOk">Confirmar</button><button class="btn sec" id="mCancel">Cancelar</button></div></div></div>
 
+<div id="login" class="login-ov" hidden><div class="login-box">
+  <h2 style="margin:0 0 4px">Homie · console clínico</h2><p class="muted" style="margin:0 0 14px">Entre com o e-mail cadastrado. Enviamos um código de acesso.</p>
+  <div id="lPasso1"><label>E-mail</label><input id="lEmail" type="email" autocomplete="username" style="width:100%"><button class="btn" id="lEnviar" style="margin-top:10px;width:100%">Enviar código</button></div>
+  <div id="lPasso2" hidden><label>Código recebido no e-mail</label><input id="lCodigo" inputmode="numeric" autocomplete="one-time-code" style="width:100%;letter-spacing:4px;font-size:18px"><button class="btn" id="lEntrar" style="margin-top:10px;width:100%">Entrar</button><button class="btn sec" id="lVoltar" style="margin-top:6px;width:100%">Trocar e-mail</button></div>
+  <div id="lErro" class="erro" style="margin-top:8px"></div>
+  <p class="muted" style="font-size:12px;margin-top:14px">Acesso restrito à equipe da Homie. Todas as ações ficam registradas com o seu nome (Lei 13.787/2018).</p>
+</div></div>
+<div class="modal" id="mAcesso"><div style="max-width:640px"><b id="aTitulo"></b><div id="aCorpo" style="margin-top:8px"></div><div id="aErro" class="erro"></div>
+  <div style="display:flex;gap:8px;margin-top:10px"><button class="btn sec" id="aFechar">Fechar</button></div></div></div>
+<style>
+.login-ov{position:fixed;inset:0;background:rgba(10,30,28,.92);display:flex;align-items:center;justify-content:center;z-index:999}
+.login-ov[hidden]{display:none}.login-box{background:#fff;color:#16302c;border-radius:14px;padding:28px;width:360px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.login-box input{padding:10px;border:1px solid #cfd8d6;border-radius:8px}
+.acc td select{padding:4px}.quem{color:#cfe6e1;font-size:12px;margin:6px 0 8px}.quem a{color:#9fe0d2;cursor:pointer}
+</style>
+
 <script>
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
+const AUTH = "https://bxtyexmhaitxpvhkloeh.supabase.co/auth/v1/";
+const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB"; // chave pública (publicável): identifica o projeto, não dá acesso a dados
+const URL_E = BASE + "equipe";
 const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("homie_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -330,13 +349,76 @@ const fmt = (s) => esc(s).replace(/\*(.+?)\*/g, "<b>$1</b>").replace(/_(.+?)_/g,
 const dataBR = (d) => d ? new Date(d).toLocaleDateString("pt-BR") : "—";
 const relTempo = (d) => { if (!d) return "—"; const m = (Date.now() - new Date(d)) / 60000; if (m < 0) { const h = -m / 60; return h < 1 ? `em ${Math.round(-m)} min` : h < 48 ? `em ${Math.round(h)} h` : `em ${Math.round(h / 24)} d`; } return m < 60 ? `há ${Math.round(m)} min` : m < 2880 ? `há ${Math.round(m / 60)} h` : `há ${Math.round(m / 1440)} d`; };
 
+// ---------- sessão (login por e-mail com código; Supabase Auth) ----------
+let SESSAO = null; try { SESSAO = JSON.parse(localStorage.getItem("homie_sessao") || "null"); } catch {}
+let ME = null;
+const guardaSessao = (s) => { SESSAO = s; try { s ? localStorage.setItem("homie_sessao", JSON.stringify(s)) : localStorage.removeItem("homie_sessao"); } catch {} };
+async function authPost(caminho, body) {
+  const r = await fetch(AUTH + caminho, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.msg || j.error_description || j.message || "falha no login");
+  return j;
+}
+const comoSessao = (j) => ({ access_token: j.access_token, refresh_token: j.refresh_token, expira: Date.now() + (j.expires_in || 3600) * 1000 });
+async function tokenValido() {
+  if (!SESSAO) return null;
+  if (Date.now() > SESSAO.expira - 120000) {
+    try { guardaSessao(comoSessao(await authPost("token?grant_type=refresh_token", { refresh_token: SESSAO.refresh_token }))); }
+    catch { guardaSessao(null); return null; }
+  }
+  return SESSAO.access_token;
+}
+function mostrarLogin(msg = "") { $("#login").hidden = false; $("#lErro").textContent = msg; setTimeout(() => $("#lEmail").focus(), 50); }
+$("#lEnviar").onclick = async () => {
+  const email = $("#lEmail").value.trim().toLowerCase(); if (!email) return;
+  $("#lEnviar").disabled = true; $("#lErro").textContent = "";
+  try { await authPost("otp", { email, create_user: false }); $("#lPasso1").hidden = true; $("#lPasso2").hidden = false; $("#lCodigo").focus(); }
+  catch (e) { $("#lErro").textContent = /signups|not found|not allowed/i.test(e.message) ? "E-mail não cadastrado. Peça o cadastro ao diretor técnico." : e.message; }
+  finally { $("#lEnviar").disabled = false; }
+};
+$("#lEntrar").onclick = async () => {
+  const email = $("#lEmail").value.trim().toLowerCase(), token = $("#lCodigo").value.replace(/\s/g, "");
+  try { guardaSessao(comoSessao(await authPost("verify", { type: "email", email, token }))); $("#login").hidden = true; await iniciarSessao(); }
+  catch (e) { $("#lErro").textContent = /expired|invalid/i.test(e.message) ? "Código inválido ou vencido. Peça um novo." : e.message; }
+};
+$("#lCodigo").onkeydown = (e) => { if (e.key === "Enter") $("#lEntrar").click(); };
+$("#lEmail").onkeydown = (e) => { if (e.key === "Enter") $("#lEnviar").click(); };
+$("#lVoltar").onclick = () => { $("#lPasso1").hidden = false; $("#lPasso2").hidden = true; };
+async function sair() {
+  try { const t = await tokenValido(); if (t) await fetch(AUTH + "logout", { method: "POST", headers: { apikey: ANON, Authorization: "Bearer " + t } }); } catch {}
+  guardaSessao(null); ME = null; location.reload();
+}
+
 async function api(body, url = URL_FN) {
-  if (!TOKEN) { $("#tok").focus(); $("#tok").style.outline = "2px solid #f04438"; throw new Error("Informe o token do protótipo (menu lateral, embaixo)."); }
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "x-prototipo-token": TOKEN }, body: JSON.stringify(body) });
+  const headers = { "Content-Type": "application/json" };
+  const t = await tokenValido();
+  if (t) Object.assign(headers, { Authorization: "Bearer " + t, apikey: ANON });
+  else if (TOKEN) headers["x-prototipo-token"] = TOKEN;
+  else { mostrarLogin(); throw new Error("Entre com o seu e-mail para continuar."); }
+  const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ erro: "resposta inválida" }));
+  if (r.status === 401 && t) { guardaSessao(null); mostrarLogin("Sessão encerrada. Entre de novo."); }
   if (!r.ok) throw new Error(j.erro || r.status);
   return j;
 }
+
+// Menus por módulo: some o que o profissional não pode ver
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", equipe: "equipe", simulador: "equipe" };
+const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
+const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
+async function iniciarSessao() {
+  try { ME = await api({ acao: "me" }, URL_E); } catch (e) { ME = null; if (SESSAO) { mostrarLogin(e.message); return; } }
+  if (ME) {
+    $$("nav.side a[data-p]").forEach((a) => { const m = MENU_MODULO[a.dataset.p]; a.hidden = m ? !posso(m) : false; });
+    let q = $("#quem"); if (!q) { q = document.createElement("div"); q.id = "quem"; q.className = "quem"; $("nav.side .rodape").prepend(q); }
+    const p = ME.profissional;
+    q.innerHTML = ME.prototipo ? 'Modo protótipo (senha compartilhada)' : `<b>${esc(p.nome)}</b><br>${esc(PAPEL_NOME[p.papel] || p.papel)}${p.conselho ? ` · ${esc(p.conselho)} ${esc(p.registro)}-${esc(p.uf)}` : ""}<br><a id="bSair">Sair</a>`;
+    const bs = $("#bSair"); if (bs) bs.onclick = sair;
+    if (!ME.prototipo) { $("#tok").closest("div").querySelectorAll("label")[1].hidden = true; $("#tok").hidden = true; }
+  }
+  carregar();
+}
+const PAPEL_NOME = { diretor_tecnico: "Diretor técnico", medico: "Médico", enfermagem: "Enfermagem", nutricionista: "Nutrição", psicologo: "Psicologia", educador_fisico: "Educação física", suporte: "Atendimento administrativo", gestor: "Gestão" };
 
 // ---------- dicionários ----------
 const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médica", "3_consulta": "Consulta agendada", "4_inicio": "Início (sem. 0–3)", "5_titulacao": "Titulação (sem. 4–15)", "6_resposta": "Resposta (sem. 16+)", "7_manutencao": "Manutenção", "8_pausado": "Pausado", "9_sem_farmaco": "Sem fármaco", "10_encerrado": "Encerrado" };
@@ -484,10 +566,66 @@ async function renderIndicadores() {
   $("#indProf").innerHTML = tabela(["Profissional", "Profissão", "Atendimentos", "Pareceres", "Receitas", "Mensagens"], (o.por_profissional_30d || []).map((p) => [`<b>${esc(p.nome)}</b>`, esc(p.profissao), fmtN(p.atendimentos), fmtN(p.pareceres), fmtN(p.receitas), fmtN(p.mensagens)]));
 }
 async function renderEquipe() {
+  const box = $("#eLista");
   try {
-    const { equipe } = await api({ acao: "equipe" }, URL_K);
-    $("#eLista").innerHTML = equipe.length ? `<table class="lista"><tr><th>Nome</th><th>Profissão</th><th>Registro</th><th>Conferência</th><th>Situação</th></tr>${equipe.map((p) => `<tr style="cursor:default"><td><b>${esc(p.nome)}</b></td><td>${esc(p.profissao)}</td><td>${p.conselho ? `${esc(p.conselho)} ${esc(p.registro || "—")}-${esc(p.uf || "")}` : "—"}</td><td>${p.registro_pendente_conferencia ? '<span class="chip a">conferir no conselho</span>' : p.registro_verificado_em ? "conferido " + dataBR(p.registro_verificado_em) : "—"}</td><td>${p.ativo ? "ativo" : "inativo"}</td></tr>`).join("")}</table>` : "Nenhum profissional cadastrado.";
-  } catch (e) { $("#eLista").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+    const d = await api({ acao: "listar" }, URL_E);
+    const admin = posso("equipe", "administrar"), souDT = ME?.profissional?.papel === "diretor_tecnico" || ME?.prototipo;
+    const linhas = d.profissionais.map((p) => {
+      const aj = d.ajustes.filter((x) => x.profissional_id === p.id).length;
+      return `<tr style="cursor:default"><td><b>${esc(p.nome)}</b><br><span class="muted">${esc(p.email || "")}</span></td><td>${esc(PAPEL_NOME[p.papel] || p.papel)}</td>
+        <td>${p.conselho ? `${esc(p.conselho)} ${esc(p.registro || "—")}-${esc(p.uf || "")}` : "—"}</td>
+        <td>${!p.conselho ? "—" : p.registro_verificado_em ? "conferido " + dataBR(p.registro_verificado_em) : '<span class="chip a">conferir no conselho</span>'}</td>
+        <td>${p.ativo ? (p.primeiro_acesso_feito ? "ativo" : "ativo · aguardando 1º acesso") : '<span class="muted">desativado</span>'}${aj ? `<br><span class="chip">${aj} ajuste(s)</span>` : ""}</td>
+        <td style="white-space:nowrap">${admin ? `<button class="btn sec" data-ed="${p.id}">Editar</button> <button class="btn sec" data-ac="${p.id}">Acessos</button> <button class="btn sec" data-at="${p.id}" data-v="${p.ativo ? 0 : 1}">${p.ativo ? "Desativar" : "Reativar"}</button>${souDT && p.conselho && !p.registro_verificado_em ? ` <button class="btn sec" data-vr="${p.id}">Conferido</button>` : ""}` : ""}</td></tr>`;
+    }).join("");
+    box.innerHTML = `${admin ? '<button class="btn" id="eNovo" style="margin-bottom:10px">+ Novo profissional</button>' : ""}
+      <table class="lista"><tr><th>Nome</th><th>Perfil</th><th>Registro</th><th>Conferência</th><th>Situação</th><th></th></tr>${linhas || '<tr><td colspan="6">Nenhum profissional.</td></tr>'}</table>
+      <p class="muted">Login por e-mail com código, sem senha. Ao cadastrar, a pessoa já pode entrar com o e-mail informado. Conselho e UF são obrigatórios para profissões de saúde; confira o registro no site do conselho antes de liberar atendimentos.</p>`;
+    const porId = Object.fromEntries(d.profissionais.map((p) => [p.id, p]));
+    if ($("#eNovo")) $("#eNovo").onclick = () => formProfissional(null, d);
+    $$("[data-ed]").forEach((b) => (b.onclick = () => formProfissional(porId[b.dataset.ed], d)));
+    $$("[data-ac]").forEach((b) => (b.onclick = () => formAcessos(porId[b.dataset.ac], d)));
+    $$("[data-at]").forEach((b) => (b.onclick = async () => { if (!confirm(b.dataset.v === "1" ? "Reativar o acesso?" : "Desativar o acesso? A pessoa perde o acesso imediatamente.")) return; try { await api({ acao: "ativo", profissional_id: b.dataset.at, ativo: b.dataset.v === "1" }, URL_E); renderEquipe(); } catch (e) { alert(e.message); } }));
+    $$("[data-vr]").forEach((b) => (b.onclick = async () => { if (!confirm("Confirma que conferiu o registro ativo no site do conselho?")) return; try { await api({ acao: "verificar_registro", profissional_id: b.dataset.vr }, URL_E); renderEquipe(); } catch (e) { alert(e.message); } }));
+  } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+}
+function abrirAcesso(titulo, html) { $("#aTitulo").textContent = titulo; $("#aCorpo").innerHTML = html; $("#aErro").textContent = ""; $("#mAcesso").classList.add("on"); }
+$("#aFechar").onclick = () => $("#mAcesso").classList.remove("on");
+function formProfissional(p, d) {
+  const v = p || { nome: "", papel: "medico", email: "", telefone: "", registro: "", uf: "SP" };
+  abrirAcesso(p ? "Editar profissional" : "Novo profissional", `
+    <label>Nome completo</label><input id="pfNome" value="${esc(v.nome)}" style="width:100%">
+    <label>E-mail de login</label><input id="pfEmail" type="email" value="${esc(v.email || "")}" style="width:100%">
+    <label>Perfil</label><select id="pfPapel">${d.papeis.map((x) => `<option value="${x}" ${x === v.papel ? "selected" : ""}>${esc(PAPEL_NOME[x] || x)}</option>`).join("")}</select>
+    <div style="display:flex;gap:8px"><div style="flex:1"><label>Nº do registro no conselho</label><input id="pfReg" value="${esc(v.registro || "")}" style="width:100%"></div><div><label>UF</label><input id="pfUf" value="${esc(v.uf || "")}" maxlength="2" style="width:60px"></div></div>
+    <label>Telefone (opcional)</label><input id="pfTel" value="${esc(v.telefone || "")}" style="width:100%">
+    <p class="muted" style="font-size:12px">Atendimento administrativo e gestão não têm conselho nem acesso a dados clínicos.</p>
+    <button class="btn" id="pfSalvar">Salvar</button>`);
+  $("#pfSalvar").onclick = async () => {
+    try {
+      const r = await api({ acao: "salvar", id: p?.id, nome: $("#pfNome").value, email: $("#pfEmail").value, papel: $("#pfPapel").value, registro: $("#pfReg").value, uf: $("#pfUf").value, telefone: $("#pfTel").value }, URL_E);
+      $("#mAcesso").classList.remove("on"); if (r.aviso) alert(r.aviso); renderEquipe();
+    } catch (e) { $("#aErro").textContent = e.message; }
+  };
+}
+function formAcessos(p, d) {
+  const padrao = Object.fromEntries(d.perfis.filter((x) => x.papel === p.papel).map((x) => [x.modulo, x.nivel]));
+  const aj = Object.fromEntries(d.ajustes.filter((x) => x.profissional_id === p.id).map((x) => [x.modulo, x]));
+  const nomeNiv = { nenhum: "Nenhum", ver: "Ver", editar: "Editar", decidir: "Decidir", administrar: "Administrar" };
+  abrirAcesso(`Acessos · ${p.nome} (${PAPEL_NOME[p.papel] || p.papel})`, `
+    <table class="lista acc"><tr><th>Módulo</th><th>Padrão do perfil</th><th>Acesso efetivo</th></tr>
+    ${d.modulos.map((m) => `<tr style="cursor:default"><td><b>${esc(m.nome)}</b><br><span class="muted" style="font-size:12px">${esc(m.descricao)}</span></td><td>${nomeNiv[padrao[m.modulo] || "nenhum"]}</td>
+      <td><select data-mod="${m.modulo}"><option value="">= padrão</option>${d.niveis.map((n) => `<option value="${n}" ${aj[m.modulo]?.nivel === n ? "selected" : ""}>${nomeNiv[n]}</option>`).join("")}</select>${aj[m.modulo] ? `<br><span class="muted" style="font-size:11px">${esc(aj[m.modulo].justificativa)}</span>` : ""}</td></tr>`).join("")}</table>
+    <label>Justificativa da mudança (obrigatória, vai para a auditoria)</label><textarea id="acJust" rows="2" style="width:100%"></textarea>
+    <p class="muted" style="font-size:12px">Regras fixas: só médico prescreve; perfis administrativos não acessam dados clínicos; ninguém altera o próprio acesso.</p>
+    <button class="btn" id="acSalvar">Salvar mudanças</button>`);
+  $("#acSalvar").onclick = async () => {
+    const just = $("#acJust").value.trim(); const muds = [];
+    $$("#aCorpo select[data-mod]").forEach((sel) => { const atual = aj[sel.dataset.mod]?.nivel || ""; if (sel.value !== atual) muds.push([sel.dataset.mod, sel.value || null]); });
+    if (!muds.length) { $("#mAcesso").classList.remove("on"); return; }
+    try { for (const [modulo, nivel] of muds) await api({ acao: "ajuste", profissional_id: p.id, modulo, nivel, justificativa: just }, URL_E); $("#mAcesso").classList.remove("on"); renderEquipe(); }
+    catch (e) { $("#aErro").textContent = e.message; }
+  };
 }
 
 // ---------- roteamento ----------
@@ -1128,7 +1266,7 @@ document.addEventListener("keydown", (e) => {
 $("#bAtualizar").onclick = carregar;
 if (TOKEN) $("#tok").value = "••••••••";
 $("#fCanal").onchange = () => { filtroCanal = $("#fCanal").value; try { localStorage.setItem("homie_canal", filtroCanal); } catch {} aplicarCanal(); badges(); render(); };
-$("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("homie_proto_token", TOKEN); } catch {} $("#tok").style.outline = ""; $("#tok").value = "••••••••"; carregar(); };
+$("#tok").onchange = () => { TOKEN = $("#tok").value.trim(); try { localStorage.setItem("homie_proto_token", TOKEN); } catch {} $("#tok").style.outline = ""; $("#tok").value = "••••••••"; iniciarSessao(); };
 
 // ---------- SIMULADOR e decisão médica (reaproveitados da v0.3) ----------
 let waId = (() => { try { return localStorage.getItem("homie_proto_wa"); } catch { return null; } })() || ("55000" + String(Math.floor(1e8 + Math.random() * 9e8)));
@@ -1291,8 +1429,8 @@ async function abrir(t) {
 
 
 rota();
-if (TOKEN) carregar();
-setInterval(() => { if (TOKEN && !document.hidden && $("#modal").classList.contains("on") === false && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) carregar(); }, 30000);
+if (SESSAO || TOKEN) iniciarSessao(); else mostrarLogin();
+setInterval(() => { if ((TOKEN || SESSAO) && !document.hidden && $("#modal").classList.contains("on") === false && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) carregar(); }, 30000);
 </script>
 </body>
 </html>

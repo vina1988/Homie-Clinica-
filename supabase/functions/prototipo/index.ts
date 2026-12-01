@@ -18,12 +18,8 @@ import * as wa from "../_shared/whatsapp.ts";
 import { processar } from "../_shared/conversa.ts";
 import { receberSite } from "../_shared/intake.ts";
 import { registrarDecisao } from "../_shared/decisao.ts";
+import { exigir } from "../_shared/acesso.ts";
 
-let TOKEN = Deno.env.get("PROTOTIPO_TOKEN") ?? "";
-async function tokenValido(recebido: string | null) {
-  if (!TOKEN) { const { data } = await db().from("prototipo_config").select("token").eq("id", 1).maybeSingle(); TOKEN = data?.token ?? ""; }
-  return !!TOKEN && recebido === TOKEN;
-}
 const teste = (w?: string) => typeof w === "string" && /^55000\d{6,9}$/.test(w);
 
 async function medicoPrototipo() {
@@ -36,8 +32,10 @@ async function medicoPrototipo() {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: { ...cors, "Access-Control-Allow-Headers": cors["Access-Control-Allow-Headers"] + ", x-prototipo-token" } });
-  if (!(await tokenValido(req.headers.get("x-prototipo-token")))) return json({ erro: "token do protótipo inválido" }, 401);
   const b = await req.json().catch(() => ({}));
+  const ex = await exigir(req, "prototipo", String(b.acao ?? ""));
+  if ("erro" in ex) return json({ erro: ex.erro }, ex.status);
+  const ses = ex.ses;
   const s = db();
   wa.caixaSaida.length = 0;
 
@@ -90,7 +88,7 @@ Deno.serve(async (req) => {
         return json({ paciente: pac, avaliacao: av.data, medidas: med.data, planos: pl.data, eventos: ev.data, consentimentos: cons.data, receitas: rx.data, seguimentos: seg.data });
       }
       case "decidir": {
-        const med = await medicoPrototipo();
+        const med = ses.prototipo ? await medicoPrototipo() : ses.prof;
         const r = await registrarDecisao(s, med, b);
         return json({ ...r, whatsapp: wa.caixaSaida }, (r as { status?: number }).status ?? 200);
       }

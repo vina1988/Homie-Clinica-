@@ -79,10 +79,15 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
     receita_registrar: ["prescricao", "decidir"], receita_enviar: ["prescricao", "decidir"],
   },
   seguimento: { gerar: ["seguimento", "editar"], ultimo: ["seguimento", "ver"], decidir: ["seguimento", "decidir"] },
+  // Função "prototipo": ficha e decisão inicial servem ao console de produção; o simulador só para quem administra a equipe
+  prototipo: {
+    paciente: ["ficha", "ver"], fila: ["fila", "ver"], decidir: ["fila", "decidir"], devolver: ["conversa", "editar"],
+    site: ["equipe", "administrar"], mensagem: ["equipe", "administrar"], conversa: ["equipe", "administrar"], checkin: ["equipe", "administrar"], reset: ["equipe", "administrar"],
+  },
 };
 
 /** Ações clínicas que, além do nível, exigem profissão habilitada (não basta ajuste individual). */
-export const SO_MEDICO = new Set(["prontuario.receita_registrar", "prontuario.receita_enviar", "prontuario.salvaguarda_marcar", "prontuario.tcle_enviar", "seguimento.decidir", "kanban.mover"]);
+export const SO_MEDICO = new Set(["prontuario.receita_registrar", "prontuario.receita_enviar", "prontuario.salvaguarda_marcar", "prontuario.tcle_enviar", "seguimento.decidir", "kanban.mover", "prototipo.decidir"]);
 export const eMedico = (p: Profissional) => p.papel === "medico" || p.papel === "diretor_tecnico";
 
 /** Confere sessão + ação. Devolve a sessão ou a resposta de erro pronta. */
