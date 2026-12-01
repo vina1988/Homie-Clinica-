@@ -25,6 +25,9 @@ const DT = MARCA.diretorTecnico;
 const TERMO_VERSAO = Deno.env.get("TERMOS_VERSAO") ?? "v0-rascunho";
 const LINK_TERMOS = MARCA.linkTermos;
 const LINK_AVALIACAO = MARCA.linkAvaliacao;
+/** true: quem chega direto ao WhatsApp faz a triagem inteira aqui, sem passar pelo questionário do site. */
+const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
+const MSG_CONSENT = () => `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
 
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string };
 
@@ -242,14 +245,22 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
   // 4) Máquina de estados
   switch (conv.estado) {
-    case "inicio": {
+    case "inicio":
+    case "aguardando_site": {
+      if (TRIAGEM_WHATSAPP) {
+        const intro = `Olá! Aqui é a ${MARCA.nome}, ${MARCA.descricao}.\n\n${DT}.\n\nVou fazer a avaliação inicial com você por aqui. Leva poucos minutos.`;
+        await enviar(wa.texto(waId, intro), intro);
+        const msg = MSG_CONSENT();
+        await setEstado("consent_canal", { respostas: {} });
+        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo" }, { id: "canal:n", titulo: "Não autorizo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
+      }
+      if (conv.estado === "aguardando_site") {
+        const msg = `Ainda não recebi sua avaliação inicial. O link é ${LINK_AVALIACAO}. Se tiver alguma dúvida, posso chamar a equipe.`;
+        return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+      }
       // Entrada única é o questionário do site. Quem chega direto ao WhatsApp é direcionado para lá.
       const msg = `Olá! Aqui é a ${MARCA.nome}, ${MARCA.descricao}.\n\n${DT}.\n\nPara começar, responda a avaliação inicial (leva poucos minutos): ${LINK_AVALIACAO}\n\nDepois disso, seguimos o acompanhamento por aqui.`;
       await setEstado("aguardando_site");
-      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
-    }
-    case "aguardando_site": {
-      const msg = `Ainda não recebi sua avaliação inicial. O link é ${LINK_AVALIACAO}. Se tiver alguma dúvida, posso chamar a equipe.`;
       return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
     }
     case "boas_vindas_site":
@@ -263,7 +274,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. Sem essa autorização não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
         await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: true, evidencia: { wa_message_id: m.id } })));
       } else if (falta.length) {
-        const msg = `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
+        const msg = MSG_CONSENT();
         await setEstado("consent_canal");
         return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo" }, { id: "canal:n", titulo: "Não autorizo" }, { id: "humano", titulo: "Falar com a equipe" }]), msg);
       }
@@ -274,7 +285,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         await setEstado("aguardando_medico", {});
         return enviar(wa.texto(waId, reg.msg), reg.msg);
       }
-      return iniciarQuestionario("triagem_inicial", `Recebemos sua avaliação do site, obrigado! Faltam ${faltam.length} perguntas de segurança que o médico precisa antes de revisar.`, respostas, ctx.resposta_id);
+      return iniciarQuestionario("triagem_inicial", (Object.keys(respostas).length ? `Recebemos sua avaliação do site, obrigado! Faltam ${faltam.length} perguntas de segurança que o médico precisa antes de revisar.` : "Obrigado! Vamos começar."), respostas, ctx.resposta_id);
     }
     case "sem_consentimento": {
       await setEstado("boas_vindas_site");
