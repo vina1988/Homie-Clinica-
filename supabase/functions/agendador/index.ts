@@ -121,7 +121,7 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
   const par = (r: Regra, pid: string) => ({ ...r.parametros, ...(ov.get(`${pid}|${r.id}`)?.parametros ?? {}) }) as Record<string, unknown>;
   const add = (r: Regra, paciente_id: string, chave: string) => { if (ov.get(`${paciente_id}|${r.id}`)?.ativo === false) return; devidos.push({ regra: r, paciente_id, chave }); };
   const ativos = ["em_tratamento", "manutencao"];
-  const { data: pacs } = await s.from("pacientes").select("id, etapa, data_inicio_tratamento").in("etapa", ["aguardando_medico", "aguardando_exames", "em_tratamento", "manutencao"]);
+  const { data: pacs } = await s.from("pacientes").select("id, etapa, data_inicio_tratamento").in("etapa", ["aguardando_medico", "consulta_agendada", "em_tratamento", "manutencao"]);
   const ids = (pacs ?? []).map((p: { id: string }) => p.id);
   if (!ids.length) return;
 

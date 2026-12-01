@@ -3,7 +3,7 @@
  */
 import { db } from "../_shared/db.ts";
 import * as wa from "../_shared/whatsapp.ts";
-import { processar } from "../_shared/conversa.ts";
+import { processar, avisarFalha } from "../_shared/conversa.ts";
 
 const VERIFY = Deno.env.get("WA_VERIFY_TOKEN") ?? "";
 
@@ -21,7 +21,7 @@ Deno.serve(async (req) => {
   for (const entry of body.entry ?? []) for (const ch of entry.changes ?? []) {
     const v = ch.value ?? {};
     for (const st of v.statuses ?? []) tarefas.push(Promise.resolve(db().from("mensagens").update({ status_entrega: st.status }).eq("wa_message_id", st.id)));
-    for (const m of v.messages ?? []) tarefas.push(processar(m, v.contacts?.[0]).catch((e) => console.error("erro processar", e)));
+    for (const m of v.messages ?? []) tarefas.push(processar(m, v.contacts?.[0]).catch(async (e) => { console.error("erro processar", e); await avisarFalha(m, e); }));
   }
   await Promise.all(tarefas);
   return new Response("ok", { status: 200 }); // a Meta reenvia se não receber 200 rápido

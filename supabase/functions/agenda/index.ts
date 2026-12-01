@@ -261,7 +261,7 @@ Deno.serve(async (req) => {
     }
     if (b.acao === "falta") {
       if (!["marcado", "confirmado", "em_andamento"].includes(ag.status)) return json({ erro: `Consulta ${ag.status}.` }, 409);
-      if (+agora < +new Date(ag.inicio)) return json({ erro: "A consulta ainda não começou." }, 409);
+      if (+agora < +new Date(ag.inicio) + 10 * 60000) return json({ erro: "Espere pelo menos 10 minutos depois do horário para marcar falta." }, 409);
       await s.from("agendamentos").update({ status: "falta" }).eq("id", ag.id);
       await s.from("tarefas").insert({ paciente_id: ag.paciente_id, tipo: "retorno", dominio: ag.dominio, prioridade: "normal", sla_ate: new Date(agora.getTime() + 24 * 3600000).toISOString(),
         descricao: `Paciente não compareceu à teleconsulta de ${quandoExtenso(new Date(ag.inicio))}: oferecer novo horário.` });

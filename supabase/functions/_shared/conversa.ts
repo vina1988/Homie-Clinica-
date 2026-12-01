@@ -37,6 +37,35 @@ const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaú
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
 
 // deno-lint-ignore no-explicit-any
+const ESTADOS_TEMPORARIOS = ["coleta_email", "coleta_dados", "aguardando_arquivo"];
+
+/** CPF (com ou sem pontuação) vira ***.***.***-NN antes de ir para o histórico. */
+export function mascararDocumentos(t: string): string {
+  return (t ?? "").replace(/(?<!\d)(\d{3})\.?(\d{3})\.?(\d{3})-?(\d{2})(?!\d)/g, (full, a, b, c, d) => (validarCPF(a + b + c + d) ? `***.***.***-${d}` : full));
+}
+// deno-lint-ignore no-explicit-any
+function mascararPayload(m: Record<string, any>) {
+  if (!m?.text?.body) return m;
+  return { ...m, text: { ...m.text, body: mascararDocumentos(m.text.body) } };
+}
+
+/** Erro inesperado no fluxo: o paciente nunca fica no silêncio. Avisa, passa para a equipe e registra a falha. */
+// deno-lint-ignore no-explicit-any
+export async function avisarFalha(m: Record<string, any>, erro: unknown) {
+  const s = db();
+  try {
+    const { data: pac } = await s.from("pacientes").select("id").eq("wa_id", m.from).maybeSingle();
+    if (!pac) return;
+    const { data: conv } = await s.from("conversas").select("id").eq("paciente_id", pac.id).maybeSingle();
+    const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").ilike("descricao", "Falha técnica%").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+    if (!ja) await s.from("tarefas").insert({ paciente_id: pac.id, tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: new Date(Date.now() + 3600 * 1000).toISOString(), descricao: `Falha técnica no fluxo automático: ${String((erro as Error)?.message ?? erro).slice(0, 300)}. Assumir a conversa.` });
+    if (conv) await s.from("conversas").update({ modo: "humano" }).eq("id", conv.id);
+    const t = "Tive um problema técnico para seguir agora, desculpe. Já avisei a equipe, que continua com você por aqui (8h às 20h). Se for urgente, ligue 192.";
+    const r = await wa.texto(m.from, t);
+    if (conv) await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "sistema", wa_message_id: r.id, conteudo: t });
+  } catch (e) { console.error("falha ao avisar falha", e); }
+}
+
 export async function processar(m: Record<string, any>, contato?: Record<string, any>) {
   const s = db();
   const waId: string = m.from;
@@ -51,12 +80,24 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   if (!conv) ({ data: conv } = await s.from("conversas").insert({ paciente_id: pac.id }).select().single());
 
   // Idempotência: a Meta pode reenviar o mesmo evento
-  const { error: dup } = await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "entrada", autor: "paciente", wa_message_id: m.id, tipo: m.type, conteudo: exibido, payload: m });
+  const { error: dup } = await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "entrada", autor: "paciente", wa_message_id: m.id, tipo: m.type, conteudo: mascararDocumentos(exibido), payload: mascararPayload(m) });
   if (dup?.code === "23505") return;
   await s.from("conversas").update({ ultima_entrada_em: new Date().toISOString() }).eq("id", conv.id);
   // Resposta a contato automático recente (taxa de resposta por regra da régua)
   await s.from("regua_envios").update({ status: "respondido", respondido_em: new Date().toISOString() }).eq("paciente_id", pac.id).eq("status", "enviado").gte("enviado_em", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
 
+  // Estados temporários expiram: quem some por 12 h e volta não fica preso numa pergunta antiga
+  const ultimaAntes = conv.ultima_entrada_em ? +new Date(conv.ultima_entrada_em) : 0;
+  if (ESTADOS_TEMPORARIOS.includes(conv.estado) && ultimaAntes && Date.now() - ultimaAntes > 12 * 3600 * 1000) {
+    const voltar = (conv.contexto?.estado_anterior as string) || "acompanhamento";
+    await s.from("conversas").update({ estado: voltar, contexto: {} }).eq("id", conv.id);
+    conv.estado = voltar; conv.contexto = {};
+  }
+  // Coleta de e-mail: só trata como e-mail o que parece e-mail (ou um "não"); o resto sai da coleta e segue o fluxo normal
+  if (conv.estado === "coleta_email" && textoLivre && !textoLivre.includes("@") && !/^(n[aã]o|pular|prefiro n[aã]o|sem e-?mail|depois)\b/i.test(textoLivre.trim())) {
+    await s.from("conversas").update({ estado: "acompanhamento", contexto: {} }).eq("id", conv.id);
+    conv.estado = "acompanhamento"; conv.contexto = {};
+  }
   const ctx: Ctx = conv.contexto ?? {};
   const enviar = async (fn: Promise<wa.Envio>, conteudo: string, autor: "ia" | "sistema" = "sistema") => {
     const r = await fn;
@@ -427,6 +468,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const q = QUESTIONARIOS[qid];
     let rid = respostaId;
     if (!rid) {
+      // Garante a versão do questionário no banco (a FK travou pacientes novos quando o código subiu de versão)
+      await s.from("questionarios").upsert({ id: q.id, versao: q.versao, dominio: q.dominio, titulo: q.titulo, definicao: q }, { onConflict: "id,versao", ignoreDuplicates: true });
       const { data: resp } = await s.from("respostas_questionario").insert({ paciente_id: pac.id, questionario_id: q.id, questionario_versao: q.versao, respostas: prefill }).select().single();
       rid = resp.id;
     }
@@ -602,7 +645,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return enviar(wa.texto(waId, t), t);
     }
     // "E aí, como está?" — status do próprio caso, direto do banco (sem IA)
-    if (/(pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
+    if (/(receit|pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
       const [{ data: tarefas }, { data: av }, { count: nExames }] = await Promise.all([
         s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "retorno"]).order("created_at"),
         s.from("avaliacoes").select("salvaguardas_bloqueantes, revisada_em, created_at").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
