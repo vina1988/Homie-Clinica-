@@ -20,7 +20,7 @@ async function chamar(system: string, user: string, maxTokens = 400): Promise<st
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO, max_tokens: maxTokens, temperature: 0, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: MODELO, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
   });
   if (!r.ok) { console.error("LLM erro", await r.text()); return null; }
   const j = await r.json();
@@ -122,7 +122,7 @@ Responda SOMENTE com JSON: {"resumo": "", "sinais_no_texto": [{"trecho": "", "in
   const user = `DADOS DO PACIENTE:\n${JSON.stringify(contexto)}\n\nPARECER DO MOTOR:\n${JSON.stringify(parecer)}\n\nMENSAGENS DO PACIENTE (mais recentes por último):\n${mensagens.map((m) => "- " + m).join("\n") || "(sem mensagens)"}`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: 1200, temperature: 0, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: 1200, system, messages: [{ role: "user", content: user }] }),
   }).catch(() => null);
   if (!r?.ok) { base.observacao_para_medico = "IA indisponível no momento: leitura feita só por regras."; return base; }
   const j = json<Omit<AnaliseIA, "origem">>((await r.json()).content?.[0]?.text ?? null);
@@ -141,7 +141,7 @@ export async function lerArquivo<T>(base64: string, mime: string, instrucao: str
     : { type: "image", source: { type: "base64", media_type: mime, data: base64 } };
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: maxTokens, temperature: 0, messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: maxTokens, messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
   }).catch(() => null);
   if (!r?.ok) return null;
   return json<T>((await r.json()).content?.[0]?.text ?? null);

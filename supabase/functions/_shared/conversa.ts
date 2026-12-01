@@ -477,6 +477,25 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         : "Por nada! Se precisar, digite *menu* ou *equipe*.";
       return enviar(wa.texto(waId, t), t);
     }
+    // "E aí, como está?" — status do próprio caso, direto do banco (sem IA)
+    if (/(pendente|pend[eê]ncia|status|andamento|novidade|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
+      const [{ data: tarefas }, { data: av }, { count: nExames }] = await Promise.all([
+        s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "retorno"]).order("created_at"),
+        s.from("avaliacoes").select("salvaguardas_bloqueantes, revisada_em, created_at").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pac.id).eq("tipo", "exame"),
+      ]);
+      const fmt = (d: string) => new Date(d).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const linhas: string[] = [];
+      const t = tarefas?.[0];
+      if (t?.tipo === "teleconsulta") linhas.push("Seu próximo passo é a consulta por vídeo. A equipe envia as opções de horário por aqui.");
+      else if (t) linhas.push(`Sua avaliação está com o médico desde ${fmt(t.created_at)}. O retorno está previsto até ${fmt(t.sla_ate)}.`);
+      else if (av?.revisada_em) linhas.push("Sua avaliação já foi revisada pelo médico. Se ainda não recebeu o retorno, a equipe fala com você por aqui em breve.");
+      else linhas.push("Não encontrei nenhuma etapa pendente com a equipe agora.");
+      const sg = (av?.salvaguardas_bloqueantes ?? []) as string[];
+      if (sg.includes("exames_antes_da_receita") && !nExames) linhas.push("Do seu lado, falta enviar os exames de sangue (glicemia ou hemoglobina glicada, colesterol, rins e fígado). Pode mandar foto ou PDF aqui.");
+      const msg = linhas.join("\n\n");
+      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+    }
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
     const faqs = paraCanal(await faqsAprovadas(s), pac.canal ?? CANAL_DIRETO);
     const hit = buscarFAQ(textoLivre, faqs);
