@@ -446,3 +446,13 @@ test("Plano: seções por regra, obrigatórias e versão do paciente sem dados i
   assert.ok(pv.secoes.every((x: Record<string, unknown>) => !("motivo" in x)));
   assert.ok(!pv.secoes.some((x: { id: string }) => x.id === "aprender")); // sem conteúdo aprovado, seção fica fora
 });
+
+test("Prochaska: estágio adapta compromissos e textos do plano", () => {
+  const base = { primeiro_nome: "Ana", peso_kg: 90, conteudos: [] } as Record<string, unknown>;
+  const pre = montarSecoes({ ...base, estagio_atividade: "pre_contemplacao", estagio_alimentacao: "contemplacao" } as never);
+  const chk = pre.find((x) => x.id === "compromissos")!.conteudo.checklist!.map((c) => c.id);
+  assert.ok(chk.includes("gosto") && !chk.includes("forca"));
+  assert.match(pre.find((x) => x.id === "atividade")!.motivo, /Pré-contemplação/);
+  const acao = montarSecoes({ ...base, estagio_atividade: "acao" } as never);
+  assert.ok(acao.find((x) => x.id === "compromissos")!.conteudo.checklist!.some((c) => c.id === "forca"));
+});

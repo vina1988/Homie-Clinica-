@@ -57,6 +57,7 @@ async function dadosDoPaciente(s: S, pid: string): Promise<DadosPlano> {
     comorbidades: (r.comorbidades as string[]) ?? [],
     farmaco: (rx?.farmaco as Farmaco) ?? null, dose_inicial_mg: (esquema.dose_inicial_mg as number) ?? null, dia_aplicacao: (esquema.dia_aplicacao as string) ?? null,
     plano_multidisciplinar: av?.plano_multidisciplinar ?? [],
+    estagio_alimentacao: ((r.prochaska as Record<string, string>)?.alimentacao as never) ?? null, estagio_atividade: ((r.prochaska as Record<string, string>)?.atividade as never) ?? null,
     exames_pendentes: ((av?.salvaguardas_bloqueantes ?? []) as string[]).includes("exames_antes_da_receita") && !nEx,
     proximos: (seg ?? []).map((x: { tipo: string; agendado_para: string }) => ({ tipo: x.tipo.replace(/_/g, " "), quando: new Date(x.agendado_para).toLocaleDateString("pt-BR") })),
     conteudos: (cont ?? []) as Conteudo[],

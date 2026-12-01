@@ -18,6 +18,19 @@ export interface ConteudoSecao {
 }
 export interface Secao { id: string; titulo: string; icone: string; cor: string; pilar?: Pilar; incluir: boolean; motivo: string; obrigatoria?: boolean; conteudo: ConteudoSecao }
 
+/** Estágios de mudança (Prochaska e DiClemente). A conduta muda conforme o estágio: conscientizar antes, planejar na preparação,
+ *  reforçar e controlar gatilhos na ação, prevenir recaída na manutenção. Evidência: ajuda a adaptar a abordagem, mas sozinho
+ *  não garante perda de peso sustentada (Cochrane, Mastellos 2014, PMID 24500864). */
+export type Estagio = "pre_contemplacao" | "contemplacao" | "preparacao" | "acao" | "manutencao";
+export const ESTAGIO: Record<Estagio, { nome: string; paciente: string; foco: string }> = {
+  pre_contemplacao: { nome: "Pré-contemplação", paciente: "Tudo bem se mudar isso ainda não é prioridade. Vamos começar entendendo, sem pressão.", foco: "informar, sem cobrar: benefícios concretos para a vida do paciente; nenhuma meta obrigatória" },
+  contemplacao: { nome: "Contemplação", paciente: "Você já pensa em mudar. Vamos pesar juntos o que ganha e o que custa, e escolher um primeiro passo.", foco: "prós e contras, reforçar a confiança, um passo bem pequeno" },
+  preparacao: { nome: "Preparação", paciente: "Você está pronto para começar. Data marcada e um plano simples fazem toda a diferença.", foco: "compromisso com data, plano concreto, preparar o ambiente" },
+  acao: { nome: "Ação", paciente: "Você já está mudando. Agora é proteger o que conquistou e lidar com os gatilhos.", foco: "reforço positivo, controle de gatilhos, substituir hábitos, apoio" },
+  manutencao: { nome: "Manutenção", paciente: "Você já mantém esse hábito. Vamos cuidar para ele resistir às semanas difíceis.", foco: "prevenção de recaída, variar para não cansar, plano para dias difíceis" },
+};
+const precoce = (e?: Estagio | null) => e === "pre_contemplacao" || e === "contemplacao";
+
 export interface DadosPlano {
   primeiro_nome: string;
   idade?: number | null; sexo?: string | null;
@@ -29,6 +42,7 @@ export interface DadosPlano {
   comorbidades?: string[];
   farmaco?: Farmaco | null; dose_inicial_mg?: number | null; dia_aplicacao?: string | null;
   plano_multidisciplinar?: { dominio: string; acao: string }[];
+  estagio_alimentacao?: Estagio | null; estagio_atividade?: Estagio | null;
   exames_pendentes?: boolean;
   proximos?: { tipo: string; quando: string }[];
   conteudos: Conteudo[];
@@ -74,14 +88,15 @@ export function montarSecoes(d: DadosPlano): Secao[] {
     "Beba água ao longo do dia; tenha uma garrafa sempre por perto.",
   ];
   if (temRx) protItens.push("Com o remédio, a fome diminui: coma devagar, em porções menores, e pare quando estiver satisfeito.");
-  s.push({ id: "alimentacao", titulo: "Alimentação", icone: "◐", cor: "#16a34a", pilar: "alimentacao", incluir: true, motivo: "Sempre: pilar da medicina do estilo de vida (ABESO R1–R2)",
-    conteudo: { intro: (d.proteina_refeicoes ?? 3) <= 1 ? "Hoje a proteína aparece pouco nas suas refeições. Esse é o primeiro ajuste." : "Você já tem uma boa base. Vamos fortalecer o que funciona.",
-      itens: protItens, conteudos: conteudosDe("alimentacao") } });
+  s.push({ id: "alimentacao", titulo: "Alimentação", icone: "◐", cor: "#16a34a", pilar: "alimentacao", incluir: true, motivo: `Sempre: pilar da medicina do estilo de vida (ABESO R1–R2)${d.estagio_alimentacao ? ` · estágio: ${ESTAGIO[d.estagio_alimentacao].nome}` : ""}`,
+    conteudo: { intro: [d.estagio_alimentacao ? ESTAGIO[d.estagio_alimentacao].paciente : "", (d.proteina_refeicoes ?? 3) <= 1 ? "Hoje a proteína aparece pouco nas suas refeições. Esse é o primeiro ajuste." : "Você já tem uma boa base. Vamos fortalecer o que funciona."].filter(Boolean).join(" "),
+      itens: precoce(d.estagio_alimentacao) ? protItens.slice(0, 2) : protItens, conteudos: conteudosDe("alimentacao") } });
 
   const min = d.atividade_min ?? 0;
   const prox = min >= 150 ? "Manter e variar" : `Subir para ${Math.min(150, Math.max(min + 30, 60))} min por semana nas próximas 4 semanas`;
-  s.push({ id: "atividade", titulo: "Movimento e força", icone: "↗", cor: "#ea580c", pilar: "atividade_fisica", incluir: true, motivo: "Sempre: ABESO R3; Guia de Atividade Física (MS)",
-    conteudo: { intro: `Hoje: cerca de ${min} min por semana${(d.resistido_vezes ?? 0) ? ` e ${d.resistido_vezes} treino(s) de força` : ", sem treino de força"}. Próximo passo: ${prox}.`,
+  const prox2 = d.estagio_atividade === "pre_contemplacao" ? "pensar em uma atividade de que você gostaria, sem compromisso" : d.estagio_atividade === "contemplacao" ? "experimentar uma caminhada de 10 minutos nesta semana" : prox;
+  s.push({ id: "atividade", titulo: "Movimento e força", icone: "↗", cor: "#ea580c", pilar: "atividade_fisica", incluir: true, motivo: `Sempre: ABESO R3; Guia de Atividade Física (MS)${d.estagio_atividade ? ` · estágio: ${ESTAGIO[d.estagio_atividade].nome}` : ""}`,
+    conteudo: { intro: `${d.estagio_atividade ? ESTAGIO[d.estagio_atividade].paciente + " " : ""}Hoje: cerca de ${min} min por semana${(d.resistido_vezes ?? 0) ? ` e ${d.resistido_vezes} treino(s) de força` : ", sem treino de força"}. Próximo passo: ${prox2}.`,
       itens: [
         "Caminhar conta. Comece com 10 minutos depois das refeições.",
         (d.resistido_vezes ?? 0) === 0 ? "Comece a força com 2 treinos curtos por semana (agachamento na cadeira, flexão na parede, elástico)." : "Mantenha a força 2 a 3 vezes por semana, aumentando a carga aos poucos.",
@@ -157,10 +172,11 @@ export function montarSecoes(d: DadosPlano): Secao[] {
   s.push({ id: "acompanhamento", titulo: "Seu time e próximos passos", icone: "⚑", cor: "#2563eb", incluir: true, motivo: "Sempre: quem cuida e quando",
     conteudo: { intro: "Médico, enfermagem, nutrição, psicologia e educação física acompanham você pelo mesmo canal.", passos: passosAcomp } });
 
+  const ea = d.estagio_alimentacao, et = d.estagio_atividade;
   const chk: ItemCheck[] = [
-    { id: "proteina", texto: "Proteína em todas as refeições", pilar: "alimentacao" },
-    { id: "caminhada", texto: "Caminhar 10 minutos depois do almoço", pilar: "atividade_fisica" },
-    { id: "forca", texto: "2 treinos de força nesta semana", pilar: "atividade_fisica" },
+    ea === "pre_contemplacao" ? { id: "prato_foto", texto: "Reparar no meu prato: o que tem de proteína?", pilar: "alimentacao" } : { id: "proteina", texto: ea === "contemplacao" ? "Proteína no café da manhã" : "Proteína em todas as refeições", pilar: "alimentacao" },
+    et === "pre_contemplacao" ? { id: "gosto", texto: "Pensar em uma atividade de que eu gostaria", pilar: "atividade_fisica" } : { id: "caminhada", texto: "Caminhar 10 minutos depois do almoço", pilar: "atividade_fisica" },
+    ...(precoce(et) ? [] : [{ id: "forca", texto: et === "manutencao" ? "Variar o treino de força nesta semana" : "2 treinos de força nesta semana", pilar: "atividade_fisica" as Pilar }]),
     { id: "agua", texto: "Garrafa de água sempre comigo", pilar: "alimentacao" },
     { id: "telas", texto: "Sem telas 1 hora antes de dormir", pilar: "sono" },
     { id: "checkin", texto: "Fazer o check-in semanal", pilar: "tratamento" },
@@ -181,10 +197,12 @@ Escreva em português do Brasil, tom acolhedor, frases curtas, sem jargão, sem 
 NÃO fale de dose, troca ou ajuste de medicamento, diagnóstico, exames ou elegibilidade. NÃO prometa resultado. NÃO cite marcas.
 Use técnicas de mudança de comportamento com evidência: metas pequenas e específicas (SMART), intenção de implementação ("quando X, eu vou Y"), plano para obstáculos, automonitoramento e reforço positivo.
 Responda SOMENTE JSON: {"abertura": "2 a 3 frases ligando o plano ao objetivo do paciente", "micro_habitos": [{"texto": "hábito pequeno e mensurável (até 60 caracteres)", "pilar": "alimentacao|atividade_fisica|sono|estresse_saude_mental|relacoes"}], "estrategias": ["até 4 estratégias práticas no formato 'Quando..., eu vou...'"], "obstaculos": [{"obstaculo": "", "plano": ""}]}
+Adapte ao estágio de mudança (modelo transteórico de Prochaska) de cada comportamento: pré-contemplação = informar e despertar interesse, sem metas cobradas; contemplação = prós e contras e um passo mínimo; preparação = data e plano concreto; ação = reforço e controle de gatilhos; manutenção = prevenção de recaída.
 Gere 3 a 5 micro-hábitos e até 3 obstáculos prováveis para este paciente.`;
   const user = `DADOS (sem identificação): ${JSON.stringify({ idade: d.idade, sexo: d.sexo, imc: d.imc, objetivo: d.objetivo, atividade_min_semana: d.atividade_min, treinos_forca: d.resistido_vezes,
     refeicoes_com_proteina: d.proteina_refeicoes, tabagismo: d.tabagismo, alcool_auditc: d.auditc_total, humor_phq: d.phq, ronco_apneia: d.stopbang_alto, tentativas_previas: d.tentativas, reganho: d.reganho,
-    sintomas_digestivos_previos: d.gi_previo, em_tratamento_medicamentoso: !!d.farmaco })}`;
+    sintomas_digestivos_previos: d.gi_previo, em_tratamento_medicamentoso: !!d.farmaco,
+    estagio_mudanca_alimentacao: d.estagio_alimentacao ? ESTAGIO[d.estagio_alimentacao].nome : null, estagio_mudanca_atividade: d.estagio_atividade ? ESTAGIO[d.estagio_atividade].nome : null })}`;
   return { system, user };
 }
 

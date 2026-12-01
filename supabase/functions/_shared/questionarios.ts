@@ -66,7 +66,7 @@ const scoffTxt = [
 ];
 
 export const TRIAGEM_INICIAL: Questionario = {
-  id: "triagem_inicial", versao: 2, dominio: "medico", titulo: "Avaliação inicial",
+  id: "triagem_inicial", versao: 3, dominio: "medico", titulo: "Avaliação inicial",
   itens: [
     { id: "idade", campo: "idade", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
     { id: "sexo", campo: "sexo", texto: "Qual o seu sexo biológico? (usamos para cálculos clínicos)", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
@@ -167,6 +167,15 @@ export const TRIAGEM_INICIAL: Questionario = {
     ], bloco: "B2" },
     { id: "ativ", campo: "estilo.atividade_min_semana", texto: "Quantos minutos por semana, somando tudo, você faz de atividade física (caminhada, academia, esporte)?", tipo: "numero", min: 0, max: 3000, unidade: "min", bloco: "ABESO R3" },
     { id: "resist", campo: "estilo.resistido_vezes_semana", texto: "Quantas vezes por semana você faz musculação ou exercício de força?", tipo: "numero", min: 0, max: 14, bloco: "ABESO R3" },
+    // Estágios de mudança (Prochaska e DiClemente, modelo transteórico): adapta o plano ao momento do paciente
+    { id: "est_alim", campo: "prochaska.alimentacao", intro: "Agora 2 perguntas sobre o seu momento. Não existe resposta certa.", texto: "Sobre mudar a sua alimentação, qual frase combina mais com você hoje?", tipo: "escolha", opcoes: [
+      { id: "pc", titulo: "Não penso em mudar agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar nos próximos 6 meses", valor: "contemplacao" },
+      { id: "p", titulo: "Vou começar no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há menos de 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há mais de 6 meses", valor: "manutencao" },
+    ], bloco: "Modelo transteórico (Prochaska)" },
+    { id: "est_ativ", campo: "prochaska.atividade", texto: "E sobre se movimentar mais (caminhada, treino, esporte)?", tipo: "escolha", opcoes: [
+      { id: "pc", titulo: "Não penso em mudar agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar nos próximos 6 meses", valor: "contemplacao" },
+      { id: "p", titulo: "Vou começar no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há menos de 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há mais de 6 meses", valor: "manutencao" },
+    ], bloco: "Modelo transteórico (Prochaska)" },
     { id: "proteina", campo: "estilo.proteina_refeicoes", texto: "Ontem, em quantas refeições você comeu proteína (ovo, carne, frango, peixe, laticínio, feijão)?", tipo: "escolha", opcoes: [
       { id: "0", titulo: "0 ou 1", valor: 1 }, { id: "2", titulo: "2", valor: 2 }, { id: "3", titulo: "3 ou mais", valor: 3 },
     ], bloco: "ABESO R2, R29" },
