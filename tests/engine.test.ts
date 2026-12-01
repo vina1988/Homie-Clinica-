@@ -456,3 +456,32 @@ test("Prochaska: estágio adapta compromissos e textos do plano", () => {
   const acao = montarSecoes({ ...base, estagio_atividade: "acao" } as never);
   assert.ok(acao.find((x) => x.id === "compromissos")!.conteudo.checklist!.some((c) => c.id === "forca"));
 });
+
+import { decidir, ordenar, plato, noDia, diaSemanaLocal, horaLocal } from "../supabase/functions/_shared/regua.ts";
+
+test("Régua: descadastro, horário, limite, janela e prioridade", () => {
+  const cfg = { max_dia: 1, max_semana: 3, hora_inicio: 8, hora_fim: 20, fuso: "America/Sao_Paulo", templates_ativos: false };
+  const edu = { id: "dica", gatilho: "dica_semanal", parametros: {}, prioridade: "educativa" as const, essencial: false, validade_horas: 72, ordem: 100 };
+  const cli = { ...edu, id: "dose", prioridade: "clinica" as const, essencial: true, ordem: 20 };
+  const dia = new Date("2026-12-02T15:00:00Z"); // 12h em São Paulo
+  const noite = new Date("2026-12-03T01:00:00Z"); // 22h em São Paulo
+  const base = { agora: dia, cfg, optout: false, enviadosHoje: 0, enviadosSemana: 0, janelaAberta: true };
+  assert.equal(decidir(edu, base).acao, "enviar");
+  assert.equal(decidir(edu, { ...base, optout: true }).acao, "descartar");
+  assert.equal(decidir(cli, { ...base, optout: true }).acao, "enviar"); // essencial fura descadastro
+  assert.equal(decidir(cli, { ...base, agora: noite }).acao, "esperar"); // nunca fora do horário
+  assert.deepEqual(decidir(edu, { ...base, enviadosHoje: 1 }), { acao: "descartar", status: "limite", motivo: "limite de frequência" });
+  assert.equal(decidir(cli, { ...base, enviadosHoje: 5 }).acao, "enviar");
+  const semJanela = decidir(edu, { ...base, janelaAberta: false });
+  assert.equal(semJanela.acao === "esperar" && semJanela.status, "aguardando_janela");
+  assert.equal(ordenar([{ regra: edu, paciente_id: "p", chave: "a" }, { regra: cli, paciente_id: "p", chave: "b" }])[0].regra.id, "dose");
+  assert.equal(horaLocal(dia, cfg.fuso), 12);
+  assert.equal(diaSemanaLocal(dia, cfg.fuso), "Quarta");
+});
+
+test("Régua: dia de tratamento e platô de peso", () => {
+  assert.ok(noDia(14, 14) && noDia(16, 14) && !noDia(17, 14) && !noDia(null, 14));
+  const ag = new Date("2026-12-30T12:00:00Z");
+  assert.ok(plato([{ valor: 90, medido_em: "2026-12-05" }, { valor: 90.2, medido_em: "2026-12-15" }, { valor: 90.1, medido_em: "2026-12-28" }], ag));
+  assert.ok(!plato([{ valor: 90, medido_em: "2026-12-05" }, { valor: 88, medido_em: "2026-12-15" }, { valor: 87, medido_em: "2026-12-28" }], ag));
+});

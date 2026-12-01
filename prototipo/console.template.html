@@ -145,6 +145,7 @@
   <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
   <div class="grupo">Ferramentas</div>
   <a href="#/respostas" data-p="respostas"><span class="ic">✎</span>Respostas prontas<span class="badge" id="bResp">–</span></a>
+  <a href="#/regua" data-p="regua"><span class="ic">⏱</span>Régua de contatos</a>
   <a href="#/equipe" data-p="equipe"><span class="ic">⚕</span>Equipe e acessos</a>
   <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
   <div class="rodape">Banco real · WhatsApp simulado<br>Atalhos: <kbd>/</kbd> buscar · <kbd>g</kbd><kbd>t</kbd> tarefas · <kbd>g</kbd><kbd>p</kbd> pacientes
@@ -238,6 +239,7 @@
   </section>
 
   <!-- EQUIPE -->
+  <section class="pag" id="pRegua" hidden><div id="rgCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pEquipe" hidden>
     <div class="card"><h3 style="margin-top:0">Quem registra o quê</h3>
       <table class="lista"><tr><th>Profissão</th><th>Conselho</th><th>Registra no prontuário único</th><th>Restrições</th></tr>
@@ -296,7 +298,7 @@
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
 const AUTH = "https://bxtyexmhaitxpvhkloeh.supabase.co/auth/v1/";
 const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB"; // chave pública (publicável): identifica o projeto, não dá acesso a dados
-const URL_E = BASE + "equipe", URL_PL = BASE + "plano";
+const URL_E = BASE + "equipe", URL_PL = BASE + "plano", URL_RG = BASE + "regua";
 const URL_PACIENTE_PLANO = "https://clinica.healthops.com.br/plano.html";
 const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("homie_proto_token") || ""; } catch {}
@@ -360,7 +362,7 @@ async function api(body, url = URL_FN) {
 }
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", equipe: "equipe", simulador: "equipe" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
 const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
 async function iniciarSessao() {
@@ -451,6 +453,7 @@ function render() {
   if (pagina === "kanban") renderKanban();
   if (pagina === "respostas") renderRespostas();
   if (pagina === "equipe") renderEquipe();
+  if (pagina === "regua") renderRegua();
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -585,6 +588,38 @@ function formAcessos(p, d) {
   };
 }
 
+// ---------- RÉGUA DE CONTATOS ----------
+async function renderRegua() {
+  const box = $("#rgCorpo");
+  try {
+    const d = await api({ acao: "listar" }, URL_RG), c = d.config || {};
+    const PR = { clinica: "Clínica", operacional: "Operacional", educativa: "Educativa" };
+    const st = (r) => r.status === "aprovada" ? '<span class="chip ok">aprovada</span>' : r.status === "desligada" ? '<span class="chip">desligada</span>' : '<span class="chip a">rascunho</span>';
+    const linhas = d.regras.map((r) => {
+      const m = d.metricas[r.id] || {}, env = (m.enviado || 0) + (m.respondido || 0), taxa = env ? Math.round(((m.respondido || 0) / env) * 100) + "%" : "—";
+      return `<tr style="cursor:default"><td><b>${esc(r.nome)}</b><br><span class="muted" style="font-size:12px">${esc(r.descricao)}${r.essencial ? " · essencial (fura limite e descadastro)" : ""}${r.cria_tarefa ? " · cria tarefa para a equipe" : ""}</span>
+        <details><summary class="muted" style="font-size:12px">Mensagem</summary>${d.pode_editar ? `<textarea data-rgm="${esc(r.id)}" rows="3" style="width:100%">${esc(r.mensagem)}</textarea><button class="btn sec sm" data-rgs="${esc(r.id)}">Salvar texto</button>` : `<p>${esc(r.mensagem)}</p>`}<div class="muted" style="font-size:12px">Fora da janela de 24 h: modelo <code>${esc(r.modelo_wa || "—")}</code></div></details></td>
+        <td>${esc(PR[r.prioridade] || r.prioridade)}</td><td>${st(r)}</td>
+        <td style="white-space:nowrap">${env} enviados<br><span class="muted">${taxa} responderam</span>${m.aguardando_janela ? `<br><span class="muted">${m.aguardando_janela} aguardando janela</span>` : ""}${m.expirado ? `<br><span class="muted">${m.expirado} expirados</span>` : ""}</td>
+        <td style="white-space:nowrap">${d.pode_aprovar ? (r.status === "aprovada" ? `<button class="btn sec sm" data-rgst="${esc(r.id)}" data-v="desligada">Desligar</button>` : `<button class="btn sm" data-rgst="${esc(r.id)}" data-v="aprovada">Aprovar</button>`) : ""}</td></tr>`;
+    }).join("");
+    box.innerHTML = `<div class="card" style="margin-bottom:12px"><b>Como funciona:</b> o agendador roda a cada 15 minutos, encontra os contatos devidos e envia no máximo 1 por paciente por rodada, priorizando o clínico. Só regras <b>aprovadas</b> enviam.
+      ${c.templates_ativos ? "" : '<br><span class="chip a">Sem modelos ativos na Meta</span> Contatos fora da janela de 24 h ficam aguardando e saem quando o paciente escrever (expiram na validade de cada regra).'}</div>
+      <div class="card" style="margin-bottom:12px"><b>Limites</b> <span class="muted">(essenciais não contam)</span>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:6px">
+          <label>Por dia<br><input id="rgDia" type="number" min="0" max="5" value="${esc(c.max_dia)}" style="width:70px" ${d.pode_editar ? "" : "disabled"}></label>
+          <label>Por semana<br><input id="rgSem" type="number" min="0" max="21" value="${esc(c.max_semana)}" style="width:70px" ${d.pode_editar ? "" : "disabled"}></label>
+          <label>Das<br><input id="rgIni" type="number" min="6" max="12" value="${esc(c.hora_inicio)}" style="width:70px" ${d.pode_editar ? "" : "disabled"}></label>
+          <label>Até<br><input id="rgFim" type="number" min="14" max="22" value="${esc(c.hora_fim)}" style="width:70px" ${d.pode_editar ? "" : "disabled"}></label>
+          ${d.pode_editar ? '<button class="btn sec sm" id="rgCfg">Salvar limites</button>' : ""}<span id="rgMsg" class="muted"></span></div></div>
+      <div class="scroll"><table class="lista"><tr><th>Regra</th><th>Prioridade</th><th>Situação</th><th>Últimos 30 dias</th><th></th></tr>${linhas}</table></div>
+      <p class="muted" style="font-size:12px">Paciente que escreve "parar" deixa de receber contatos não essenciais; "voltar" reativa. Editar o texto de uma regra aprovada a devolve para rascunho.</p>`;
+    $$("[data-rgst]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "regra_status", id: b.dataset.rgst, status: b.dataset.v }, URL_RG); renderRegua(); } catch (e) { alert(e.message); } }));
+    $$("[data-rgs]").forEach((b) => (b.onclick = async () => { try { const r = await api({ acao: "regra_salvar", id: b.dataset.rgs, mensagem: $(`[data-rgm="${b.dataset.rgs}"]`).value }, URL_RG); if (r.aviso) alert(r.aviso); renderRegua(); } catch (e) { alert(e.message); } }));
+    if ($("#rgCfg")) $("#rgCfg").onclick = async () => { try { await api({ acao: "config_salvar", max_dia: $("#rgDia").value, max_semana: $("#rgSem").value, hora_inicio: $("#rgIni").value, hora_fim: $("#rgFim").value }, URL_RG); $("#rgMsg").textContent = "Salvo."; } catch (e) { $("#rgMsg").textContent = e.message; } };
+  } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+}
+
 // ---------- PLANO DE CUIDADO (entregável ao paciente) ----------
 const linhas = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
 async function renderPlano(alvo, c) {
@@ -659,12 +694,12 @@ async function renderPlano(alvo, c) {
 }
 
 // ---------- roteamento ----------
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", equipe: "#pEquipe", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === pagina));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";

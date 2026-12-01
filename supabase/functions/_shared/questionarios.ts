@@ -207,7 +207,25 @@ export const SEGUIMENTO_SEMANAL: Questionario = {
   ],
 };
 
+export const REAVALIACAO_TRIMESTRAL: Questionario = {
+  id: "reavaliacao_trimestral", versao: 1, dominio: "mental", titulo: "Reavaliação trimestral",
+  itens: [
+    { id: "est_alim", campo: "prochaska.alimentacao", texto: "Hoje, sobre a sua alimentação, qual frase combina mais com você?", tipo: "escolha", opcoes: [
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
+    ], bloco: "Modelo transteórico (Prochaska)" },
+    { id: "est_ativ", campo: "prochaska.atividade", texto: "E sobre se movimentar?", tipo: "escolha", opcoes: [
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
+    ], bloco: "Modelo transteórico (Prochaska)" },
+    { id: "phq9_1", campo: "phq9.0", texto: `Nas últimas 2 semanas, com que frequência você teve: ${phqTxt[0].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "PHQ-2" },
+    { id: "phq9_2", campo: "phq9.1", texto: `E com que frequência: ${phqTxt[1].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "PHQ-2" },
+    { id: "satisf", campo: "satisfacao_0_10", texto: "De 0 a 10, o quanto você recomendaria o acompanhamento da equipe a alguém próximo?", tipo: "numero", min: 0, max: 10, bloco: "Satisfação" },
+  ],
+};
+
 export const QUESTIONARIOS: Record<string, Questionario> = {
+  [REAVALIACAO_TRIMESTRAL.id]: REAVALIACAO_TRIMESTRAL,
   [TRIAGEM_INICIAL.id]: TRIAGEM_INICIAL,
   [SEGUIMENTO_SEMANAL.id]: SEGUIMENTO_SEMANAL,
 };

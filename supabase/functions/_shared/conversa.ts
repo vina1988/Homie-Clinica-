@@ -49,6 +49,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   const { error: dup } = await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "entrada", autor: "paciente", wa_message_id: m.id, tipo: m.type, conteudo: exibido, payload: m });
   if (dup?.code === "23505") return;
   await s.from("conversas").update({ ultima_entrada_em: new Date().toISOString() }).eq("id", conv.id);
+  // Resposta a contato automático recente (taxa de resposta por regra da régua)
+  await s.from("regua_envios").update({ status: "respondido", respondido_em: new Date().toISOString() }).eq("paciente_id", pac.id).eq("status", "enviado").gte("enviado_em", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
 
   const ctx: Ctx = conv.contexto ?? {};
   const enviar = async (fn: Promise<wa.Envio>, conteudo: string, autor: "ia" | "sistema" = "sistema") => {
@@ -168,6 +170,22 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       if (conv.estado === "questionario") await setEstado("acompanhamento", {}); // pausa o questionário; retoma pelo menu
       return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     }
+  }
+  if (idInterativo === "dose:ok") {
+    const { data: rx } = await s.from("receitas").select("id, dose_mg").eq("paciente_id", pac.id).neq("status", "cancelada").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    await s.from("doses").insert({ paciente_id: pac.id, receita_id: rx?.id ?? null, dose_mg: rx?.dose_mg ?? 0, fonte: "lembrete" });
+    const t = "Registrado ✓ Boa semana! Se sentir algum efeito, é só escrever aqui.";
+    return enviar(wa.texto(waId, t), t);
+  }
+  if (conv.estado !== "questionario" && /^(parar|pare|sair da lista|n[aã]o quero (mais )?(receber|mensagens|dicas))\b/i.test(textoLivre.trim())) {
+    await s.from("pacientes").update({ optout_proativo: true, optout_em: new Date().toISOString() }).eq("id", pac.id);
+    const t = "Combinado: você não vai mais receber dicas e lembretes automáticos. Mantemos só o essencial para a sua segurança (check-in do tratamento e avisos clínicos). Para voltar a receber, digite *voltar*.";
+    return enviar(wa.texto(waId, t), t);
+  }
+  if (conv.estado !== "questionario" && /^voltar( a receber)?$/i.test(textoLivre.trim()) && pac.optout_proativo) {
+    await s.from("pacientes").update({ optout_proativo: false, optout_em: null }).eq("id", pac.id);
+    const t = "Pronto, você volta a receber nossas dicas e lembretes.";
+    return enviar(wa.texto(waId, t), t);
   }
   const atalhoPlano = conv.estado !== "questionario" && /^(meu )?plano\??$/i.test(textoLivre.trim()) ? "m:plano" : null;
   if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano) {
@@ -408,6 +426,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return fecharTriagem(reg.msg, exames);
     }
 
+    if (qid === "reavaliacao_trimestral") {
+      const phq2 = ((respostas.phq9 as number[]) ?? []).slice(0, 2).reduce((a, b) => a + (Number(b) || 0), 0);
+      const sat = Number(respostas.satisfacao_0_10 ?? 10);
+      if (phq2 >= 3 || sat <= 6) await criarTarefa({ paciente_id: pac.id, tipo: "retorno", dominio: phq2 >= 3 ? "mental" : "enfermagem", prioridade: "normal", sla_ate: horasDepois(48),
+        descricao: `Reavaliação trimestral: ${phq2 >= 3 ? `PHQ-2 = ${phq2} (rastreio positivo)` : ""}${phq2 >= 3 && sat <= 6 ? "; " : ""}${sat <= 6 ? `satisfação ${sat}/10` : ""}. Revisar o plano de cuidado.` });
+      else await criarTarefa({ paciente_id: pac.id, tipo: "retorno", dominio: "enfermagem", prioridade: "baixa", sla_ate: horasDepois(120), descricao: "Reavaliação trimestral respondida: atualizar o plano de cuidado ao estágio de mudança." });
+      await setEstado("acompanhamento", {});
+      const t = "Obrigado! Suas respostas ajudam a equipe a ajustar o seu plano. Se algo mudar, você recebe a versão nova por aqui.";
+      return enviar(wa.texto(waId, t), t);
+    }
     if (qid === "seguimento_semanal") {
       const { data: prim } = await s.from("medidas").select("valor").eq("paciente_id", pac.id).eq("tipo", "peso").order("medido_em").limit(1).maybeSingle();
       await s.from("medidas").insert({ paciente_id: pac.id, tipo: "peso", valor: respostas.peso_kg, unidade: "kg" });
@@ -471,6 +499,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
   async function textoLivreForaDeQuestionario() {
     if (/^(check-?in|checkin)$/i.test(textoLivre) || idInterativo === "checkin") return iniciarQuestionario("seguimento_semanal");
+  if (idInterativo === "reav") return iniciarQuestionario("reavaliacao_trimestral");
     if (/presencial/i.test(textoLivre)) {
       await criarTarefa({ tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Paciente pediu atendimento presencial (Lei 14.510/2022, art. 26-A, III): "${textoLivre.slice(0, 200)}"` });
       return enviar(wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");

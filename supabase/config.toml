@@ -19,3 +19,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.plano]
 verify_jwt = false
+[functions.regua]
+verify_jwt = false
