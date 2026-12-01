@@ -1,1 +1,9 @@
-{"name":"homie-clinica","private":true,"type":"module","scripts":{"test":"node --experimental-strip-types --test tests/*.test.ts"}}
+{
+  "name": "homie-clinica",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "deno test --no-check --allow-read --allow-env --node-modules-dir=auto tests/",
+    "build": "node scripts/montar-site.mjs"
+  }
+}

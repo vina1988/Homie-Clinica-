@@ -10,3 +10,4 @@ supabase/.temp/
 !tests/fixtures/*.pfx
 # Pacotes gerados para publicação
 *.zip
+dist/

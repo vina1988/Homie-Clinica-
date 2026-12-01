@@ -1,0 +1,30 @@
+# Publica as Edge Functions do Supabase a cada push na main que mexa em supabase/functions.
+# Migrações do banco NÃO são aplicadas aqui: continuam revisadas e aplicadas manualmente.
+# Requer o segredo SUPABASE_ACCESS_TOKEN em Settings → Secrets and variables → Actions.
+name: Publicar funções (Supabase)
+on:
+  push:
+    branches: [main]
+    paths: ["supabase/functions/**"]
+  workflow_dispatch:
+concurrency: { group: funcoes, cancel-in-progress: false }
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with: { deno-version: v2.x }
+      - run: deno test --no-check --allow-read --allow-env --node-modules-dir=auto tests/
+  publicar:
+    needs: testes
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: bxtyexmhaitxpvhkloeh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with: { version: latest }
+      - name: Publicar todas as funções
+        run: supabase functions deploy --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
