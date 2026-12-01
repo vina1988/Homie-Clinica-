@@ -40,7 +40,7 @@ pg_cron (15 min) ──► Edge Function agendador ┘  check-ins, reengajamento
 | `supabase/functions/kanban` + `migrations/..._kanban.sql` | Kanban do funil (listar, reengajar, mover com motivo) |
 | `supabase/functions/teleconsulta` | Cria sala (Daily ou Jitsi para dev), registra atendimento, envia link |
 | `supabase/functions/agendador` | Seguimentos, retenção e consulta presencial |
-| `supabase/functions/painel-api` | Ações do console: decidir, responder, assumir conversa, registrar presencial |
+| `supabase/functions/painel-api` | Aposentada em 01/12/2026 (responde 410). Substituída por `kanban`; código antigo em `docs/legado/` |
 | `supabase/migrations` | Schema, RLS, visões de gestão, seed de referências e questionários |
 | `console/index.html` | Console clínico (arquivo único; hospedar em Vercel, Netlify ou GitHub Pages) |
 | `docs/` | Fluxograma, matriz de conformidade, cadastro do WhatsApp |
@@ -59,7 +59,7 @@ supabase db push                           # aplica as migrations
 supabase functions deploy whatsapp-webhook --no-verify-jwt
 supabase functions deploy agendador --no-verify-jwt
 supabase functions deploy intake-site --no-verify-jwt
-supabase functions deploy teleconsulta painel-api
+# teleconsulta e painel-api aposentadas em 01/12/2026 (publicação automática pelo GitHub Actions)
 ```
 
 Respostas prontas: editar `conteudo/gerar.py`, rodar `python3 conteudo/gerar.py` e `python3 scripts/gerar-sql-respostas.py`.

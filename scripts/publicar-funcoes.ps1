@@ -14,7 +14,7 @@ foreach ($f in $semJwt) {
   npx -y supabase@latest functions deploy $f --project-ref $ref --no-verify-jwt
 }
 # Funções do console de produção (exigem login do profissional)
-foreach ($f in @("teleconsulta", "painel-api")) {
+foreach ($f in @()) {  # teleconsulta e painel-api aposentadas em 01/12/2026
   Write-Host "Publicando $f..."
   npx -y supabase@latest functions deploy $f --project-ref $ref
 }
