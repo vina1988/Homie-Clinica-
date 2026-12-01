@@ -67,8 +67,8 @@ export async function autenticar(req: Request): Promise<Sessao | null> {
 export const ACOES: Record<string, Record<string, Requisito>> = {
   kanban: {
     listar: ["fila", "ver"], tarefas: ["fila", "ver"], serie: ["fila", "ver"], mover: ["fila", "decidir"], concluir: ["fila", "editar"],
-    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"],
-    indicadores: ["indicadores", "ver"], equipe: ["equipe", "ver"], semear: ["equipe", "administrar"],
+    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"],
+    indicadores: ["indicadores", "ver"], equipe: ["equipe", "ver"], semear: ["equipe", "administrar"], marcar_teste: ["equipe", "administrar"],
     respostas: ["protocolo", "ver"], resposta_usar: ["conversa", "editar"], resposta_salvar: ["protocolo", "editar"], resposta_status: ["protocolo", "administrar"],
   },
   prontuario: {
@@ -84,6 +84,12 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
     publicar: ["seguimento", "decidir"], revogar: ["seguimento", "decidir"], conteudos: ["protocolo", "ver"], conteudo_status: ["protocolo", "administrar"],
   },
   // Função "prototipo": ficha e decisão inicial servem ao console de produção; o simulador só para quem administra a equipe
+  agenda: {
+    listar: ["fila", "ver"], disponibilidade: ["fila", "ver"], disponibilidade_salvar: ["fila", "editar"], bloqueio_salvar: ["fila", "editar"], bloqueio_remover: ["fila", "editar"],
+    horarios: ["fila", "ver"], marcar: ["conversa", "editar"], convidar: ["conversa", "editar"], cancelar: ["conversa", "editar"],
+    entrar: ["ficha", "editar"], registro_salvar: ["ficha", "editar"], finalizar: ["ficha", "decidir"], falta: ["ficha", "editar"],
+    config: ["fila", "ver"], config_salvar: ["protocolo", "administrar"], pdf: ["ficha", "ver"],
+  },
   prototipo: {
     paciente: ["ficha", "ver"], fila: ["fila", "ver"], decidir: ["fila", "decidir"], devolver: ["conversa", "editar"],
     site: ["equipe", "administrar"], mensagem: ["equipe", "administrar"], conversa: ["equipe", "administrar"], checkin: ["equipe", "administrar"], reset: ["equipe", "administrar"],

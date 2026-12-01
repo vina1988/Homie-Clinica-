@@ -9,7 +9,9 @@
  *  concluir  { tarefa_id, resolucao }       → conclui tarefa operacional (não clínica) com registro
  *  serie     { paciente_id }                → série de peso, humor, doses, sintomas e marcos (gráfico da ficha)
  *  mensagens { paciente_id }                → histórico da conversa no WhatsApp
- *  responder { paciente_id, texto }         → mensagem da equipe ao paciente (dentro da janela de 24 h)
+ *  responder { paciente_id, texto }         → mensagem da equipe ao paciente (dentro da janela de 24 h); quem responde assume a conversa
+ *  conversas { incluir_teste?, canal? }     → caixa de conversas do WhatsApp (clinica.v_conversas), mais recentes primeiro
+ *  conversa_modo { paciente_id, modo }      → "humano" (equipe assume) ou "ia" (devolve ao assistente e conclui a tarefa de conversa)
  *  respostas                                → base de respostas prontas (FAQ + modelos) com uso
  *  resposta_salvar { id, ...campos }         → cria/edita (editar texto aprovado volta para rascunho)
  *  resposta_status { id, status }            → aprovar / arquivar / voltar a rascunho (aprovação: médico; bloqueia pendências)
@@ -49,6 +51,7 @@ Deno.serve(async (req) => {
   try {
     if (b.acao === "listar") {
       let q = s.from("v_kanban").select("*").limit(500);
+      if (!b.incluir_teste) q = q.eq("teste", false); // pacientes de teste (Simulador) ficam fora por padrão
       if (b.canal) q = q.eq("canal", b.canal); // filtro por origem do paciente (direto ou parceiro)
       const [{ data, error }, { data: canais }] = await Promise.all([q, s.from("canais").select("codigo, nome, tipo, ativo").order("tipo")]);
       if (error) return json({ erro: error.message }, 400);
@@ -99,8 +102,19 @@ Deno.serve(async (req) => {
       return error ? json({ erro: error.message }, 400) : json({ equipe: data });
     }
 
+    if (b.acao === "marcar_teste") { // só administrador da equipe; não apaga nada, só separa da operação
+      const teste = !!b.teste;
+      const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
+      if (!p) return json({ erro: "Paciente não encontrado" }, 404);
+      if (!teste && String(p.wa_id).startsWith("55000")) return json({ erro: "Número fictício do Simulador é sempre paciente de teste." }, 400);
+      await s.from("pacientes").update({ teste }).eq("id", p.id);
+      await s.from("auditoria").insert({ ator: prof?.id ?? null, acao: teste ? "PACIENTE_MARCADO_TESTE" : "PACIENTE_DESMARCADO_TESTE", tabela: "pacientes", registro_id: p.id, dados: {} });
+      return json({ ok: true, teste });
+    }
+
     if (b.acao === "tarefas") {
       let q = s.from("v_tarefas").select("*").limit(1000);
+      if (!b.incluir_teste) q = q.eq("teste", false);
       if (b.canal) q = q.eq("canal", b.canal);
       const { data, error } = await q;
       return error ? json({ erro: error.message }, 400) : json({ tarefas: data });
@@ -135,8 +149,27 @@ Deno.serve(async (req) => {
       const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
       if (!dentro) return json({ erro: "Fora da janela de 24 h do WhatsApp: use o reengajamento (template aprovado)." }, 400);
       const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
-      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", wa_message_id: r.id, conteudo: texto, payload: { type: "text", text: { body: texto } }, tipo: "text" });
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: { type: "text", text: { body: texto } }, tipo: "text" });
+      // Quem responde assume a conversa: o assistente para de responder até a equipe devolver
+      if (b.assumir !== false) await s.from("conversas").update({ modo: "humano", profissional_atribuido: prof.id }).eq("id", conv!.id);
       return json({ ok: true, erro: r.erro });
+    }
+
+    if (b.acao === "conversas") {
+      let q = s.from("v_conversas").select("*").order("ultima_em", { ascending: false, nullsFirst: false }).limit(300);
+      if (!b.incluir_teste) q = q.eq("teste", false);
+      if (b.canal) q = q.eq("canal", b.canal);
+      const { data, error } = await q;
+      if (error) return json({ erro: error.message }, 400);
+      return json({ conversas: data });
+    }
+
+    if (b.acao === "conversa_modo") {
+      if (!["ia", "humano"].includes(b.modo)) return json({ erro: "modo inválido" }, 400);
+      await s.from("conversas").update({ modo: b.modo, profissional_atribuido: b.modo === "humano" ? prof.id : null, ...(b.modo === "ia" ? { estado: "acompanhamento" } : {}) }).eq("paciente_id", b.paciente_id);
+      if (b.modo === "ia") await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString(), resolucao: { por: prof.id, como: "conversa devolvida ao assistente" } }).eq("paciente_id", b.paciente_id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]);
+      await s.from("auditoria").insert({ ator: prof.id, acao: b.modo === "humano" ? "CONVERSA_ASSUMIDA" : "CONVERSA_DEVOLVIDA", tabela: "conversas", dados: { paciente_id: b.paciente_id } });
+      return json({ ok: true });
     }
     if (b.acao === "respostas") {
       const { data, error } = await s.from("v_respostas").select("*").order("categoria").order("id");

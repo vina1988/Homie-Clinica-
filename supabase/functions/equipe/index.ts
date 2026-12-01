@@ -12,6 +12,7 @@
  * ninguém altera o próprio acesso; sempre fica ao menos um diretor técnico ativo.
  */
 import { db, json, cors } from "../_shared/db.ts";
+import { modeloEmail, enviarEmail } from "../_shared/email.ts";
 import { autenticar, MODULOS, NIVEIS, type Modulo, type Nivel, type Sessao, pode } from "../_shared/acesso.ts";
 
 const PAPEIS = ["diretor_tecnico", "medico", "enfermagem", "nutricionista", "psicologo", "educador_fisico", "suporte", "gestor"];
@@ -19,6 +20,13 @@ const CONSELHO: Record<string, string> = { diretor_tecnico: "CRM", medico: "CRM"
 const NAO_CLINICOS = ["suporte", "gestor"];
 const MODULOS_CLINICOS: Modulo[] = ["ficha", "prescricao", "seguimento"];
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");
+
+/** Navegador e sistema, em linguagem simples, a partir do user-agent. */
+function descreverNavegador(ua: string) {
+  const nav = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "navegador desconhecido";
+  const so = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone/iPad" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "sistema desconhecido";
+  return `${nav} no ${so}`;
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -31,10 +39,28 @@ Deno.serve(async (req) => {
   const audit = (acao: string, registro_id: string | null, dados: unknown) =>
     s.from("auditoria").insert({ acao, tabela: "profissionais", registro_id, dados: { ...(dados as object), por: eu.id } });
   const precisa = (m: Modulo, n: Nivel) => pode(ses as Sessao, [m, n]);
+  // Alerta de acesso: no primeiro login de cada navegador, e-mail para o próprio profissional
+  async function registrarDispositivo(dispositivo: string, ua: string) {
+    const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().slice(0, 64) || null;
+    const { data: ja } = await s.from("dispositivos_profissional").select("id").eq("profissional_id", eu.id).eq("dispositivo", dispositivo).maybeSingle();
+    if (ja) { await s.from("dispositivos_profissional").update({ ultimo_acesso: new Date().toISOString(), ip }).eq("id", ja.id); return; }
+    const { count } = await s.from("dispositivos_profissional").select("id", { count: "exact", head: true }).eq("profissional_id", eu.id);
+    await s.from("dispositivos_profissional").insert({ profissional_id: eu.id, dispositivo, navegador: ua, ip });
+    await audit("ACESSO_NOVO_DISPOSITIVO", eu.id, { navegador: descreverNavegador(ua), ip });
+    const email = (eu as { email?: string | null }).email;
+    if (!email || !count) return; // o primeiro dispositivo de todos é o próprio cadastro: não alerta
+    const quando = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
+    const { html, texto } = modeloEmail({ titulo: "Novo acesso ao console clínico", paragrafos: [
+      `${String(eu.nome).split(" ")[0]}, houve um acesso à sua conta do console em ${quando} (horário de Brasília), de um navegador que ainda não tinha sido usado: ${descreverNavegador(ua)}${ip ? `, IP ${ip}` : ""}.`,
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você: entre no console, clique em Sair, avise o diretor técnico imediatamente e não compartilhe códigos de acesso recebidos por e-mail." ] });
+    await enviarEmail(s, { para: email, assunto: "Novo acesso ao console da Homie", html, texto, tipo: "alerta_acesso", ref_id: eu.id });
+  }
 
   try {
     if (b.acao === "me") {
       const { data: mods } = await s.from("modulos").select("*").order("ordem");
+      if (!ses.prototipo && typeof b.dispositivo === "string" && /^[0-9a-f-]{36}$/i.test(b.dispositivo)) await registrarDispositivo(String(b.dispositivo), String(b.navegador ?? "").slice(0, 200));
       return json({ profissional: { id: eu.id, nome: eu.nome, papel: eu.papel, conselho: eu.conselho, registro: eu.registro, uf: eu.uf }, niveis: ses.niveis, modulos: mods, prototipo: ses.prototipo });
     }
 

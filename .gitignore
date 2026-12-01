@@ -3,3 +3,10 @@ node_modules/
 .env.*
 !.env.example
 supabase/.temp/
+
+# Certificados reais nunca entram no repositório (só os de teste autoassinados)
+*.pfx
+*.p12
+!tests/fixtures/*.pfx
+# Pacotes gerados para publicação
+*.zip

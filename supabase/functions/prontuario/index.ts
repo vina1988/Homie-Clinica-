@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
         s.from("historico").select("*").eq("paciente_id", pid).order("tipo").order("created_at"),
         s.from("exames").select("*").eq("paciente_id", pid).order("data_coleta", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }),
         s.from("arquivos").select("*").eq("paciente_id", pid).is("excluido_em", null).order("created_at", { ascending: false }),
-        s.from("atendimentos").select("id, modalidade, dominio, hipoteses, cid10, conduta, orientacoes, assinado_em, created_at, profissionais(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }),
+        s.from("atendimentos").select("id, modalidade, dominio, queixa, anamnese, exame_fisico, dados_informados, hipoteses, cid10, conduta, orientacoes, proximo_retorno, inicio, fim, agendamento_id, assinado_em, assinatura, pdf_sha256, created_at, profissionais(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }),
       ]);
       const arquivos = await Promise.all((a.data ?? []).map(async (x) => ({ ...x, url: (await s.storage.from(BUCKET).createSignedUrl(x.caminho, 600)).data?.signedUrl ?? null })));
       await audit("PRONTUARIO_ACESSO", pid, { arquivos: arquivos.length });   // acesso a dado sensível fica registrado

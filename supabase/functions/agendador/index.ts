@@ -5,6 +5,8 @@
  */
 import { db, json, horasDepois } from "../_shared/db.ts";
 import * as wa from "../_shared/whatsapp.ts";
+import { lembretesDevidos, quandoExtenso } from "../_shared/agenda.ts";
+import { configAgenda, emailConsulta, linkSala, identProf } from "../_shared/teleconsulta.ts";
 import { decidir, ordenar, dataLocal, diaSemanaLocal, semanaISO, diaDeTratamento, noDia, plato, type Regra, type Config, type Devido } from "../_shared/regua.ts";
 
 const TEMPLATES: Record<string, { nome: string; texto: string }> = {
@@ -78,7 +80,11 @@ Deno.serve(async (req) => {
   // 5) Régua de contatos (touchpoints)
   try { await regua(s, cfg, relatorio.regua); } catch (e) { console.error("regua", e); }
 
-  return json(relatorio);
+  // 6) Teleconsultas: lembretes (e-mail agora; WhatsApp quando lembrete_whatsapp for ligado) e consulta sem início
+  const consultas = { lembretes_email: 0, lembretes_whatsapp: 0, sem_inicio: 0 };
+  try { await lembretesConsultas(s, consultas); } catch (e) { console.error("consultas", e); }
+
+  return json({ ...relatorio, consultas });
 });
 
 // deno-lint-ignore no-explicit-any
@@ -192,5 +198,56 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
     await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "sistema", wa_message_id: r.id, conteudo: texto });
     await s.from("regua_envios").update(r.erro ? { status: "erro", motivo: String(r.erro).slice(0, 300) } : { status: "enviado", enviado_em: iso, wa_message_id: r.id, motivo: null }).eq("id", item.id);
     if (!r.erro) rel.enviados++;
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function lembretesConsultas(s: any, rel: Record<string, number>) {
+  const agora = new Date(), cfg = await configAgenda(s);
+  const { data: ags } = await s.from("agendamentos").select("*").in("status", ["marcado", "confirmado", "em_andamento"])
+    .gte("inicio", new Date(agora.getTime() - 3 * 3600000).toISOString()).lte("inicio", new Date(agora.getTime() + 27 * 3600000).toISOString()).limit(500);
+  for (const ag of ags ?? []) {
+    const lem: Record<string, unknown> = { ...(ag.lembretes ?? {}) };
+    const [{ data: pac }, { data: pr }, { data: conv }] = await Promise.all([
+      s.from("pacientes").select("id, nome, email, wa_id").eq("id", ag.paciente_id).single(),
+      s.from("profissionais").select("nome, conselho, registro, uf").eq("id", ag.profissional_id).single(),
+      s.from("conversas").select("id, ultima_entrada_em, estado").eq("paciente_id", ag.paciente_id).maybeSingle(),
+    ]);
+    if (ag.status !== "em_andamento") {
+      for (const tipo of lembretesDevidos(new Date(ag.inicio), agora, lem, cfg)) {
+        lem[tipo] = agora.toISOString();
+        // E-mail: véspera e link (o lembrete de 1 h fica só para o WhatsApp)
+        if (cfg.lembrete_email && tipo !== "h1" && pac?.email) {
+          const r = await emailConsulta(s, tipo === "vespera" ? "vespera" : "link", ag, pac, pr);
+          lem[`email_${tipo}`] = r.status; rel.lembretes_email++;
+        }
+        if (cfg.lembrete_whatsapp && pac?.wa_id) {
+          const quando = quandoExtenso(new Date(ag.inicio));
+          const janela = wa.dentroJanela24h(conv?.ultima_entrada_em);
+          let r: { id?: string; erro?: string } | null = null, texto = "";
+          if (tipo === "vespera") {
+            texto = `Lembrete: sua consulta por vídeo com ${identProf(pr)} é ${quando}. Você confirma?`;
+            r = janela ? await wa.botoes(pac.wa_id, texto, [{ id: `ag:ok:${ag.id}`, titulo: "Confirmo" }, { id: `ag:r:${ag.id}`, titulo: "Remarcar" }, { id: `ag:x:${ag.id}`, titulo: "Cancelar" }])
+              : await wa.template(pac.wa_id, "consulta_lembrete_vespera", [String(pac.nome ?? "").split(" ")[0] || "Olá", quando]);
+          } else if (tipo === "h1") {
+            texto = `Sua consulta começa em 1 hora (${quando.split("às ")[1]}). A sala abre 10 minutos antes.`;
+            r = janela ? await wa.texto(pac.wa_id, texto) : await wa.template(pac.wa_id, "consulta_lembrete_1h", [quando.split("às ")[1]]);
+          } else {
+            texto = "A sala da sua consulta já está aberta. Toque no botão para entrar:";
+            r = janela ? await wa.ctaUrl(pac.wa_id, texto, "Entrar na consulta", linkSala(ag.token))
+              : await wa.template(pac.wa_id, "consulta_link", [linkSala(ag.token)]);
+          }
+          lem[`wa_${tipo}`] = r?.erro ? "erro" : "enviado"; rel.lembretes_whatsapp++;
+          if (conv && r?.id) await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "sistema", wa_message_id: r.id, conteudo: texto });
+        }
+      }
+    }
+    // Passou a tolerância e o profissional não entrou: tarefa para a equipe (uma vez)
+    if (!lem.alerta_sem_inicio && !ag.profissional_entrou_em && +agora > +new Date(ag.inicio) + cfg.tolerancia_falta_min * 60000) {
+      lem.alerta_sem_inicio = agora.toISOString(); rel.sem_inicio++;
+      await s.from("tarefas").insert({ paciente_id: ag.paciente_id, tipo: "teleconsulta", dominio: ag.dominio, prioridade: "alta", sla_ate: horasDepois(1),
+        descricao: `Teleconsulta de ${quandoExtenso(new Date(ag.inicio))} não foi iniciada pelo profissional${ag.paciente_entrou_em ? " (o paciente entrou na sala)" : ""}. Verificar e remarcar.` });
+    }
+    if (JSON.stringify(lem) !== JSON.stringify(ag.lembretes ?? {})) await s.from("agendamentos").update({ lembretes: lem }).eq("id", ag.id);
   }
 }

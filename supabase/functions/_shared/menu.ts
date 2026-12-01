@@ -7,6 +7,8 @@ import * as wa from "./whatsapp.ts";
 import { horasDepois } from "./db.ts";
 import { EVENTOS } from "./engine.ts";
 import { MARCA } from "./marca.ts";
+import { horariosLivres, opcoesParaPaciente, reservar, consultaAtiva, cancelar, textoConfirmacao, emailConsulta, linkSala } from "./teleconsulta.ts";
+import { rotuloSlot, idSlot, lerIdSlot, quandoExtenso, dataBR as dataISO_BR, somaDias } from "./agenda.ts";
 
 export const MENU = {
   texto: "O que você quer fazer agora? Escolha uma opção. (Digite *menu* a qualquer momento para voltar aqui.)",
@@ -80,18 +82,81 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
       { id: "ag:presencial", titulo: "Atendimento presencial", descricao: "Direito garantido pela Lei 14.510" },
     ]), "agendar: escolher profissional");
   }
-  if (mod === "ag" && !arg.includes("|")) {
-    // Horários de exemplo; na v0.4 vêm da agenda real da equipe (WhatsApp Flow com troca de dados)
-    const slots: Date[] = [];
-    const d = new Date(); d.setUTCMinutes(0, 0, 0);
-    for (let dia = 1; slots.length < 6 && dia < 8; dia++) {
-      const base = new Date(d.getTime() + dia * 86400000);
-      const dow = new Date(base.toLocaleString("en-US", { timeZone: "America/Sao_Paulo" })).getDay();
-      if (dow === 0 || dow === 6) continue;
-      for (const h of [12, 17, 21]) { const x = new Date(base); x.setUTCHours(h); slots.push(x); } // 9h, 14h, 18h em Brasília
+  // ---------- agenda real (teleconsulta) ----------
+  const DOM_AREA = ["medico", "nutricional", "mental", "fisico"];
+  const NOME_AREA: Record<string, string> = { medico: "médica", nutricional: "de nutrição", mental: "de psicologia", fisico: "de educação física" };
+  const DOM_PAPEL: Record<string, string> = { medico: "medico", diretor_tecnico: "medico", nutricionista: "nutricional", psicologo: "mental", educador_fisico: "fisico", enfermagem: "enfermagem" };
+  // deno-lint-ignore no-explicit-any
+  const mostrarConsulta = async (a: any, intro = "Você já tem uma consulta marcada") => {
+    const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single();
+    return enviar(wa.botoes(waId, `${intro}: *${quandoExtenso(new Date(a.inicio))}*${pr ? `, com ${pr.nome}` : ""}.\n\nLink da sala: ${linkSala(a.token)}`, [
+      { id: `ag:manter:${a.id}`, titulo: "Manter" }, { id: `ag:r:${a.id}`, titulo: "Remarcar" }, { id: `ag:x:${a.id}`, titulo: "Cancelar" }]), "agenda: consulta atual");
+  };
+  const mostrarHorarios = async (dom: string, aPartirDe?: string): Promise<unknown> => {
+    const atual = await consultaAtiva(s, pac.id, dom);
+    if (atual) return mostrarConsulta(atual);
+    const { slots, cfg } = await horariosLivres(s, { dominio: dom, aPartirDe });
+    if (!slots.length) {
+      if (aPartirDe) return enviar(wa.botoes(waId, "Não há mais horários livres nos próximos dias. A equipe pode te oferecer um encaixe.", [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }]), "agenda: sem mais horários");
+      await tarefa({ tipo: dom === "medico" ? "teleconsulta" : ({ nutricional: "nutricao", mental: "psicologia", fisico: "educacao_fisica" } as Record<string, string>)[dom], dominio: dom, prioridade: "normal", sla_ate: horasDepois(8),
+        descricao: `Paciente pediu consulta ${NOME_AREA[dom]} pelo WhatsApp, mas não há horários livres cadastrados: oferecer horário.` });
+      return enviar(wa.botoes(waId, `Pedido registrado ✓ Ainda não há horários abertos para consulta ${NOME_AREA[dom]} nos próximos dias. A equipe vai te oferecer um horário por aqui.`, VOLTAR), "agenda: sem horários");
     }
-    return enviar(wa.lista(waId, "Escolha um horário (horário de Brasília):", "Ver horários",
-      slots.slice(0, 6).map((x) => ({ id: `ag:${arg}|${x.toISOString()}`, titulo: dataBR(x) }))), "agendar: horários");
+    const ops = opcoesParaPaciente(slots, cfg.max_opcoes);
+    const ultimoDia = dataISO_BR(ops[ops.length - 1].inicio);
+    const temMais = slots.some((x) => dataISO_BR(x.inicio) > ultimoDia);
+    const linhas = ops.map((o) => ({ id: idSlot(o), titulo: rotuloSlot(o.inicio), descricao: `Consulta ${NOME_AREA[dom]} · ${o.duracao_min} min` }));
+    if (temMais) linhas.push({ id: `ag:mais:${dom}:${somaDias(ultimoDia, 1)}`, titulo: "Ver outros dias", descricao: "Mais opções de data" });
+    return enviar(wa.lista(waId, `Escolha o horário da sua consulta ${NOME_AREA[dom]} por vídeo (horário de Brasília). Ela dura de 10 a 20 minutos.`, "Ver horários", linhas), "agenda: horários");
+  };
+
+  if (id === "ag:minha") {
+    const atual = await consultaAtiva(s, pac.id);
+    if (atual) return mostrarConsulta(atual);
+    return tratarMenu({ ...c, id: "m:agendar" });
+  }
+  if (mod === "ag" && DOM_AREA.includes(arg)) return mostrarHorarios(arg);
+  if (mod === "ag" && arg.startsWith("mais:")) { const [, dom, dia] = arg.split(":"); return DOM_AREA.includes(dom) ? mostrarHorarios(dom, dia) : NAO_TRATADO; }
+  if (mod === "ag" && arg.startsWith("s:")) {
+    const sl = lerIdSlot(id); if (!sl) return NAO_TRATADO;
+    const { data: pr } = await s.from("profissionais").select("id, nome, conselho, registro, uf, papel").eq("id", sl.profissional_id).single();
+    const dom = DOM_PAPEL[pr?.papel ?? ""] ?? "medico";
+    const r = await reservar(s, { paciente_id: pac.id, profissional_id: sl.profissional_id, inicio: sl.inicio, dominio: dom, origem: "paciente" });
+    if ("erro" in r) {
+      if (r.erro === "ja_tem") { const a = await consultaAtiva(s, pac.id, dom); if (a) return mostrarConsulta(a); }
+      if (r.erro === "ocupado") { await enviar(wa.texto(waId, "Esse horário acabou de ser ocupado ou não está mais disponível. Veja as opções atualizadas:"), "agenda: ocupado"); return mostrarHorarios(dom); }
+      return enviar(wa.botoes(waId, "Não consegui marcar agora. Tente de novo em instantes ou fale com a equipe.", VOLTAR), "agenda: falha");
+    }
+    const a = r.agendamento;
+    await s.from("engajamento").insert({ paciente_id: pac.id, evento: "consulta_marcada", pontos: 5, metadata: { dominio: dom, quando: a.inicio } });
+    await enviar(wa.ctaUrl(waId, textoConfirmacao(a, pr), "Sala da consulta", linkSala(a.token)), "agenda: confirmada");
+    const { data: p2 } = await s.from("pacientes").select("id, nome, email").eq("id", pac.id).single();
+    if (p2?.email) {
+      await emailConsulta(s, "confirmacao", a, p2, pr);
+      return enviar(wa.texto(waId, `Também mandei a confirmação para ${p2.email}, com os lembretes antes da consulta.`), "agenda: email ok");
+    }
+    await s.from("conversas").update({ estado: "coleta_email", contexto: { ag_id: a.id } }).eq("id", c.conv.id);
+    return enviar(wa.botoes(waId, "Para receber os lembretes da consulta (véspera e link na hora), qual o seu *e-mail*?", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "agenda: pedir email");
+  }
+  if (mod === "ag" && /^(manter|ok|r|x|xc):[0-9a-f-]{36}$/.test(arg)) {
+    const [acao, agId] = arg.split(":");
+    const { data: a } = await s.from("agendamentos").select("*").eq("id", agId).eq("paciente_id", pac.id).maybeSingle();
+    if (!a || !["marcado", "confirmado"].includes(a.status)) return enviar(wa.botoes(waId, "Essa consulta não está mais ativa. Digite *consulta* para ver ou marcar outra.", VOLTAR), "agenda: inativa");
+    if (acao === "manter") return enviar(wa.botoes(waId, `Combinado, consulta mantida para ${quandoExtenso(new Date(a.inicio))}.`, VOLTAR), "agenda: mantida");
+    if (acao === "ok") {
+      await s.from("agendamentos").update({ status: "confirmado", confirmado_em: new Date().toISOString() }).eq("id", a.id);
+      return enviar(wa.texto(waId, `Presença confirmada ✓ Até ${quandoExtenso(new Date(a.inicio))}.`), "agenda: confirmada pelo paciente");
+    }
+    if (acao === "x") return enviar(wa.botoes(waId, `Cancelar a consulta de ${quandoExtenso(new Date(a.inicio))}?`, [{ id: `ag:xc:${a.id}`, titulo: "Sim, cancelar" }, { id: `ag:manter:${a.id}`, titulo: "Manter" }]), "agenda: confirmar cancelamento");
+    const motivo = acao === "r" ? "remarcação pelo paciente" : "cancelado pelo paciente";
+    const cx = await cancelar(s, a.id, "paciente", motivo);
+    if (cx) { const { data: p2 } = await s.from("pacientes").select("id, nome, email").eq("id", pac.id).single(); const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single(); if (acao === "xc") await emailConsulta(s, "cancelamento", a, p2, pr); }
+    if (acao === "r") return mostrarHorarios(a.dominio);
+    return enviar(wa.botoes(waId, "Consulta cancelada. Quando quiser marcar de novo, digite *consulta*.", VOLTAR), "agenda: cancelada");
+  }
+  if (id === "ag:presencial") {
+    await tarefa({ tipo: "presencial", dominio: "medico", prioridade: "normal", sla_ate: horasDepois(8), descricao: "Paciente pediu atendimento presencial pelo WhatsApp (direito garantido pela Lei 14.510/2022): combinar local e horário." });
+    return enviar(wa.botoes(waId, "Pedido de atendimento presencial registrado ✓ A equipe combina o local e o horário com você por aqui.", VOLTAR), "agenda: presencial");
   }
   if (mod === "ag" && arg.includes("|")) {
     const [dom, iso] = arg.split("|");

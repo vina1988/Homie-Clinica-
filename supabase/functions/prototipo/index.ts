@@ -70,7 +70,9 @@ Deno.serve(async (req) => {
         return json({ conversa: conv, mensagens: msgs });
       }
       case "fila": {
-        const { data } = await s.from("v_fila_clinica").select("*").limit(100);
+        let qf = s.from("v_fila_clinica").select("*").limit(100);
+        if (!b.incluir_teste) qf = qf.eq("teste", false);
+        const { data } = await qf;
         return json({ fila: data });
       }
       case "paciente": {

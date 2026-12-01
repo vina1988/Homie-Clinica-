@@ -10,6 +10,8 @@
  */
 import { db, horasDepois } from "./db.ts";
 import * as wa from "./whatsapp.ts";
+import { emailValido } from "./email.ts";
+import { emailConsulta } from "./teleconsulta.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
@@ -29,7 +31,7 @@ const LINK_AVALIACAO = MARCA.linkAvaliacao;
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
 const MSG_CONSENT = () => `Antes de seguir: o acompanhamento é feito por telessaúde, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo. Usamos um assistente com inteligência artificial para organizar as perguntas; as decisões clínicas são sempre de um médico. Termos: ${LINK_TERMOS}\n\nVocê autoriza?`;
 
-type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number };
+type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
 
 // deno-lint-ignore no-explicit-any
 export async function processar(m: Record<string, any>, contato?: Record<string, any>) {
@@ -187,9 +189,33 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const t = "Pronto, você volta a receber nossas dicas e lembretes.";
     return enviar(wa.texto(waId, t), t);
   }
+  // E-mail para lembretes da consulta (pedido logo após marcar)
+  if (idInterativo === "email:pular" || (conv.estado === "coleta_email" && textoLivre && !idInterativo)) {
+    const v = textoLivre.trim().toLowerCase();
+    if (idInterativo === "email:pular" || /^(n[aã]o|pular|prefiro n[aã]o|sem e-?mail|depois)\b/.test(v)) {
+      await setEstado("acompanhamento", {});
+      const t = "Sem problema. Os avisos da consulta chegam por aqui. Para ver ou remarcar, digite *consulta*.";
+      return enviar(wa.texto(waId, t), t);
+    }
+    if (!emailValido(v)) return enviar(wa.botoes(waId, "Esse e-mail não parece válido. Pode conferir? (ex.: nome@gmail.com)", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "email inválido");
+    await s.from("pacientes").update({ email: v }).eq("id", pac.id);
+    await s.from("auditoria").insert({ acao: "EMAIL_INFORMADO", tabela: "pacientes", registro_id: pac.id, dados: { origem: "agenda" } });
+    await setEstado("acompanhamento", {});
+    const agId = String(ctx.ag_id ?? "");
+    if (agId) {
+      const { data: a } = await s.from("agendamentos").select("*").eq("id", agId).maybeSingle();
+      if (a && ["marcado", "confirmado"].includes(a.status)) {
+        const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single();
+        await emailConsulta(s, "confirmacao", a, { id: pac.id, nome: pac.nome, email: v }, pr);
+      }
+    }
+    const t = `Anotado ✓ Enviei a confirmação para ${v}. Você recebe um lembrete na véspera e o link da sala minutos antes.`;
+    return enviar(wa.texto(waId, t), t);
+  }
+  const atalhoConsulta = conv.estado !== "questionario" && /^(consulta|minha consulta|remarcar( consulta)?|agendar( consulta)?|marcar consulta|cancelar consulta|teleconsulta)\??$/i.test(textoLivre.trim()) ? "ag:minha" : null;
   const atalhoPlano = conv.estado !== "questionario" && /^(meu )?plano\??$/i.test(textoLivre.trim()) ? "m:plano" : null;
-  if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano) {
-    const r = await tratarMenu({ s, pac, conv, waId, id: atalhoPlano ?? idInterativo!, enviar, iniciarQuestionario });
+  if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano || atalhoConsulta) {
+    const r = await tratarMenu({ s, pac, conv, waId, id: atalhoPlano ?? atalhoConsulta ?? idInterativo!, enviar, iniciarQuestionario });
     if (r !== NAO_TRATADO) return;
   }
   // Envio de exames e fotos (menu "Enviar exame ou foto" e botão após o check-in)
