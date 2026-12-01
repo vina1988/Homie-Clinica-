@@ -25,3 +25,6 @@ verify_jwt = false
 verify_jwt = false
 [functions.certificado]
 verify_jwt = false
+
+[functions.modelo]
+verify_jwt = false

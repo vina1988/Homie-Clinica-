@@ -38,6 +38,8 @@ export async function politica(s: Db, categoria: string): Promise<Politica | nul
 export type Proposta = {
   paciente_id: string; conversa_id?: string | null; agente: string; categoria: string;
   entrada?: string; proposta: string; modelo?: string | null; semIA?: boolean;
+  /** Versão do agente quando ela vem do banco (clinica.agentes); senão usa VERSOES_AGENTE. */
+  versao_agente?: string;
 };
 
 /**
@@ -52,7 +54,7 @@ export async function proporSaida(s: Db, p: Proposta): Promise<{ modo: ModoIA; i
   if (modo === "humano") return { modo };
   const base = {
     paciente_id: p.paciente_id, conversa_id: p.conversa_id ?? null, agente: p.agente,
-    versao_agente: VERSOES_AGENTE[p.agente] ?? `${p.agente}-sem-versao`, categoria: p.categoria,
+    versao_agente: p.versao_agente ?? VERSOES_AGENTE[p.agente] ?? `${p.agente}-sem-versao`, categoria: p.categoria,
     modelo: p.modelo ?? null, entrada: p.entrada?.slice(0, 2000) ?? null, proposta: p.proposta,
   };
   if (modo === "direto") {

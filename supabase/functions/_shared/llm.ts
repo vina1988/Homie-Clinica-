@@ -53,7 +53,8 @@ Se a resposta for ambígua, fora do intervalo ou não responder à pergunta, dev
   return { valor: j && j.confianca >= 0.7 ? j.valor : null, bruto: saida };
 }
 
-export type Intencao = "duvida_servico" | "duvida_tratamento" | "efeito_colateral" | "logistica_entrega" | "agendar" | "falar_com_humano" | "check_in" | "outro";
+export type Intencao = "duvida_servico" | "duvida_tratamento" | "duvida_habito" | "efeito_colateral" | "logistica_entrega" | "agendar" | "falar_com_humano" | "check_in" | "outro";
+export type Pilar = "alimentacao" | "movimento" | "bem_estar" | "sono";
 
 const FAQ = `Informações aprovadas pela direção técnica (únicas que você pode usar):
 - O serviço é um programa de acompanhamento médico contínuo da obesidade, com equipe médica, nutrição, psicologia e educação física.
@@ -70,10 +71,11 @@ Você NÃO é médico e NÃO é um assistente de uso geral. Você não dá diagn
 ${FAQ}
 ${faqAprovada ? "FAQ aprovada (pode usar o texto destas respostas):\n" + faqAprovada + "\n" : ""}Tarefa: classifique a mensagem e, apenas se for "duvida_servico" respondível pelo FAQ, escreva uma resposta curta (máx. 3 frases), cordial, em português do Brasil, terminando com "Se quiser, posso chamar alguém da equipe."
 Qualquer pergunta clínica individual (dose, sintoma, interação, exame) é "duvida_tratamento" e vai para a equipe, sem resposta sua.
-Responda SOMENTE JSON: {"intencao": "duvida_servico|duvida_tratamento|efeito_colateral|logistica_entrega|agendar|falar_com_humano|check_in|outro", "resposta": "<texto ou vazio>", "resumo_para_equipe": "<1 frase>"}`;
+Pergunta sobre hábitos de vida (o que comer, como se hidratar, exercício, sono, ansiedade com comida) sem sintoma nem remédio é "duvida_habito", com o pilar: alimentacao, movimento, bem_estar ou sono. Para "duvida_habito", deixe "resposta" vazio (um assistente especializado responde).
+Responda SOMENTE JSON: {"intencao": "duvida_servico|duvida_tratamento|duvida_habito|efeito_colateral|logistica_entrega|agendar|falar_com_humano|check_in|outro", "pilar": "<pilar ou vazio>", "resposta": "<texto ou vazio>", "resumo_para_equipe": "<1 frase>"}`;
   const saida = await chamar(system, `Contexto do paciente: ${resumoContexto}\nMensagem: ${textoPaciente}`, 350);
-  const j = json<{ intencao: Intencao; resposta: string; resumo_para_equipe: string }>(saida);
-  return { ...(j ?? { intencao: "outro" as Intencao, resposta: "", resumo_para_equipe: textoPaciente.slice(0, 200) }), bruto: saida };
+  const j = json<{ intencao: Intencao; pilar?: Pilar | ""; resposta: string; resumo_para_equipe: string }>(saida);
+  return { ...(j ?? { intencao: "outro" as Intencao, pilar: "" as const, resposta: "", resumo_para_equipe: textoPaciente.slice(0, 200) }), bruto: saida };
 }
 
 // ---------------- Seguimento: interpretação de respostas e riscos para o médico ----------------
@@ -156,11 +158,11 @@ export async function lerArquivo<T>(base64: string, mime: string, instrucao: str
 }
 
 /** JSON livre com o modelo clínico (uso: sugestões revisadas por profissional antes de chegar ao paciente). */
-export async function gerarJSON<T>(system: string, user: string, maxTokens = 1500): Promise<{ dados: T | null; bruto: string | null }> {
+export async function gerarJSON<T>(system: string, user: string, maxTokens = 1500, modelo = MODELO_CLINICO): Promise<{ dados: T | null; bruto: string | null }> {
   if (!LLM_ATIVO) return { dados: null, bruto: null };
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: Math.max(maxTokens, 1024), system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: modelo, max_tokens: Math.max(maxTokens, 1024), system, messages: [{ role: "user", content: user }] }),
   }).catch(() => null);
   if (!r?.ok) { console.error("LLM erro", r ? await r.text() : "sem resposta"); return { dados: null, bruto: null }; }
   const t = textoDe(await r.json());

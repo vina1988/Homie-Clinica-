@@ -171,11 +171,13 @@
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
   <a href="#/ind-operacao" data-p="ind-operacao"><span class="ic">◔</span>Operação</a>
   <div class="grupo">Acompanhamento</div>
+  <a href="#/enfermagem" data-p="enfermagem"><span class="ic">✚</span>Meu dia (enfermagem)<span class="badge" id="bEnf">–</span></a>
   <a href="#/alertas" data-p="alertas"><span class="ic">⚑</span>Alertas clínicos<span class="badge r" id="bAlertas">–</span></a>
   <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
   <div class="grupo">Ferramentas</div>
   <a href="#/respostas" data-p="respostas"><span class="ic">✎</span>Respostas prontas<span class="badge" id="bResp">–</span></a>
   <a href="#/regua" data-p="regua"><span class="ic">⏱</span>Régua de contatos</a>
+  <a href="#/parceiros" data-p="parceiros"><span class="ic">⇄</span>Parceiros</a>
   <a href="#/equipe" data-p="equipe"><span class="ic">⚕</span>Equipe e acessos</a>
   <a href="#/certificado" data-p="certificado"><span class="ic">✍</span>Meu certificado digital</a>
   <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
@@ -274,7 +276,9 @@
   <section class="pag" id="pAgenda" hidden><div id="agCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pConsulta" hidden><div id="csCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pConversas" hidden><div id="cvCorpo"></div></section>
-  <section class="pag" id="pIA" hidden><div class="abas" id="iaAbas"><button data-a="fila">Fila de validação</button><button data-a="politica">Política e indicadores</button><button data-a="inventario">Inventário de IA</button></div><div id="iaCorpo"></div></section>
+  <section class="pag" id="pIA" hidden><div class="abas" id="iaAbas"><button data-a="fila">Fila de validação</button><button data-a="biblioteca">Biblioteca</button><button data-a="agentes">Agentes</button><button data-a="politica">Política</button><button data-a="indicadores">Indicadores do modelo</button><button data-a="inventario">Inventário de IA</button></div><div id="iaCorpo"></div></section>
+  <section class="pag" id="pEnfermagem" hidden><div id="enfCorpo"></div></section>
+  <section class="pag" id="pParceiros" hidden><div id="parCorpo"></div></section>
   <section class="pag" id="pCertificado" hidden><div id="ctCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pRegua" hidden><div id="rgCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pEquipe" hidden>
@@ -337,7 +341,7 @@ const AUTH = "https://bxtyexmhaitxpvhkloeh.supabase.co/auth/v1/";
 const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB"; // chave pública (publicável): identifica o projeto, não dá acesso a dados
 const URL_E = BASE + "equipe", URL_PL = BASE + "plano", URL_RG = BASE + "regua", URL_AG = BASE + "agenda", URL_CT = BASE + "certificado";
 const URL_PACIENTE_PLANO = "https://clinica.healthops.com.br/plano.html";
-const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
+const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario", URL_M = BASE + "modelo";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("homie_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -427,7 +431,7 @@ async function api(body, url = URL_FN) {
 }
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
 const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
 async function iniciarSessao() {
@@ -536,6 +540,8 @@ function render() {
   if (pagina === "certificado") renderCertificado();
   if (pagina === "conversas") renderConversas();
   if (pagina === "ia") renderIA();
+  if (pagina === "enfermagem") renderEnfermagem();
+  if (pagina === "parceiros") renderParceiros();
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -1136,6 +1142,9 @@ async function renderIA() {
   const el = $("#iaCorpo"); el.innerHTML = '<div class="vazio">Carregando…</div>';
   try {
     if (iaAba === "fila") return await renderIAFila(el);
+    if (iaAba === "biblioteca") return await renderBiblioteca(el);
+    if (iaAba === "agentes") return await renderAgentes(el);
+    if (iaAba === "indicadores") return await renderIndicadoresModelo(el);
     const d = await api({ acao: "ia_politica" }, URL_K);
     if (iaAba === "politica") return renderIAPolitica(el, d);
     renderIAInventario(el, d);
@@ -1188,12 +1197,137 @@ function renderIAInventario(el, d) {
     <table class="lista"><tr><th>Sistema</th><th>Finalidade</th><th>Modelo</th><th>Risco</th><th>Supervisão humana</th><th>Fala com paciente</th><th>Situação</th><th>Revisado em</th></tr>
     ${(d.sistemas || []).map((x) => `<tr style="cursor:default"><td><b>${esc(x.nome)}</b>${x.observacoes ? `<div class="muted">${esc(x.observacoes)}</div>` : ""}</td><td>${esc(x.finalidade)}</td><td>${esc(x.modelo || "regras, sem IA generativa")}</td><td><span class="chip ${x.risco === "alto" || x.risco === "inaceitavel" ? "r" : x.risco === "medio" ? "a" : ""}">${RISCO[x.risco]}</span></td><td>${esc(x.supervisao)}</td><td>${x.fala_com_paciente ? "Sim" : "Não"}</td><td>${esc(x.status)}</td><td>${dataBR(x.revisado_em)}</td></tr>`).join("")}</table></div>`;
 }
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+
+// ---------- BIBLIOTECA (conteúdo que os agentes podem usar) ----------
+const PILARES = { alimentacao: "Alimentação", movimento: "Movimento", bem_estar: "Bem-estar emocional", sono: "Sono", tratamento_geral: "Tratamento (geral)" };
+async function renderBiblioteca(el) {
+  const d = await api({ acao: "bib_listar" }, URL_M), itens = d.itens || [];
+  const medico = ME && ["medico", "diretor_tecnico"].includes(ME.papel);
+  const porChave = {}; for (const it of itens) (porChave[it.chave] ??= []).push(it);
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Os assistentes de IA só usam a versão <b>aprovada</b> de cada conteúdo. Editar cria uma versão nova em rascunho; a anterior continua valendo até um médico aprovar a nova. Nada aqui é dieta, treino ou terapia individual.</p>
+    <button class="btn" id="bibNovo">Novo conteúdo</button></div>
+    ${Object.entries(PILARES).map(([pil, rot]) => { const ch = Object.entries(porChave).filter(([, v]) => v[0].pilar === pil); if (!ch.length) return "";
+      return `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">${rot}</h2>${ch.map(([chave, vs]) => { const apr = vs.find((v) => v.status === "aprovado"), rasc = vs.find((v) => v.status === "rascunho"), ver = rasc || apr;
+        return `<div class="flag" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(ver.titulo)}</b> <span class="muted">${esc(chave)} · v${ver.versao}</span> ${apr ? `<span class="chip">aprovado v${apr.versao}</span>` : '<span class="chip r">sem versão aprovada</span>'} ${rasc ? '<span class="chip a">rascunho para aprovar</span>' : ""}</div>
+          <div style="display:flex;gap:6px">${rasc && medico ? `<button class="btn sm" data-bap="${rasc.id}">Aprovar v${rasc.versao}</button>` : ""}<button class="btn sec sm" data-bed="${ver.id}">Editar</button>${rasc ? `<button class="btn sec sm" data-bar="${rasc.id}">Descartar rascunho</button>` : ""}</div></div>
+          <div style="margin-top:6px">${esc(ver.conteudo)}</div><div class="muted" style="margin-top:4px">${(ver.tags || []).map((t) => "#" + esc(t)).join(" ")}${ver.referencia ? " · " + esc(ver.referencia) : ""}${apr?.aprovador?.nome ? ` · aprovado por ${esc(apr.aprovador.nome)} em ${dataBR(apr.aprovado_em)}` : ""}</div></div>`; }).join("")}</div>`; }).join("")}
+    <div id="bibForm"></div>`;
+  const form = (it) => {
+    $("#bibForm").innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">${it ? "Nova versão de " + esc(it.titulo) : "Novo conteúdo"}</h2>
+      <div class="row2"><select id="bfPil">${Object.entries(PILARES).map(([k, v]) => `<option value="${k}" ${it?.pilar === k ? "selected" : ""}>${v}</option>`).join("")}</select><input id="bfTit" placeholder="Título" value="${esc(it?.titulo || "")}"></div>
+      <textarea id="bfTxt" rows="5" style="width:100%;margin-top:6px" placeholder="Texto que o assistente pode usar (orientação geral, sem dose, sem dieta individual)">${esc(it?.conteudo || "")}</textarea>
+      <input id="bfTags" style="width:100%;margin-top:6px" placeholder="Palavras-chave separadas por vírgula (ajudam o assistente a achar o conteúdo)" value="${esc((it?.tags || []).join(", "))}">
+      <input id="bfRef" style="width:100%;margin-top:6px" placeholder="Referência (diretriz, guia, bula)" value="${esc(it?.referencia || "")}">
+      <button class="btn w" id="bfSalvar">Salvar como rascunho</button><div class="erro" id="bfRes"></div></div>`;
+    $("#bfSalvar").onclick = async () => { try { await api({ acao: "bib_salvar", chave: it?.chave, pilar: $("#bfPil").value, titulo: $("#bfTit").value, conteudo: $("#bfTxt").value, tags: $("#bfTags").value.split(","), referencia: $("#bfRef").value || null }, URL_M); renderIA(); } catch (e) { $("#bfRes").textContent = e.message; } };
+    $("#bibForm").scrollIntoView({ behavior: "smooth" });
+  };
+  $("#bibNovo").onclick = () => form(null);
+  $$("[data-bed]").forEach((b) => (b.onclick = () => form(itens.find((x) => x.id === b.dataset.bed))));
+  $$("[data-bap]").forEach((b) => (b.onclick = async () => { if (!confirm("Aprovar esta versão? A partir de agora os assistentes passam a usá-la.")) return; try { await api({ acao: "bib_aprovar", id: b.dataset.bap }, URL_M); renderIA(); } catch (e) { alert(e.message); } }));
+  $$("[data-bar]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "bib_arquivar", id: b.dataset.bar }, URL_M); renderIA(); } catch (e) { alert(e.message); } }));
+}
+
+// ---------- AGENTES ----------
+async function renderAgentes(el) {
+  const d = await api({ acao: "ag_listar" }, URL_M), dt = ME?.papel === "diretor_tecnico";
+  const SIT = { ativo: "Ativo", piloto: "Piloto", desligado: "Desligado" };
+  el.innerHTML = (d.agentes || []).map((a) => `<div class="card" style="margin-bottom:12px" data-ag="${a.id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+      <div><h2 style="margin:0">${esc(a.nome)}</h2><div class="muted">versão ${esc(a.versao)} · saída: ${esc(CATS_IA[a.categoria_saida] || a.categoria_saida)} (${esc(MODOS_IA[a.categoria_saida] || "ver Política")})${a.aprovador?.nome ? ` · última alteração por ${esc(a.aprovador.nome)} em ${dataBR(a.aprovado_em)}` : ""}</div></div>
+      <div>${dt ? `<select data-st>${Object.entries(SIT).map(([k, v]) => `<option value="${k}" ${a.status === k ? "selected" : ""}>${v}</option>`).join("")}</select>` : `<span class="chip">${SIT[a.status]}</span>`}</div></div>
+    <p class="refs">Piloto e ativo funcionam igual para o paciente (toda resposta passa pela fila de validação); a diferença é de governança. Desligado: as dúvidas desse pilar vão direto para a equipe. Mudar as instruções cria uma versão nova, gravada em cada resposta.</p>
+    <textarea data-ins rows="12" style="width:100%" ${dt ? "" : "readonly"}>${esc(a.instrucoes)}</textarea>
+    ${dt ? '<button class="btn" data-salva style="margin-top:6px">Salvar</button>' : ""}<div class="erro" data-res></div>
+    <h3>Histórico de versões</h3>${(d.versoes || []).filter((v) => v.agente_id === a.id).map((v) => `<div class="muted">${esc(v.versao)} · ${dataHoraBR(v.created_at)}${v.autor?.nome ? " · " + esc(v.autor.nome) : ""}</div>`).join("") || '<div class="muted">—</div>'}</div>`).join("") || '<div class="vazio card">Nenhum agente cadastrado.</div>';
+  $$("[data-ag]").forEach((card) => { const b = card.querySelector("[data-salva]"); if (!b) return;
+    b.onclick = async () => { try { const r = await api({ acao: "ag_salvar", id: card.dataset.ag, instrucoes: card.querySelector("[data-ins]").value, status: card.querySelector("[data-st]").value }, URL_M); card.querySelector("[data-res]").textContent = ""; renderIA(); } catch (e) { card.querySelector("[data-res]").textContent = e.message; } }; });
+}
+
+// ---------- INDICADORES DO MODELO ----------
+async function renderIndicadoresModelo(el) {
+  const d = await api({ acao: "indicadores_modelo" }, URL_M), g = d.indicador_guia || {}, ia = d.ia || {}, c = d.consentimento_ia || {};
+  const pct = (a, b) => (b ? Math.round((100 * a) / b) + "%" : "—");
+  el.innerHTML = `<div class="kpis">
+      <div class="kpi" style="cursor:default"><b>${g.pct == null ? "—" : g.pct + "%"}</b><span>Indicador-guia: perda ≥ 5% em 24 semanas, sem evento grave, ainda ativo</span><div class="muted">${g.sucesso ?? 0} de ${g.elegiveis ?? 0} pacientes com 24 semanas</div></div>
+      <div class="kpi" style="cursor:default"><b>${pct(ia.aprovadas_sem_edicao, ia.validadas)}</b><span>Respostas da IA aprovadas sem edição (90 dias)</span><div class="muted">${ia.validadas ?? 0} validadas · ${ia.editadas ?? 0} editadas · ${ia.recusadas ?? 0} recusadas</div></div>
+      <div class="kpi" style="cursor:default"><b>${ia.mediana_horas_validacao == null ? "—" : ia.mediana_horas_validacao + " h"}</b><span>Tempo mediano até a validação</span><div class="muted">${ia.pendentes ?? 0} pendentes agora</div></div>
+      <div class="kpi" style="cursor:default"><b>${pct(c.recusas, (c.aceitos || 0) + (c.recusas || 0))}</b><span>Pacientes que recusaram a IA (90 dias)</span><div class="muted">${c.aceitos ?? 0} aceitaram · ${c.recusas ?? 0} recusaram</div></div>
+      <div class="kpi" style="cursor:default"><b>${d.sinais_cuidado_90d ?? 0}</b><span>Sinais de cuidado em saúde mental (90 dias)</span><div class="muted">detector + rastreio</div></div>
+    </div>
+    <div class="card" style="margin-top:12px"><p class="refs" style="margin:0">Por que esse indicador: otimizar só a perda de peso empurra para restrição excessiva; otimizar só a permanência empurra para complacência. O indicador-guia junta resultado, segurança e permanência. Pacientes de teste ficam fora.</p></div>`;
+}
+
+// ---------- MEU DIA (ENFERMAGEM): fila por risco com motivos e rascunho ----------
+async function renderEnfermagem() {
+  const el = $("#enfCorpo"); el.innerHTML = '<div class="vazio">Carregando…</div>';
+  let d; try { d = await api({ acao: "enf_fila", incluir_teste: MOSTRAR_TESTE }, URL_M); } catch (e) { el.innerHTML = `<p class="erro">${esc(e.message)}</p>`; return; }
+  const fila = (d.fila || []).filter((x) => x.risco > 0);
+  $("#bEnf").textContent = fila.filter((x) => x.risco >= 30).length;
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Pacientes ordenados por risco (tarefas abertas, eventos adversos, check-ins atrasados, humor baixo, mensagens sem resposta). O resumo e o rascunho são montados a partir dos dados, sem IA generativa: revise e edite antes de enviar. Enviar pela caixa de conversa assume a conversa.</p></div>
+    ${fila.length ? fila.map((x) => `<div class="card" style="margin-top:10px" data-enf="${x.paciente_id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div><b>${esc(x.nome || "Sem nome")}</b> ${tagTeste(x)} <span class="muted">final ${esc(x.wa_final || "—")} · ${esc(x.etapa)}${x.perda_pct != null ? ` · perda ${x.perda_pct}%` : ""}</span></div>
+        <div><span class="chip ${x.risco >= 50 ? "r" : x.risco >= 30 ? "a" : ""}">risco ${x.risco}</span></div></div>
+      <ul style="margin:6px 0 6px 18px">${x.motivos.map((m) => `<li>${esc(m)}</li>`).join("") || "<li>acompanhamento de rotina</li>"}</ul>
+      <textarea data-txt rows="3" style="width:100%">${esc(x.rascunho)}</textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-env>Enviar pelo WhatsApp</button><a class="btn sec" href="#/paciente/${x.paciente_id}">Abrir ficha</a></div><div class="erro" data-res></div></div>`).join("") : '<div class="vazio card">Nenhum paciente com sinal de risco agora.</div>'}`;
+  $$("[data-enf]").forEach((card) => (card.querySelector("[data-env]").onclick = async () => {
+    const texto = card.querySelector("[data-txt]").value.trim(); if (!texto) return;
+    try { const r = await api({ acao: "responder", paciente_id: card.dataset.enf, texto }, URL_K); card.querySelector("[data-res]").textContent = r.erro ? "WhatsApp recusou: " + r.erro : ""; if (!r.erro) { card.querySelector("[data-env]").textContent = "Enviado ✓"; card.querySelector("[data-env]").disabled = true; } }
+    catch (e) { card.querySelector("[data-res]").textContent = e.message; }
+  }));
+}
+
+// ---------- PARCEIROS ----------
+const AREAS_P = { psicologia: "Psicologia", nutricao: "Nutrição", exercicio: "Educação física" };
+const MODAL_P = { beneficio_corporativo: "Benefício corporativo", contratacao_direta: "Contratação direta", plano_saude: "Plano de saúde", rede_propria: "Rede própria" };
+const SIT_P = { em_negociacao: "Em negociação", ativo: "Ativo", inativo: "Inativo" };
+async function renderParceiros() {
+  const el = $("#parCorpo"); const d = await api({ acao: "par_listar" }, URL_M).catch((e) => ({ erro: e.message }));
+  if (d.erro) { el.innerHTML = `<p class="erro">${esc(d.erro)}</p>`; return; }
+  const adm = posso("equipe", "administrar");
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Parceiros para quando a jornada exige atendimento profissional de psicologia, nutrição ou educação física. Benefício corporativo (Wellhub, TotalPass) só vale para quem já tem pela empresa.</p>
+    <table class="lista"><tr><th>Parceiro</th><th>Áreas</th><th>Modalidade</th><th>Situação</th><th>Como encaminhar</th></tr>${(d.parceiros || []).map((p) => `<tr data-par="${p.id}" style="${adm ? "" : "cursor:default"}"><td><b>${esc(p.nome)}</b>${p.url ? ` <a href="${esc(p.url)}" target="_blank" rel="noopener">site</a>` : ""}<div class="muted">${esc(p.observacoes || "")}</div></td><td>${p.areas.map((a) => AREAS_P[a]).join(", ")}</td><td>${MODAL_P[p.modalidade]}</td><td><span class="chip ${p.situacao === "ativo" ? "" : "a"}">${SIT_P[p.situacao]}</span></td><td>${esc(p.como_encaminhar || "")}</td></tr>`).join("")}</table>
+    ${adm ? '<button class="btn" id="parNovo" style="margin-top:8px">Novo parceiro</button>' : ""}</div><div id="parForm"></div>`;
+  if (!adm) return;
+  const form = (p) => { $("#parForm").innerHTML = `<div class="card" style="margin-top:12px"><h2 style="margin-top:0">${p ? esc(p.nome) : "Novo parceiro"}</h2>
+      <input id="pfNome" placeholder="Nome" value="${esc(p?.nome || "")}" style="width:100%">
+      <div style="margin:6px 0">${Object.entries(AREAS_P).map(([k, v]) => `<label style="margin-right:12px"><input type="checkbox" data-area="${k}" ${p?.areas?.includes(k) ? "checked" : ""}> ${v}</label>`).join("")}</div>
+      <div class="row2"><select id="pfMod">${Object.entries(MODAL_P).map(([k, v]) => `<option value="${k}" ${p?.modalidade === k ? "selected" : ""}>${v}</option>`).join("")}</select><select id="pfSit">${Object.entries(SIT_P).map(([k, v]) => `<option value="${k}" ${p?.situacao === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+      <input id="pfComo" placeholder="Como encaminhar" value="${esc(p?.como_encaminhar || "")}" style="width:100%;margin-top:6px"><input id="pfUrl" placeholder="Site" value="${esc(p?.url || "")}" style="width:100%;margin-top:6px">
+      <input id="pfObs" placeholder="Observações" value="${esc(p?.observacoes || "")}" style="width:100%;margin-top:6px"><button class="btn w" id="pfSalvar">Salvar</button><div class="erro" id="pfRes"></div></div>`;
+    $("#pfSalvar").onclick = async () => { try { await api({ acao: "par_salvar", id: p?.id, nome: $("#pfNome").value, areas: $$("[data-area]").filter((x) => x.checked).map((x) => x.dataset.area), modalidade: $("#pfMod").value, situacao: $("#pfSit").value, como_encaminhar: $("#pfComo").value || null, url: $("#pfUrl").value || null, observacoes: $("#pfObs").value || null }, URL_M); renderParceiros(); } catch (e) { $("#pfRes").textContent = e.message; } }; };
+  $("#parNovo").onclick = () => form(null);
+  $$("[data-par]").forEach((tr) => (tr.onclick = () => form((d.parceiros || []).find((x) => x.id === tr.dataset.par))));
+}
+
+// ---------- ENCAMINHAMENTOS (ficha) ----------
+async function renderEncaminhamentos(alvo, c) {
+  const d = await api({ acao: "enc_listar", paciente_id: c.id }, URL_M), ben = d.beneficios || {};
+  const SIT_E = { proposto: "Proposto (aguardando paciente)", aceito: "Aceito", recusado: "Recusado pelo paciente", em_atendimento: "Em atendimento", concluido: "Concluído", cancelado: "Cancelado" };
+  const sel = (k) => `<select data-ben="${k}"><option value="" ${ben[k] == null ? "selected" : ""}>não informado</option><option value="true" ${ben[k] === true ? "selected" : ""}>sim</option><option value="false" ${ben[k] === false ? "selected" : ""}>não</option></select>`;
+  alvo.innerHTML = `<div class="duas"><div class="card"><h2 style="margin-top:0">Encaminhar a profissional parceiro</h2>
+      <p class="refs">Para quando a jornada exige atendimento profissional (cardápio individual, treino periodizado, psicoterapia). Ao enviar, o paciente recebe a proposta no WhatsApp e só com o aceite dele os dados são compartilhados (consentimento registrado).</p>
+      <div class="row2"><select id="enArea">${Object.entries(AREAS_P).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><select id="enPar"><option value="">Parceiro a definir</option>${(d.parceiros || []).map((p) => `<option value="${p.id}" data-areas="${p.areas.join(",")}">${esc(p.nome)}${p.situacao !== "ativo" ? " (em negociação)" : ""}</option>`).join("")}</select></div>
+      <textarea id="enMot" rows="3" style="width:100%;margin-top:6px" placeholder="Motivo clínico do encaminhamento (vai para o parceiro, só o necessário)"></textarea>
+      <label style="display:block;margin:6px 0"><input type="checkbox" id="enEnv" checked> Enviar a proposta ao paciente pelo WhatsApp agora</label>
+      <button class="btn w" id="enCriar">Criar encaminhamento</button><div class="erro" id="enRes"></div></div>
+    <div class="card"><h2 style="margin-top:0">Benefícios do paciente</h2><p class="refs">Quem já tem benefício usa o que já paga.</p>
+      <table class="lista"><tr style="cursor:default"><td>Wellhub</td><td>${sel("wellhub")}</td></tr><tr style="cursor:default"><td>TotalPass</td><td>${sel("totalpass")}</td></tr><tr style="cursor:default"><td>Plano de saúde com terapia</td><td>${sel("plano_terapia")}</td></tr><tr style="cursor:default"><td>Plano de saúde com nutricionista</td><td>${sel("plano_nutricao")}</td></tr></table>
+      <input id="benOutro" placeholder="Outro benefício" value="${esc(ben.outro || "")}" style="width:100%;margin-top:6px"><button class="btn sec w" id="benSalvar">Salvar benefícios</button><div id="benRes" class="muted"></div></div></div>
+    <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Histórico</h2>${(d.encaminhamentos || []).map((e) => `<div class="flag" data-enc="${e.id}" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${AREAS_P[e.area]}</b>${e.parceiros?.nome ? " · " + esc(e.parceiros.nome) : ""} <span class="muted">${dataBR(e.created_at)}${e.criador?.nome ? " · " + esc(e.criador.nome) : ""}</span></div>
+        <select data-st>${Object.entries(SIT_E).map(([k, v]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
+        <div>${esc(e.motivo)}</div><textarea data-ret rows="2" style="width:100%;margin-top:6px" placeholder="Retorno do parceiro (resumo para o prontuário)">${esc(e.retorno || "")}</textarea><button class="btn sec sm" data-salv>Salvar</button></div>`).join("") || '<div class="vazio">Nenhum encaminhamento.</div>'}</div>`;
+  $("#enCriar").onclick = async () => { try { const r = await api({ acao: "enc_criar", paciente_id: c.id, area: $("#enArea").value, parceiro_id: $("#enPar").value || null, motivo: $("#enMot").value, enviar: $("#enEnv").checked }, URL_M); if (r.aviso) alert(r.aviso); if (r.erro_envio) alert("WhatsApp recusou: " + r.erro_envio); renderEncaminhamentos(alvo, c); } catch (e) { $("#enRes").textContent = e.message; } };
+  $("#benSalvar").onclick = async () => { const v = (k) => { const x = alvo.querySelector(`[data-ben="${k}"]`).value; return x === "" ? null : x === "true"; };
+    try { await api({ acao: "benef_salvar", paciente_id: c.id, wellhub: v("wellhub"), totalpass: v("totalpass"), plano_terapia: v("plano_terapia"), plano_nutricao: v("plano_nutricao"), outro: $("#benOutro").value || null }, URL_M); $("#benRes").textContent = "Salvo."; } catch (e) { $("#benRes").textContent = e.message; } };
+  $$("[data-enc]").forEach((div) => (div.querySelector("[data-salv]").onclick = async () => { try { await api({ acao: "enc_atualizar", id: div.dataset.enc, status: div.querySelector("[data-st]").value, retorno: div.querySelector("[data-ret]").value }, URL_M); renderEncaminhamentos(alvo, c); } catch (e) { alert(e.message); } }));
+}
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -1403,7 +1537,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button> <button class="btn sm" id="fAgendar">Teleconsulta</button>${posso("equipe", "administrar") && !(c.teste && String(c.wa_id).startsWith("55000")) ? ` <button class="btn sec sm" id="fTeste">${c.teste ? "Não é teste" : "Marcar como teste"}</button>` : ""}</span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="plano">Plano de cuidado</button><button data-a="contatos">Contatos automáticos</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="plano">Plano de cuidado</button><button data-a="contatos">Contatos automáticos</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="encaminhamentos">Encaminhamentos</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -1445,6 +1579,8 @@ async function abrirFicha(pid) {
       $("#fConv").scrollTop = 1e6;
       if (dentro) montarPicker($("#fPick"), $("#fTxt"), c);
       if ($("#fEnv")) $("#fEnv").onclick = async () => { try { await api({ acao: "responder", paciente_id: c.id, texto: $("#fTxt").value }, URL_K); abrirFicha(pid); } catch (e) { $("#fEnvRes").textContent = e.message; } };
+    } else if (fichaAba === "encaminhamentos") {
+      await renderEncaminhamentos(alvo, c);
     } else if (fichaAba === "tarefas") {
       const l = tarefas.filter((t) => t.paciente_id === c.id).sort(ordTarefa);
       alvo.innerHTML = l.length ? tabelaTarefas(l) : '<div class="vazio card">Sem tarefas abertas ou recentes.</div>';

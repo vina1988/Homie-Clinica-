@@ -8,6 +8,7 @@ import * as wa from "../_shared/whatsapp.ts";
 import { lembretesDevidos, quandoExtenso } from "../_shared/agenda.ts";
 import { configAgenda, emailConsulta, linkSala, identProf } from "../_shared/teleconsulta.ts";
 import { decidir, ordenar, dataLocal, diaSemanaLocal, semanaISO, diaDeTratamento, noDia, plato, type Regra, type Config, type Devido } from "../_shared/regua.ts";
+import { rodadaRecorrente } from "../_shared/rastreio.ts";
 
 const TEMPLATES: Record<string, { nome: string; texto: string }> = {
   checkin_semanal: { nome: "checkin_semanal", texto: "Oi! Hora do seu check-in semanal (1 minuto). Vamos?" },
@@ -152,6 +153,7 @@ async function regua(s: any, cfg: Config, rel: Record<string, number>) {
   for (const p of (pacs ?? []).filter((x: { etapa: string }) => ativos.includes(x.etapa))) {
     const d = diaDeTratamento(p.data_inicio_tratamento, agora);
     for (const r of porGatilho("semana_tratamento")) { const dias = Number(par(r, p.id).dias); if (noDia(d, dias)) add(r, p.id, `d${dias}`); }
+    for (const r of porGatilho("rastreio_periodico")) { const q = par(r, p.id); const k = d === null ? null : rodadaRecorrente(d, Number(q.inicio ?? 7), Number(q.a_cada ?? 28)); if (k !== null) add(r, p.id, `rastreio:${k}`); }
     if (porGatilho("plato_peso").length) {
       const { data: pesos } = await s.from("medidas").select("valor, medido_em").eq("paciente_id", p.id).eq("tipo", "peso").gte("medido_em", new Date(+agora - 35 * 86400000).toISOString()).order("medido_em");
       for (const r of porGatilho("plato_peso")) { const q = par(r, p.id); if (plato(pesos ?? [], agora, Number(q.semanas ?? 4), Number(q.variacao_pct ?? 0.5))) add(r, p.id, `plato:${semanaISO(agora)}`); }

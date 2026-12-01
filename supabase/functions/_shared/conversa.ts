@@ -14,6 +14,8 @@ import { emailValido } from "./email.ts";
 import { emailConsulta } from "./teleconsulta.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { proporSaida, avisoEmRevisao } from "./ia_saida.ts";
+import { carregarAgente, responderAgente } from "./agentes.ts";
+import { avaliarRastreio } from "./rastreio.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
@@ -164,6 +166,27 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const msg = "Obrigado por confiar isso a nós. É importante e uma pessoa da equipe vai conversar com você por aqui ainda hoje. Se em algum momento sentir que não está seguro(a), ligue 188 (CVV, 24 h, gratuito) ou 192.";
       return enviar(wa.texto(waId, msg), msg);
     }
+  }
+
+  // Resposta à proposta de encaminhamento a parceiro (aceite registra o consentimento de compartilhamento)
+  if (idInterativo?.startsWith("enc:")) {
+    const [, op, encId] = idInterativo.split(":");
+    const { data: enc } = await s.from("encaminhamentos").select("id, area, status, paciente_id, parceiros(nome)").eq("id", encId).maybeSingle();
+    if (!enc || enc.paciente_id !== pac.id) return;
+    if (enc.status !== "proposto") { const t = "Essa proposta já foi respondida. Se quiser mudar, responda \"equipe\"."; return enviar(wa.texto(waId, t), t); }
+    const AREA_TAREFA: Record<string, string> = { psicologia: "psicologia", nutricao: "nutricao", exercicio: "educacao_fisica" };
+    if (op === "s") {
+      const { data: cons } = await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "compartilhamento_parceiro", versao_termo: TERMO_VERSAO, aceito: true, canal: "whatsapp", evidencia: { wa_message_id: m.id, encaminhamento_id: enc.id } }).select("id").single();
+      await s.from("encaminhamentos").update({ status: "aceito", consentimento_id: cons?.id ?? null, updated_at: new Date().toISOString() }).eq("id", enc.id);
+      // deno-lint-ignore no-explicit-any
+      const parceiro = (enc as any).parceiros?.nome;
+      await criarTarefa({ tipo: AREA_TAREFA[enc.area] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(48), descricao: `Paciente aceitou encaminhamento (${enc.area}${parceiro ? `, ${parceiro}` : ""}). Concluir com o parceiro e registrar o retorno na ficha.` });
+      const t = "Combinado! A equipe vai organizar o encaminhamento e te passa os próximos passos por aqui.";
+      return enviar(wa.texto(waId, t), t);
+    }
+    await s.from("encaminhamentos").update({ status: "recusado", updated_at: new Date().toISOString() }).eq("id", enc.id);
+    const t = "Tudo bem, respeitamos sua decisão. Se mudar de ideia ou quiser conversar sobre isso, é só responder \"equipe\".";
+    return enviar(wa.texto(waId, t), t);
   }
 
   // 2) Modo humano: a equipe conduz pelo console
@@ -475,6 +498,20 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return fecharTriagem(reg.msg, exames);
     }
 
+    if (qid === "rastreio_bem_estar") {
+      const ra = avaliarRastreio(respostas);
+      await s.from("respostas_questionario").update({ escores: ra.escores }).eq("id", respostaId);
+      for (const a of ra.acoes) {
+        const { data: ja } = await s.from("tarefas").select("id, descricao").eq("paciente_id", pac.id).eq("tipo", a.tipo).in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+        if (ja) await s.from("tarefas").update({ descricao: `${ja.descricao}\n+ ${a.descricao}`.slice(0, 2000) }).eq("id", ja.id);
+        else await criarTarefa({ tipo: a.tipo, dominio: a.tipo === "saude_mental" ? "mental" : a.tipo === "educacao_fisica" ? "fisico" : "medico", prioridade: a.prioridade, sla_ate: horasDepois(a.horas), descricao: a.descricao });
+      }
+      await setEstado("acompanhamento", {});
+      const t = ra.acoes.some((a) => a.tipo === "saude_mental")
+        ? "Obrigado por responder com sinceridade. Alguém da equipe vai conversar com você por aqui nos próximos dias. Se em algum momento não se sentir seguro(a), ligue 188 (CVV, 24 h) ou 192."
+        : "Obrigado! Suas respostas ajudam a equipe a cuidar de você. Continue contando como está nos check-ins.";
+      return enviar(wa.texto(waId, t), t);
+    }
     if (qid === "reavaliacao_trimestral") {
       const phq2 = ((respostas.phq9 as number[]) ?? []).slice(0, 2).reduce((a, b) => a + (Number(b) || 0), 0);
       const sat = Number(respostas.satisfacao_0_10 ?? 10);
@@ -549,6 +586,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   async function textoLivreForaDeQuestionario() {
     if (/^(check-?in|checkin)$/i.test(textoLivre) || idInterativo === "checkin") return iniciarQuestionario("seguimento_semanal");
   if (idInterativo === "reav") return iniciarQuestionario("reavaliacao_trimestral");
+  if (idInterativo === "rastreio") return iniciarQuestionario("rastreio_bem_estar");
+
     if (/presencial/i.test(textoLivre)) {
       await criarTarefa({ tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Paciente pediu atendimento presencial (Lei 14.510/2022, art. 26-A, III): "${textoLivre.slice(0, 200)}"` });
       return enviar(wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");
@@ -602,6 +641,33 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const c = await classificar(textoLivre, resumo, faqParaIA(faqs));
     await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: "classificar_intencao", modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: c });
 
+    // Orquestrador: dúvida de hábito vai para o agente do pilar (só conteúdo aprovado; resposta sempre pela trava)
+    if (c.intencao === "duvida_habito") {
+      const pilar = c.pilar || "alimentacao";
+      const TAREFA_PILAR: Record<string, string> = { alimentacao: "nutricao", movimento: "educacao_fisica", bem_estar: "psicologia", sono: "escalonamento_conversa" };
+      const ag = await carregarAgente(s, pilar);
+      if (ag && ag.status !== "desligado") {
+        const r = await responderAgente(s, ag, textoLivre);
+        await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: `agente_${ag.id}`, modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: { ...r, versao: ag.versao } });
+        if (r.precisa_profissional) await criarTarefa({ tipo: TAREFA_PILAR[pilar] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(48), descricao: `${ag.nome}: paciente precisa de plano individual (${r.motivo ?? "pedido do paciente"}). Avaliar encaminhamento a profissional parceiro. Mensagem: "${textoLivre.slice(0, 200)}"` });
+        if (!r.fora_escopo && r.resposta) {
+          const p = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: ag.id, versao_agente: ag.versao, categoria: ag.categoria_saida, entrada: textoLivre, proposta: r.resposta, modelo: MODELO });
+          if (p.modo === "direto") return enviar(wa.botoes(waId, r.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), r.resposta, "ia");
+          const aviso = avisoEmRevisao(p.prazo);
+          return enviar(wa.texto(waId, aviso), aviso);
+        }
+        if (r.precisa_profissional) {
+          const t = "Para isso o ideal é um plano feito sob medida por um profissional. Pedi para a equipe ver com você o encaminhamento. Enquanto isso, se tiver outra dúvida, pode mandar por aqui.";
+          return enviar(wa.texto(waId, t), t);
+        }
+      }
+      // Sem agente ativo para o pilar, ou fora do escopo do agente: vai para a equipe
+      const { data: jaPilar } = await s.from("tarefas").select("id, descricao").eq("paciente_id", pac.id).eq("tipo", TAREFA_PILAR[pilar] ?? "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+      if (jaPilar) await s.from("tarefas").update({ descricao: `${jaPilar.descricao}\n+ ${c.resumo_para_equipe}`.slice(0, 2000) }).eq("id", jaPilar.id);
+      else await criarTarefa({ tipo: TAREFA_PILAR[pilar] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Dúvida de ${pilar}: ${c.resumo_para_equipe}` });
+      const t = "Boa pergunta! Passei para a equipe, que responde por aqui (atendimento das 8h às 20h).";
+      return enviar(wa.texto(waId, t), t);
+    }
     if (c.intencao === "duvida_servico" && c.resposta) {
       const r = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "atendimento", categoria: "resposta_servico", entrada: textoLivre, proposta: c.resposta, modelo: MODELO });
       if (r.modo === "direto") return enviar(wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");

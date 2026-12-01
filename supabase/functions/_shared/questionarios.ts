@@ -1,3 +1,4 @@
+import { RASTREIO_BEM_ESTAR } from "./rastreio.ts";
 /**
  * Questionários conversacionais (WhatsApp). Ordem e condições determinísticas;
  * o LLM só ajuda a interpretar respostas livres (ex.: "1,72" ou "uns 98 quilos").
@@ -225,6 +226,7 @@ export const REAVALIACAO_TRIMESTRAL: Questionario = {
 };
 
 export const QUESTIONARIOS: Record<string, Questionario> = {
+  [RASTREIO_BEM_ESTAR.id]: RASTREIO_BEM_ESTAR,
   [REAVALIACAO_TRIMESTRAL.id]: REAVALIACAO_TRIMESTRAL,
   [TRIAGEM_INICIAL.id]: TRIAGEM_INICIAL,
   [SEGUIMENTO_SEMANAL.id]: SEGUIMENTO_SEMANAL,

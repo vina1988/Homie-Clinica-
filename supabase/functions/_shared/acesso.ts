@@ -83,6 +83,14 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
     ultimo: ["seguimento", "ver"], rascunho: ["seguimento", "editar"], personalizar: ["seguimento", "editar"], salvar: ["seguimento", "editar"],
     publicar: ["seguimento", "decidir"], revogar: ["seguimento", "decidir"], conteudos: ["protocolo", "ver"], conteudo_status: ["protocolo", "administrar"],
   },
+  // Modelo híbrido: biblioteca, agentes, parceiros, encaminhamentos, copiloto da enfermagem e indicadores
+  modelo: {
+    bib_listar: ["conversa", "ver"], bib_salvar: ["protocolo", "editar"], bib_aprovar: ["protocolo", "administrar"], bib_arquivar: ["protocolo", "administrar"],
+    ag_listar: ["protocolo", "ver"], ag_salvar: ["protocolo", "administrar"],
+    par_listar: ["fila", "ver"], par_salvar: ["equipe", "administrar"],
+    enc_listar: ["ficha", "ver"], enc_criar: ["ficha", "editar"], enc_atualizar: ["ficha", "editar"], benef_salvar: ["ficha", "editar"],
+    enf_fila: ["fila", "ver"], indicadores_modelo: ["indicadores", "ver"],
+  },
   // Função "prototipo": ficha e decisão inicial servem ao console de produção; o simulador só para quem administra a equipe
   agenda: {
     listar: ["fila", "ver"], disponibilidade: ["fila", "ver"], disponibilidade_salvar: ["fila", "editar"], bloqueio_salvar: ["fila", "editar"], bloqueio_remover: ["fila", "editar"],

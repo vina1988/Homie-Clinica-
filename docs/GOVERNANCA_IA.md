@@ -20,3 +20,15 @@ Base: Res. CFM 2.454/2026 (em vigor desde 26/08/2026). Desenho completo no docum
 - Categorias "nunca libera" (conduta médica, risco emocional ou alimentar) não aceitam envio direto nem por erro de configuração (restrição no banco e no código).
 - Mudar o texto de instrução de um agente = subir a versão em `VERSOES_AGENTE`. A versão fica gravada em cada saída.
 - Destravar uma categoria exige o critério da política atingido e aprovação da Comissão de IA e Telemedicina, registrada em ata.
+
+## Etapas 2 e 3
+
+| Peça | Onde | O que faz |
+| --- | --- | --- |
+| Biblioteca versionada | Tabela `biblioteca`; Console → Validação de IA → Biblioteca | Conteúdo por pilar. Editar cria versão em rascunho; só médico aprova; uma versão aprovada por chave. Os agentes usam só a aprovada |
+| Registro de agentes | Tabelas `agentes` e `agentes_versoes`; aba Agentes | Instruções versionadas (histórico preservado), situação ativo/piloto/desligado; só o diretor técnico altera |
+| Orquestrador e assistente de alimentação | `_shared/conversa.ts` (intenção `duvida_habito`) e `_shared/agentes.ts` | Dúvida de hábito vai ao agente do pilar; ele só responde com conteúdo aprovado e citado, e a resposta passa pela trava (`orientacao_habito`). Pedido de plano individual vira tarefa de encaminhamento. Sem agente ou fora do escopo: equipe |
+| Rastreio de bem-estar | `_shared/rastreio.ts`; regra `rastreio_bem_estar` da régua (rascunho até aprovação) | A cada 4 semanas: PHQ-2, GAD-2, comportamento alimentar (adaptado, não validado), prontidão para exercício. Resultado alterado vira tarefa para humano |
+| Parceiros e encaminhamentos | Função `modelo`; Console → Parceiros; Ficha → Encaminhamentos | Proposta ao paciente pelo WhatsApp com aceite e consentimento de compartilhamento (`compartilhamento_parceiro`); retorno do parceiro registrado; benefícios do paciente (Wellhub, TotalPass, plano) |
+| Copiloto da enfermagem | View `v_enfermagem_fila`; Console → Meu dia (enfermagem) | Fila por risco com motivos e rascunho de mensagem montados a partir dos dados, sem IA generativa |
+| Indicadores do modelo | Aba Indicadores do modelo | Indicador-guia (perda ≥ 5% em 24 semanas, sem evento grave, ativo), aprovação da IA sem edição, tempo de validação, recusas de IA, sinais de cuidado |
