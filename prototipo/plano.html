@@ -22,18 +22,32 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
 .band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1100px;margin:0 auto}
-header{background:var(--leaf);color:#fff;padding-top:clamp(20px,4vw,44px);padding-bottom:clamp(24px,4vw,48px)}
-.hgrid{display:grid;gap:18px;align-items:center}
-@media(min-width:760px){.hgrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
-.marca{font-weight:700;opacity:.9;font-size:15px}
-h1{font-size:clamp(32px,6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 10px;font-weight:800}
-.sub{opacity:.92;margin:0;max-width:34em}
-.assina{margin-top:12px;font-size:14px;opacity:.85}
-.roda{position:relative;width:min(100%,320px);aspect-ratio:1;margin:0 auto}
-.roda svg{position:absolute;inset:0;width:100%;height:100%}
-.legenda{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;font-size:13px;margin-top:6px;opacity:.95}
-.legenda span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
-main{padding-top:22px;padding-bottom:40px}
+header{position:relative;background:linear-gradient(160deg,#0b6b37 0%,#0e7a3e 55%,#12924b 100%);color:#fff;padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:110px;overflow:hidden}
+.colinas{position:absolute;left:0;right:0;bottom:0;width:100%;height:120px;pointer-events:none}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:clamp(14px,3vw,28px)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;letter-spacing:-.01em}
+.logo i{width:30px;height:30px;border-radius:10px;background:#fff;color:#0e7a3e;display:grid;place-items:center;font-style:normal;font-size:17px}
+.chip{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:5px 12px;font-size:13px;white-space:nowrap}
+.hgrid{position:relative;display:grid;gap:clamp(16px,3vw,36px);align-items:center}
+@media(min-width:820px){.hgrid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}}
+.ola{font-size:17px;opacity:.92;font-weight:500}
+h1{font-size:clamp(34px,6.4vw,54px);line-height:1.02;letter-spacing:-.025em;margin:2px 0 12px;font-weight:800;text-wrap:balance}
+.sub{margin:0 0 16px;max-width:36em;font-size:17px;line-height:1.5;opacity:.95}
+.move{display:flex;gap:12px;align-items:flex-start;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.24);border-radius:16px;padding:12px 14px;max-width:34em}
+.move .aspas{flex:none;width:34px;height:34px;border-radius:50%;background:var(--tan);display:grid;place-items:center;font-size:22px;font-weight:800;line-height:1;color:#1a1a1a}
+.move small{display:block;opacity:.85;font-size:13px}.move b{font-size:18px;line-height:1.3}
+.assina{display:flex;align-items:center;gap:10px;margin-top:16px;font-size:14px;opacity:.95}
+.assina .av{width:34px;height:34px;border-radius:50%;background:#fff;color:#0e7a3e;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+.roda{position:relative;width:min(100%,420px);aspect-ratio:404/300;margin:0 auto}
+@media(max-width:819px){.roda{width:100%;max-width:380px}}
+.roda svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.resumo{position:relative;z-index:2;margin-top:-82px;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.rs{background:var(--card);color:var(--ink);border-radius:18px;padding:14px 16px;box-shadow:0 10px 30px rgba(8,60,32,.16);border:1px solid var(--line)}
+.rs span{font-size:13px;color:var(--mut);font-weight:600}
+.rs b{display:block;font-size:clamp(22px,3.2vw,28px);line-height:1.1;font-weight:800;color:var(--leaf);margin:3px 0 2px}
+.rs p{margin:0;font-size:13px;color:var(--mut);line-height:1.35}
+.rs.acento b{color:var(--tan)}
+main{padding-top:18px;padding-bottom:40px}
 .abertura{background:var(--leaf2);border-radius:18px;padding:18px 20px;margin-bottom:18px}
 .abertura .quote{font-size:19px;font-weight:700;margin-top:6px}
 .metas{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:18px}
@@ -92,6 +106,7 @@ footer{border-top:1px solid var(--line);padding-top:18px;padding-bottom:calc(28p
 const FN = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/plano";
 const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const iniciais = (nome) => { const p = String(nome || "").split("·")[0].replace(/^(Dr|Dra)\.?\s+/i, "").trim().split(/\s+/).filter(Boolean); return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "H"; };
 const PILARES = [
   { id: "alimentacao", nome: "Alimentação", cor: "#16a34a" }, { id: "atividade", nome: "Movimento", cor: "#ea580c" }, { id: "sono", nome: "Sono", cor: "#4f46e5" },
   { id: "mente", nome: "Mente", cor: "#db2777" }, { id: "substancias", nome: "Álcool e cigarro", cor: "#64748b" }, { id: "relacoes", nome: "Rede de apoio", cor: "#0891b2" },
@@ -102,20 +117,24 @@ let dados = null, token = /^[a-f0-9]{48}$/.test(hash) ? hash : null;
 
 function ytThumb(url) { const m = String(url).match(/[?&]v=([\w-]{11})/) || String(url).match(/youtu\.be\/([\w-]{11})/); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; }
 
-function roda(secoes, pct) {
-  const ids = new Set(secoes.map((s) => s.id)); const n = PILARES.length, R = 100, r = 62, cx = 110, cy = 110;
+function roda(secoes, feitos, total) {
+  const ids = new Set(secoes.map((s) => s.id)); const n = PILARES.length, cx = 150, cy = 150, R = 104, r = 70;
+  const P = (rr, a) => [cx + rr * Math.cos(a), cy + rr * Math.sin(a)];
   const arcos = PILARES.map((p, i) => {
-    const a0 = (i / n) * 2 * Math.PI - Math.PI / 2 + 0.03, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2 - 0.03;
-    const P = (rr, a) => `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`;
-    const on = ids.has(p.id);
-    return `<path d="M${P(R, a0)} A${R},${R} 0 0 1 ${P(R, a1)} L${P(r, a1)} A${r},${r} 0 0 0 ${P(r, a0)} Z" fill="${on ? p.cor : "rgba(255,255,255,.18)"}" stroke="#0e7a3e" stroke-width="2"/>`;
+    const a0 = (i / n) * 2 * Math.PI - Math.PI / 2 + 0.035, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2 - 0.035, am = (a0 + a1) / 2;
+    const on = ids.has(p.id), f = (q) => q.map((v) => v.toFixed(1)).join(",");
+    const [lx, ly] = P(R + 22, am), anc = Math.abs(lx - cx) < 12 ? "middle" : lx > cx ? "start" : "end";
+    return `<path d="M${f(P(R, a0))} A${R},${R} 0 0 1 ${f(P(R, a1))} L${f(P(r, a1))} A${r},${r} 0 0 0 ${f(P(r, a0))} Z" fill="${on ? p.cor : "rgba(255,255,255,.14)"}" stroke="rgba(255,255,255,.9)" stroke-width="${on ? 0 : 1}" stroke-dasharray="${on ? "" : "3 4"}"/>
+      <text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="${anc}" fill="#fff" font-size="12.5" font-weight="${on ? 700 : 500}" opacity="${on ? 1 : .6}">${p.nome}</text>`;
   }).join("");
-  const C = 2 * Math.PI * 48, off = C * (1 - pct);
-  return `<svg viewBox="0 0 220 220" role="img" aria-label="Pilares do seu plano e progresso dos compromissos">${arcos}
-    <circle cx="110" cy="110" r="48" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="9"/>
-    <circle cx="110" cy="110" r="48" fill="none" stroke="#ff7a1a" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 110 110)" id="anel"/>
-    <text x="110" y="108" text-anchor="middle" fill="#fff" font-size="26" font-weight="800" id="pctTxt">${Math.round(pct * 100)}%</text>
-    <text x="110" y="128" text-anchor="middle" fill="#fff" font-size="11" opacity=".9">da semana</text></svg>`;
+  const C = 2 * Math.PI * 54, pct = total ? feitos / total : 0;
+  return `<svg viewBox="-52 0 404 300" role="img" aria-label="Pilares do seu plano e compromissos cumpridos">
+    <circle cx="150" cy="150" r="${R + 8}" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="1"/>${arcos}
+    <circle cx="150" cy="150" r="62" fill="rgba(4,40,20,.35)"/>
+    <circle cx="150" cy="150" r="54" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="8"/>
+    <circle cx="150" cy="150" r="54" fill="none" stroke="#ff7a1a" stroke-width="8" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - pct)).toFixed(1)}" transform="rotate(-90 150 150)" id="anel"/>
+    <text x="150" y="150" text-anchor="middle" fill="#fff" font-size="30" font-weight="800" id="pctTxt">${feitos}/${total}</text>
+    <text x="150" y="170" text-anchor="middle" fill="#fff" font-size="11.5" opacity=".9">compromissos</text></svg>`;
 }
 
 function secHTML(s) {
@@ -143,16 +162,24 @@ function render() {
   const incl = PILARES.filter((p) => secs.some((s) => s.id === p.id));
   const estrat = (P.estrategias || []).length ? `<section class="sec larga" id="s-estrategias" style="--c:#2563eb"><h2><span class="ico">↻</span>Suas estratégias</h2><ul class="lista estr">${P.estrategias.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>${(P.obstaculos || []).length ? `<p style="margin-top:12px"><b>Se aparecer um obstáculo</b></p><ul class="lista">${P.obstaculos.map((o) => `<li><b>${esc(o.obstaculo)}:</b> ${esc(o.plano)}</li>`).join("")}</ul>` : ""}</section>` : "";
   document.getElementById("app").innerHTML = `${d._preview ? '<div class="prev">Pré-visualização para a equipe: o paciente ainda não vê esta versão.</div>' : ""}
-  <header class="band"><div class="wrap hgrid">
-    <div><div class="marca">${esc(d.clinica?.nome || "Homie")} · plano de cuidado</div>
-      <h1>${d.primeiro_nome ? `Plano de ${esc(d.primeiro_nome)}` : "Seu plano de cuidado"}</h1>
-      <p class="sub">${esc(P.abertura || ab?.conteudo?.intro || "")}</p>
-      <div class="assina">${d.profissional ? `Feito por ${esc(d.profissional)} e equipe` : "Feito pela equipe"}${d.publicado_em ? ` · ${new Date(d.publicado_em).toLocaleDateString("pt-BR")}` : ""}${d.versao ? ` · versão ${esc(d.versao)}` : ""}</div></div>
-    <div><div class="roda" id="roda">${roda(secs, pct)}</div><div class="legenda">${incl.map((p) => `<span style="--c:${p.cor}">${p.nome}</span>`).join("")}</div></div>
-  </div></header>
+  <header class="band">
+    <svg class="colinas" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,70 C200,30 380,95 600,60 C820,25 1000,85 1200,50 L1200,120 L0,120 Z" fill="rgba(255,255,255,.07)"/>
+      <path d="M0,95 C240,60 420,110 650,85 C860,62 1020,105 1200,80 L1200,120 L0,120 Z" fill="rgba(255,255,255,.09)"/>
+    </svg>
+    <div class="wrap topo"><div class="logo"><i>h</i>${esc(d.clinica?.nome || "Homie")}</div><span class="chip">Plano de cuidado${d.versao ? ` · v${esc(d.versao)}` : ""}${d.publicado_em ? ` · ${new Date(d.publicado_em).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" })}` : ""}</span></div>
+    <div class="wrap hgrid">
+      <div>${d.primeiro_nome ? `<div class="ola">Olá, ${esc(d.primeiro_nome)}</div>` : ""}
+        <h1>Seu plano para chegar lá</h1>
+        <p class="sub">${esc(P.abertura || ab?.conteudo?.intro || "")}</p>
+        ${ab?.conteudo?.destaque ? `<div class="move"><span class="aspas">“</span><div><small>O que te move</small><b>${esc(String(ab.conteudo.destaque).replace(/^O que te move:\s*/, "").replace(/^[“"]|[”"]$/g, ""))}</b></div></div>` : ""}
+        <div class="assina"><span class="av">${esc(iniciais(d.profissional))}</span><span>${d.profissional ? `Feito por ${esc(String(d.profissional).split("·")[0].trim())} e equipe<br><span style="opacity:.8;white-space:nowrap">${esc(String(d.profissional).split("·")[1]?.trim() || "")}</span>` : "Feito pela equipe multiprofissional"}</span></div></div>
+      <div class="roda" id="roda">${roda(secs, feitos, chk.length)}</div>
+    </div>
+  </header>
   <main class="band"><div class="wrap">
-    ${ab?.conteudo?.destaque ? `<div class="abertura">${esc(ab.conteudo.intro && P.abertura ? ab.conteudo.intro : "")}<div class="quote">${esc(ab.conteudo.destaque)}</div></div>` : ""}
-    ${metas ? `<div class="metas">${metas.conteudo.metas.map((m) => `<div class="meta"><span>${esc(m.rotulo)}</span><b>${esc(m.valor)}</b><p>${esc(m.detalhe || "")}</p></div>`).join("")}</div>` : ""}
+    ${metas ? `<div class="resumo">${metas.conteudo.metas.map((m, i) => `<div class="rs ${i === 0 ? "acento" : ""}"><span>${esc(m.rotulo)}</span><b>${esc(m.valor)}</b><p>${esc(m.detalhe || "")}</p></div>`).join("")}</div>` : ""}
+    <div style="height:14px"></div>
     <nav class="chips" aria-label="Seções">${[...(estrat ? [{ id: "estrategias", titulo: "Estratégias" }] : []), ...resto].map((s) => `<a href="#s-${esc(s.id)}" data-sec="1">${esc(s.titulo)}</a>`).join("")}</nav>
     <div class="grade">${estrat}${resto.map(secHTML).join("")}</div>
   </div></main>
@@ -169,8 +196,8 @@ function atualizaProg() {
   const chk = (dados.secoes || []).find((s) => s.id === "compromissos")?.conteudo?.checklist || [];
   const pct = chk.length ? chk.filter((k) => dados.marcacoes?.[k.id]).length / chk.length : 0;
   const bar = document.getElementById("progBar"); if (bar) bar.style.width = Math.round(pct * 100) + "%";
-  const anel = document.getElementById("anel"); if (anel) { const C = 2 * Math.PI * 48; anel.setAttribute("stroke-dashoffset", (C * (1 - pct)).toFixed(1)); }
-  const t = document.getElementById("pctTxt"); if (t) t.textContent = Math.round(pct * 100) + "%";
+  const anel = document.getElementById("anel"); if (anel) { const C = 2 * Math.PI * 54; anel.setAttribute("stroke-dashoffset", (C * (1 - pct)).toFixed(1)); }
+  const t = document.getElementById("pctTxt"); if (t) t.textContent = `${chk.filter((k) => dados.marcacoes?.[k.id]).length}/${chk.length}`;
 }
 function erro(msg) { document.getElementById("app").innerHTML = `<div class="band wrap aviso"><h1 style="color:var(--leaf)">Ops</h1><p>${esc(msg)}</p><p>No WhatsApp da equipe, digite <b>plano</b> para receber o link de novo.</p></div>`; }
 

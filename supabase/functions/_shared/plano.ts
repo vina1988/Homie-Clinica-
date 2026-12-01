@@ -62,7 +62,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
       destaque: d.objetivo ? `O que te move: “${d.objetivo}”` : "Conte para a gente o que mais te motiva: isso guia o seu plano." } });
 
   const metas: ConteudoSecao["metas"] = [];
-  if (d.peso_kg) metas.push({ rotulo: "Primeira meta de peso", valor: `${pesoMeta(d.peso_kg, 5)} kg`, detalhe: `5% do peso atual em cerca de 3 a 6 meses. O médico ajusta a meta com você (a diretriz brasileira considera 10% ou mais para a maioria).` });
+  if (d.peso_kg) metas.push({ rotulo: "Primeira meta de peso", valor: `${pesoMeta(d.peso_kg, 5)} kg`, detalhe: "5% do peso atual, em 3 a 6 meses. Depois o médico define a próxima meta com você." }); // ABESO R7: considerar ≥ 10% para a maioria; meta seguinte definida na consulta
   metas.push({ rotulo: "Movimento", valor: "150 min/semana", detalhe: "Somando caminhadas e atividades. Chegamos lá aos poucos." });
   metas.push({ rotulo: "Força", valor: "2 a 3 treinos", detalhe: "Por semana. Protege os músculos enquanto você perde gordura." });
   metas.push({ rotulo: "Sono", valor: "7 a 9 horas", detalhe: "Por noite. Dormir bem ajuda a controlar a fome e o humor." });
