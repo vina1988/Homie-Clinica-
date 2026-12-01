@@ -66,7 +66,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const base: Ctx = inicio ? { ...extraCtx, modo } : { modo, msg_final: ctx.msg_final, exames: ctx.exames };
     // Cadastro (após a triagem): só o necessário para identificar e localizar (UF da telemedicina). CPF e número ficam para a receita (LGPD, minimização).
     const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero", "tabagismo"];
-    const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (p!.cep && !p!.numero) : c === "endereco" && modo === "cadastro" ? !p!.cidade : f.includes(c)); };
+    const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (!!p!.cep && !p!.numero) : c === "endereco" ? (!p!.cep || !p!.cidade) : f.includes(c)); };
     const perguntar = async (campo: string, extra = "") => {
       await setEstado("coleta_dados", { ...base, campo });
       const T: Record<string, string> = {
@@ -85,6 +85,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só para emitir sua receita.\n\n");
     }
     const campo = String(ctx.campo ?? ""); const v = textoLivre.trim();
+    // Saída da coleta: o paciente nunca fica preso num loop de perguntas
+    if (/^(cancelar|sair|parar|depois|agora n[aã]o|mais tarde|erro)\b/i.test(v)) {
+      await setEstado(modo === "cadastro" ? "aguardando_medico" : "acompanhamento", {});
+      const t = "Tudo bem, paramos por aqui. Quando quiser continuar, digite *dados*. Se algo deu errado, digite *equipe* que alguém fala com você.";
+      return enviar(wa.texto(waId, t), t);
+    }
     const upd: Record<string, unknown> = {};
     if (campo === "nome") {
       const n = v.replace(/\s+/g, " ").trim();
@@ -149,7 +155,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return;
   }
 
-  if (idInterativo === "humano" || /^(equipe|atendente|humano)$/i.test(textoLivre.trim())) {
+  if (idInterativo === "humano" || (textoLivre.length <= 40 && /\b(equipe|atendente|humano|algu[eé]m da equipe|falar com algu[eé]m|pessoa de verdade)\b/i.test(textoLivre))) {
     await setEstado(conv.estado, ctx, { modo: "humano" });
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: "Paciente pediu para falar com a equipe" });
     return enviar(wa.texto(waId, "Certo! Chamei alguém da equipe, que responde por aqui em breve (horário de atendimento: 8h às 20h)."), "escalonado");
@@ -230,8 +236,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   }
 
   // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço, tabagismo)
-  if (idInterativo === "dados:iniciar" || conv.estado === "coleta_dados") {
-    const r = await coletarDados(idInterativo === "dados:iniciar");
+  if (idInterativo === "dados:iniciar" || conv.estado === "coleta_dados" || /^dados$/i.test(textoLivre.trim())) {
+    const r = await coletarDados(idInterativo === "dados:iniciar" || /^dados$/i.test(textoLivre.trim()));
     if (r !== NAO_TRATADO) return r;
   }
 
