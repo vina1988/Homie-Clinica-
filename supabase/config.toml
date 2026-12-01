@@ -17,3 +17,5 @@ verify_jwt = false
 verify_jwt = false
 [functions.equipe]
 verify_jwt = false
+[functions.plano]
+verify_jwt = false

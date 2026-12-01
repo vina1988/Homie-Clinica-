@@ -60,6 +60,11 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
     if (rx) linhas.push(`Receita: ${rx.status}${rx.assinada_em ? `, válida até ${new Date(new Date(rx.assinada_em).getTime() + rx.validade_dias * 86400000).toLocaleDateString("pt-BR")}` : ""}`);
     for (const p of planos ?? []) linhas.push(`• ${({ nutricional: "Nutrição", fisico: "Atividade física", mental: "Saúde mental", medico: "Médico" } as Record<string, string>)[p.dominio] ?? p.dominio}: ${(p.acoes ?? [])[0] ?? "em definição"}`);
     if (prox?.length) linhas.push("", "*Próximos passos*", ...prox.map((x: { tipo: string; agendado_para: string }) => `• ${x.tipo.replace("_", " ")}: ${dataBR(new Date(x.agendado_para))}`));
+    const { data: pt } = await s.from("planos_terapeuticos").select("token_publico, token_expira_em").eq("paciente_id", pac.id).eq("status", "publicado").maybeSingle();
+    if (pt?.token_publico && (!pt.token_expira_em || new Date(pt.token_expira_em) > new Date())) {
+      linhas.push("", "Seu plano completo, com metas, semana e vídeos, está no botão abaixo.");
+      return enviar(wa.ctaUrl(waId, linhas.join("\n"), "Abrir meu plano", `${Deno.env.get("PLANO_URL_BASE") ?? "https://clinica.healthops.com.br/plano.html"}#${pt.token_publico}`), "meu plano (link)");
+    }
     if (!planos?.length) linhas.push("", "Seu plano completo aparece aqui depois da revisão médica.");
     return enviar(wa.botoes(waId, linhas.join("\n"), VOLTAR), "meu plano");
   }

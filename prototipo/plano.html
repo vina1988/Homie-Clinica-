@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0e7a3e">
+<title>Meu plano de cuidado</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday: acolhedor, claro, motivador
+   IDEA caderneta de cuidado que o paciente carrega no bolso (como uma caderneta de vacinação, viva)
+   PICTURE roda dos pilares da medicina do estilo de vida: segmentos incluídos coloridos, anel central com o progresso dos compromissos
+   COLOUR fundo branco; folha #0e7a3e domina; céu #2563eb apoia; tangerina #ff7a1a marca o que importa
+   TYPE Figtree 800 nos títulos + Figtree no texto
+   LAYOUT celular: faixa verde com nome e roda, depois metas, compromissos e seções em fila única; laptop: faixa em duas colunas e seções em grade de duas */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1512);--ink:light-dark(#122018,#e9f3ed);--mut:light-dark(#4b5d53,#a9bdb1);--leaf:#0e7a3e;--leaf2:light-dark(#e6f4ec,#163323);--sky:#2563eb;--tan:#ff7a1a;--card:light-dark(#ffffff,#16201b);--line:light-dark(#dfe9e3,#26342c);--red:#d92d20}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
+.band{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto}
+header{background:var(--leaf);color:#fff;padding-top:clamp(20px,4vw,44px);padding-bottom:clamp(24px,4vw,48px)}
+.hgrid{display:grid;gap:18px;align-items:center}
+@media(min-width:760px){.hgrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}}
+.marca{font-weight:700;opacity:.9;font-size:15px}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;letter-spacing:-.02em;margin:6px 0 10px;font-weight:800}
+.sub{opacity:.92;margin:0;max-width:34em}
+.assina{margin-top:12px;font-size:14px;opacity:.85}
+.roda{position:relative;width:min(100%,320px);aspect-ratio:1;margin:0 auto}
+.roda svg{position:absolute;inset:0;width:100%;height:100%}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;font-size:13px;margin-top:6px;opacity:.95}
+.legenda span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
+main{padding-top:22px;padding-bottom:40px}
+.abertura{background:var(--leaf2);border-radius:18px;padding:18px 20px;margin-bottom:18px}
+.abertura .quote{font-size:19px;font-weight:700;margin-top:6px}
+.metas{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:10px;margin-bottom:18px}
+.meta{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--card)}
+.meta b{display:block;font-size:clamp(22px,3.4vw,28px);line-height:1.1;font-weight:800;color:var(--leaf);margin:2px 0}
+.meta span{font-weight:700}.meta p{margin:4px 0 0;font-size:14px;color:var(--mut)}
+nav.chips{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:8px 0;margin-bottom:8px;scrollbar-width:none}
+nav.chips a{flex:none;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:500}
+.grade{display:grid;gap:14px}
+@media(min-width:860px){.grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.larga{grid-column:1/-1}}
+section.sec{border:1px solid var(--line);border-radius:18px;padding:18px;background:var(--card);scroll-margin-top:56px}
+.sec h2{display:flex;align-items:center;gap:10px;font-size:21px;line-height:1.15;margin:0 0 10px;font-weight:800;letter-spacing:-.01em}
+.ico{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--c);font-size:18px}
+.sec p{margin:0 0 10px}
+ul.lista{margin:0;padding:0;list-style:none}
+ul.lista li{padding:8px 0 8px 26px;border-top:1px solid var(--line);position:relative}
+ul.lista li:first-child{border-top:0}
+ul.lista li::before{content:"";position:absolute;left:4px;top:15px;width:10px;height:10px;border-radius:50%;background:var(--c)}
+.destaque{font-weight:700;color:var(--c)}
+.escada{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.degrau{display:flex;align-items:center;gap:10px}
+.degrau b{flex:none;background:var(--c);color:#fff;border-radius:10px;padding:6px 10px;font-size:15px;white-space:nowrap}
+.degrau span{font-size:14px;color:var(--mut)}
+.semana{display:grid;gap:0}
+.dia{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.dia:first-child{border-top:0}.dia b{font-weight:800}
+.dia.hoje b{color:var(--tan)}
+.check{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:14px;margin-bottom:8px;cursor:pointer;user-select:none;min-height:48px}
+.check input{width:24px;height:24px;accent-color:var(--leaf);flex:none}
+.check.on{background:var(--leaf2);border-color:var(--leaf)}
+.check.on span{text-decoration:line-through;text-decoration-color:var(--leaf)}
+.prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 12px}.prog i{display:block;height:100%;background:var(--tan);transition:width .4s}
+.estr li{font-weight:500}
+.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px}
+.video{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
+.thumb{aspect-ratio:16/9;background:var(--leaf2) center/cover no-repeat;position:relative;display:grid;place-items:center}
+.thumb::after{content:"▶";width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:18px}
+.thumb.mat::after{content:"↗"}
+.video div.t{padding:10px 12px}.video b{display:block;line-height:1.25}.video small{color:var(--mut)}
+.parc{display:inline-block;font-size:12px;border:1px solid var(--tan);color:var(--tan);border-radius:6px;padding:0 6px;margin-left:6px}
+.alerta{border:2px solid var(--red)}
+.passos .p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.passos .p:first-child{border-top:0}.passos .n{width:28px;height:28px;border-radius:50%;background:var(--c);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px}
+footer{border-top:1px solid var(--line);padding-top:18px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px));color:var(--mut);font-size:14px}
+.btnzap{display:inline-flex;align-items:center;gap:8px;background:var(--leaf);color:#fff;text-decoration:none;padding:12px 18px;border-radius:14px;font-weight:700;margin:8px 0}
+.aviso{padding:40px 0;text-align:left}
+.prev{background:var(--tan);color:#1a1a1a;text-align:center;font-weight:700;font-size:14px;padding:6px}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+@media print{nav.chips,.btnzap,.prev{display:none}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}section.sec{break-inside:avoid}}
+</style>
+</head>
+<body>
+<div id="app"><div class="band wrap aviso"><b>Carregando o seu plano…</b></div></div>
+<script>
+{
+const FN = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/plano";
+const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PILARES = [
+  { id: "alimentacao", nome: "Alimentação", cor: "#16a34a" }, { id: "atividade", nome: "Movimento", cor: "#ea580c" }, { id: "sono", nome: "Sono", cor: "#4f46e5" },
+  { id: "mente", nome: "Mente", cor: "#db2777" }, { id: "substancias", nome: "Álcool e cigarro", cor: "#64748b" }, { id: "relacoes", nome: "Rede de apoio", cor: "#0891b2" },
+];
+const DIAS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+const hash = location.hash.slice(1);
+let dados = null, token = /^[a-f0-9]{48}$/.test(hash) ? hash : null;
+
+function ytThumb(url) { const m = String(url).match(/[?&]v=([\w-]{11})/) || String(url).match(/youtu\.be\/([\w-]{11})/); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; }
+
+function roda(secoes, pct) {
+  const ids = new Set(secoes.map((s) => s.id)); const n = PILARES.length, R = 100, r = 62, cx = 110, cy = 110;
+  const arcos = PILARES.map((p, i) => {
+    const a0 = (i / n) * 2 * Math.PI - Math.PI / 2 + 0.03, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2 - 0.03;
+    const P = (rr, a) => `${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`;
+    const on = ids.has(p.id);
+    return `<path d="M${P(R, a0)} A${R},${R} 0 0 1 ${P(R, a1)} L${P(r, a1)} A${r},${r} 0 0 0 ${P(r, a0)} Z" fill="${on ? p.cor : "rgba(255,255,255,.18)"}" stroke="#0e7a3e" stroke-width="2"/>`;
+  }).join("");
+  const C = 2 * Math.PI * 48, off = C * (1 - pct);
+  return `<svg viewBox="0 0 220 220" role="img" aria-label="Pilares do seu plano e progresso dos compromissos">${arcos}
+    <circle cx="110" cy="110" r="48" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="9"/>
+    <circle cx="110" cy="110" r="48" fill="none" stroke="#ff7a1a" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 110 110)" id="anel"/>
+    <text x="110" y="108" text-anchor="middle" fill="#fff" font-size="26" font-weight="800" id="pctTxt">${Math.round(pct * 100)}%</text>
+    <text x="110" y="128" text-anchor="middle" fill="#fff" font-size="11" opacity=".9">da semana</text></svg>`;
+}
+
+function secHTML(s) {
+  const c = s.conteudo || {}, cor = s.cor || "#0e7a3e";
+  let corpo = "";
+  if (c.intro) corpo += `<p>${esc(c.intro)}</p>`;
+  if (c.destaque) corpo += `<p class="destaque">${esc(c.destaque)}</p>`;
+  if (c.passos && s.id === "tratamento") corpo += `<div class="escada">${c.passos.map((p, i) => `<div class="degrau" style="padding-left:min(${i * 12}px,8vw)"><b>${esc(p.rotulo)}</b><span>${esc(p.detalhe)}</span></div>`).join("")}</div>`;
+  else if (c.passos) corpo += `<div class="passos">${c.passos.map((p, i) => `<div class="p"><span class="n">${i + 1}</span><div><b>${esc(p.rotulo)}</b><br><span style="color:var(--mut)">${esc(p.detalhe)}</span></div></div>`).join("")}</div>`;
+  if (c.itens) corpo += `<ul class="lista">${c.itens.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
+  if (c.semana) { const hoje = DIAS[new Date().getDay()]; corpo += `<div class="semana">${c.semana.map((d) => `<div class="dia ${d.dia === hoje ? "hoje" : ""}"><b>${esc(d.dia)}${d.dia === hoje ? " · hoje" : ""}</b><div>${d.itens.map(esc).join("<br>")}</div></div>`).join("")}</div>`; }
+  if (c.checklist) corpo += `<div class="prog"><i id="progBar" style="width:0"></i></div>` + c.checklist.map((k) => `<label class="check ${dados.marcacoes?.[k.id] ? "on" : ""}"><input type="checkbox" data-k="${esc(k.id)}" ${dados.marcacoes?.[k.id] ? "checked" : ""}><span>${esc(k.texto)}</span></label>`).join("");
+  if (c.conteudos && c.conteudos.length) corpo += `<div class="videos">${c.conteudos.map((v) => { const th = ytThumb(v.url); return `<a class="video" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer"><div class="thumb ${th ? "" : "mat"}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></div><div class="t"><b>${esc(v.titulo)}</b><small>${esc(v.fonte)}${v.parceiro ? '<span class="parc">parceiro</span>' : ""}</small></div></a>`; }).join("")}</div>`;
+  const larga = ["semana", "aprender", "tratamento", "compromissos"].includes(s.id) ? " larga" : "";
+  return `<section class="sec${larga}${s.id === "alerta" ? " alerta" : ""}" id="s-${esc(s.id)}" style="--c:${esc(cor)}"><h2><span class="ico">${esc(s.icone || "•")}</span>${esc(s.titulo)}</h2>${corpo}</section>`;
+}
+
+function render() {
+  const d = dados, secs = d.secoes || [];
+  const ab = secs.find((s) => s.id === "abertura"), metas = secs.find((s) => s.id === "metas");
+  const resto = secs.filter((s) => !["abertura", "metas"].includes(s.id));
+  const P = d.personalizacao || {};
+  const chk = secs.find((s) => s.id === "compromissos")?.conteudo?.checklist || [];
+  const feitos = chk.filter((k) => d.marcacoes?.[k.id]).length, pct = chk.length ? feitos / chk.length : 0;
+  const incl = PILARES.filter((p) => secs.some((s) => s.id === p.id));
+  const estrat = (P.estrategias || []).length ? `<section class="sec larga" id="s-estrategias" style="--c:#2563eb"><h2><span class="ico">↻</span>Suas estratégias</h2><ul class="lista estr">${P.estrategias.map((e) => `<li>${esc(e)}</li>`).join("")}</ul>${(P.obstaculos || []).length ? `<p style="margin-top:12px"><b>Se aparecer um obstáculo</b></p><ul class="lista">${P.obstaculos.map((o) => `<li><b>${esc(o.obstaculo)}:</b> ${esc(o.plano)}</li>`).join("")}</ul>` : ""}</section>` : "";
+  document.getElementById("app").innerHTML = `${d._preview ? '<div class="prev">Pré-visualização para a equipe: o paciente ainda não vê esta versão.</div>' : ""}
+  <header class="band"><div class="wrap hgrid">
+    <div><div class="marca">${esc(d.clinica?.nome || "Homie")} · plano de cuidado</div>
+      <h1>${d.primeiro_nome ? `Plano de ${esc(d.primeiro_nome)}` : "Seu plano de cuidado"}</h1>
+      <p class="sub">${esc(P.abertura || ab?.conteudo?.intro || "")}</p>
+      <div class="assina">${d.profissional ? `Feito por ${esc(d.profissional)} e equipe` : "Feito pela equipe"}${d.publicado_em ? ` · ${new Date(d.publicado_em).toLocaleDateString("pt-BR")}` : ""}${d.versao ? ` · versão ${esc(d.versao)}` : ""}</div></div>
+    <div><div class="roda" id="roda">${roda(secs, pct)}</div><div class="legenda">${incl.map((p) => `<span style="--c:${p.cor}">${p.nome}</span>`).join("")}</div></div>
+  </div></header>
+  <main class="band"><div class="wrap">
+    ${ab?.conteudo?.destaque ? `<div class="abertura">${esc(ab.conteudo.intro && P.abertura ? ab.conteudo.intro : "")}<div class="quote">${esc(ab.conteudo.destaque)}</div></div>` : ""}
+    ${metas ? `<div class="metas">${metas.conteudo.metas.map((m) => `<div class="meta"><span>${esc(m.rotulo)}</span><b>${esc(m.valor)}</b><p>${esc(m.detalhe || "")}</p></div>`).join("")}</div>` : ""}
+    <nav class="chips" aria-label="Seções">${[...(estrat ? [{ id: "estrategias", titulo: "Estratégias" }] : []), ...resto].map((s) => `<a href="#s-${esc(s.id)}" data-sec="1">${esc(s.titulo)}</a>`).join("")}</nav>
+    <div class="grade">${estrat}${resto.map(secHTML).join("")}</div>
+  </div></main>
+  <footer class="band"><div class="wrap">Dúvidas? Escreva para a equipe no mesmo WhatsApp em que você recebeu este link. Para abrir de novo, digite <b>plano</b> na conversa.<br>
+    <span style="font-size:13px">Este plano é pessoal. Não compartilhe o link. Ele não substitui a avaliação médica; em emergência, ligue 192.</span></div></footer>`;
+  atualizaProg();
+  document.querySelectorAll("nav.chips a").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); document.querySelector(a.getAttribute("href"))?.scrollIntoView({ behavior: "smooth" }); }));
+  document.querySelectorAll("input[data-k]").forEach((cb) => cb.addEventListener("change", async () => {
+    const id = cb.dataset.k; dados.marcacoes = { ...(dados.marcacoes || {}), [id]: cb.checked }; cb.closest(".check").classList.toggle("on", cb.checked); atualizaProg();
+    if (token) { try { await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ acao: "marcar", token, item: id, feito: cb.checked }) }); } catch {} }
+  }));
+}
+function atualizaProg() {
+  const chk = (dados.secoes || []).find((s) => s.id === "compromissos")?.conteudo?.checklist || [];
+  const pct = chk.length ? chk.filter((k) => dados.marcacoes?.[k.id]).length / chk.length : 0;
+  const bar = document.getElementById("progBar"); if (bar) bar.style.width = Math.round(pct * 100) + "%";
+  const anel = document.getElementById("anel"); if (anel) { const C = 2 * Math.PI * 48; anel.setAttribute("stroke-dashoffset", (C * (1 - pct)).toFixed(1)); }
+  const t = document.getElementById("pctTxt"); if (t) t.textContent = Math.round(pct * 100) + "%";
+}
+function erro(msg) { document.getElementById("app").innerHTML = `<div class="band wrap aviso"><h1 style="color:var(--leaf)">Ops</h1><p>${esc(msg)}</p><p>No WhatsApp da equipe, digite <b>plano</b> para receber o link de novo.</p></div>`; }
+
+async function iniciar() {
+  if (hash === "preview") { try { dados = JSON.parse(localStorage.getItem("homie_plano_preview") || "null"); } catch {} if (!dados) return erro("Nada para pré-visualizar."); dados._preview = true; return render(); }
+  if ((hash === "demo" || !hash) && window.PLANO_DEMO) { dados = window.PLANO_DEMO; return render(); }
+  if (!token) return erro("Link incompleto.");
+  try {
+    const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", apikey: ANON }, body: JSON.stringify({ acao: "ver", token }) });
+    const j = await r.json(); if (!r.ok) return erro(j.erro || "Não foi possível abrir o plano."); dados = j; render();
+  } catch { erro("Sem conexão. Tente de novo em instantes."); }
+}
+iniciar();
+}
+</script>
+</body>
+</html>

@@ -169,8 +169,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     }
   }
-  if (idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) {
-    const r = await tratarMenu({ s, pac, conv, waId, id: idInterativo, enviar, iniciarQuestionario });
+  const atalhoPlano = conv.estado !== "questionario" && /^(meu )?plano\??$/i.test(textoLivre.trim()) ? "m:plano" : null;
+  if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano) {
+    const r = await tratarMenu({ s, pac, conv, waId, id: atalhoPlano ?? idInterativo!, enviar, iniciarQuestionario });
     if (r !== NAO_TRATADO) return;
   }
   // Envio de exames e fotos (menu "Enviar exame ou foto" e botão após o check-in)

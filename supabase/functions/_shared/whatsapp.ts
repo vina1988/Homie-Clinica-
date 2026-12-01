@@ -41,6 +41,12 @@ export function lista(to: string, body: string, rotulo: string, opcoes: { id: st
     action: { button: corta(rotulo, 20), sections: [{ title: "Opções", rows: opcoes.slice(0, 10).map((o) => ({ id: o.id, title: corta(o.titulo, 24), description: o.descricao ? corta(o.descricao, 72) : undefined })) }] } } });
 }
 
+/** Mensagem com botão que abre um link (interactive cta_url). */
+export function ctaUrl(to: string, body: string, rotulo: string, url: string) {
+  return enviar({ to, type: "interactive", interactive: { type: "cta_url", body: { text: corta(body, 1024) },
+    action: { name: "cta_url", parameters: { display_text: corta(rotulo, 20), url } } } });
+}
+
 /** Templates aprovados pela Meta são obrigatórios fora da janela de 24 h. */
 export function template(to: string, nome: string, parametros: string[] = [], idioma = "pt_BR") {
   return enviar({ to, type: "template", template: { name: nome, language: { code: idioma },

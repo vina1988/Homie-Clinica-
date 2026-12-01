@@ -429,3 +429,20 @@ test("Acesso: toda ação de receita exige médico e nível decidir", () => {
   assert.ok(SO_MEDICO.has("prontuario.receita_registrar") && SO_MEDICO.has("seguimento.decidir"));
   assert.equal(ACOES.kanban["acao_inexistente"], undefined); // padrão fechado
 });
+
+import { montarSecoes, versaoPaciente } from "../supabase/functions/_shared/plano.ts";
+
+test("Plano: seções por regra, obrigatórias e versão do paciente sem dados internos", () => {
+  const base = { primeiro_nome: "Ana", peso_kg: 90, conteudos: [], phq: 2, auditc_total: 0, tabagismo: "nunca" } as never;
+  const s1 = montarSecoes(base);
+  assert.ok(!s1.some((x) => x.id === "tratamento")); // sem receita, sem seção de tratamento
+  assert.equal(s1.find((x) => x.id === "mente")!.incluir, false);
+  assert.ok(s1.find((x) => x.id === "alerta")!.obrigatoria);
+  const s2 = montarSecoes({ ...(base as object), farmaco: "tirzepatida", phq: 8, tabagismo: "atual" } as never);
+  assert.ok(s2.find((x) => x.id === "tratamento")!.incluir);
+  assert.ok(s2.find((x) => x.id === "mente")!.incluir && s2.find((x) => x.id === "substancias")!.incluir);
+  assert.match(s2.find((x) => x.id === "metas")!.conteudo.metas![0].valor, /85,5 kg/);
+  const pv = versaoPaciente({ versao: 1, secoes: s2, personalizacao: {} }, { primeiro_nome: "Ana", marcacoes: {} });
+  assert.ok(pv.secoes.every((x: Record<string, unknown>) => !("motivo" in x)));
+  assert.ok(!pv.secoes.some((x: { id: string }) => x.id === "aprender")); // sem conteúdo aprovado, seção fica fora
+});

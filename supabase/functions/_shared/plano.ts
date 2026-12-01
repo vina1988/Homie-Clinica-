@@ -1,0 +1,200 @@
+/**
+ * Plano terapêutico do paciente (medicina do estilo de vida + tratamento).
+ * Seções montadas por regra a partir dos dados do prontuário; a equipe marca o que entra e edita; a IA só sugere
+ * a abertura, os micro-hábitos e as estratégias (revisados pelo profissional antes de publicar).
+ * Referências: ABESO 2026 (R1–R3, R7, R12, R28–R29), Guia Alimentar (MS 2014), Guia de Atividade Física (MS 2021),
+ * pilares da medicina do estilo de vida (CBMEV / Lifestyle Medicine Global Alliance).
+ */
+// deno-lint-ignore-file no-explicit-any
+import { DEGRAUS, NOME_FARMACO, type Farmaco } from "./seguimento.ts";
+import { MARCA } from "./marca.ts";
+
+export type Pilar = "alimentacao" | "atividade_fisica" | "sono" | "estresse_saude_mental" | "substancias" | "relacoes" | "tratamento" | "obesidade";
+export interface Conteudo { id: string; titulo: string; fonte: string; tipo: string; url: string; descricao?: string | null; parceiro?: boolean; pilar: Pilar }
+export interface ItemCheck { id: string; texto: string; pilar?: Pilar }
+export interface ConteudoSecao {
+  intro?: string; itens?: string[]; destaque?: string; metas?: { rotulo: string; valor: string; detalhe?: string }[];
+  semana?: { dia: string; itens: string[] }[]; checklist?: ItemCheck[]; conteudos?: Conteudo[]; passos?: { rotulo: string; detalhe: string }[];
+}
+export interface Secao { id: string; titulo: string; icone: string; cor: string; pilar?: Pilar; incluir: boolean; motivo: string; obrigatoria?: boolean; conteudo: ConteudoSecao }
+
+export interface DadosPlano {
+  primeiro_nome: string;
+  idade?: number | null; sexo?: string | null;
+  peso_kg?: number | null; imc?: number | null;
+  objetivo?: string | null;
+  atividade_min?: number | null; resistido_vezes?: number | null; proteina_refeicoes?: number | null;
+  tabagismo?: string | null; auditc_total?: number | null; phq?: number | null; stopbang_alto?: boolean | null; sarcf_positivo?: boolean | null;
+  gi_previo?: string[]; tentativas?: string[]; reganho?: string | null;
+  comorbidades?: string[];
+  farmaco?: Farmaco | null; dose_inicial_mg?: number | null; dia_aplicacao?: string | null;
+  plano_multidisciplinar?: { dominio: string; acao: string }[];
+  exames_pendentes?: boolean;
+  proximos?: { tipo: string; quando: string }[];
+  conteudos: Conteudo[];
+}
+
+const fmt = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
+const pesoMeta = (peso: number, pct: number) => fmt(peso * (1 - pct / 100));
+
+/** Catálogo de seções e regra de inclusão padrão. A equipe pode marcar ou desmarcar qualquer uma, menos as obrigatórias. */
+export function montarSecoes(d: DadosPlano): Secao[] {
+  const s: Secao[] = [];
+  const temRx = !!d.farmaco;
+  const conteudosDe = (...p: Pilar[]) => d.conteudos.filter((c) => p.includes(c.pilar));
+
+  s.push({ id: "abertura", titulo: "Seu plano, seu porquê", icone: "✦", cor: "#0f766e", incluir: true, obrigatoria: true, motivo: "Sempre: vincula o plano ao objetivo do paciente",
+    conteudo: { intro: `${d.primeiro_nome}, este é o seu plano de cuidado. Ele foi feito pela equipe da ${MARCA.nome} a partir das suas respostas e vai mudar junto com você.`,
+      destaque: d.objetivo ? `O que te move: “${d.objetivo}”` : "Conte para a gente o que mais te motiva: isso guia o seu plano." } });
+
+  const metas: ConteudoSecao["metas"] = [];
+  if (d.peso_kg) metas.push({ rotulo: "Primeira meta de peso", valor: `${pesoMeta(d.peso_kg, 5)} kg`, detalhe: `5% do peso atual em cerca de 3 a 6 meses. O médico ajusta a meta com você (a diretriz brasileira considera 10% ou mais para a maioria).` });
+  metas.push({ rotulo: "Movimento", valor: "150 min/semana", detalhe: "Somando caminhadas e atividades. Chegamos lá aos poucos." });
+  metas.push({ rotulo: "Força", valor: "2 a 3 treinos", detalhe: "Por semana. Protege os músculos enquanto você perde gordura." });
+  metas.push({ rotulo: "Sono", valor: "7 a 9 horas", detalhe: "Por noite. Dormir bem ajuda a controlar a fome e o humor." });
+  s.push({ id: "metas", titulo: "Suas metas", icone: "◎", cor: "#2563eb", incluir: true, motivo: "Sempre: metas de resultado e de hábito", conteudo: { metas } });
+
+  if (temRx) {
+    const g = DEGRAUS[d.farmaco!];
+    const passos = g.mg.map((mg, i) => ({ rotulo: `${fmt(mg)} ${g.unidade}`, detalhe: i === 0 ? "Início" : i === g.mg.length - 1 ? "Dose máxima, se indicada" : `Depois de pelo menos ${g.semanas_min} ${g.semanas_min === 1 ? "semana" : "semanas"} na dose anterior, se o médico liberar` }));
+    s.push({ id: "tratamento", titulo: "Seu tratamento", icone: "✚", cor: "#7c3aed", pilar: "tratamento", incluir: true, motivo: "Há receita: mostra o esquema e como usar",
+      conteudo: { intro: `Medicamento: ${NOME_FARMACO[d.farmaco!]}. A dose sobe aos poucos para o corpo se acostumar. Cada aumento é decidido pelo médico, com base nos seus check-ins.`,
+        passos, itens: [
+          d.dia_aplicacao ? `Aplique sempre no mesmo dia: ${d.dia_aplicacao}.` : "Escolha um dia fixo da semana para aplicar e avise a equipe.",
+          "Troque o local da aplicação a cada vez (barriga, coxa ou braço).",
+          "Esqueceu uma dose? Não aplique em dobro: escreva para a equipe antes.",
+          "Guarde a caneta como orienta a bula e a farmácia.",
+        ] } });
+  }
+
+  const protItens = [
+    "Monte o prato com comida de verdade: arroz, feijão, legumes, verduras, frutas, ovos, carnes, peixes e leite.",
+    "Coloque uma fonte de proteína em todas as refeições (ovo, frango, peixe, carne, iogurte, queijo, feijão, lentilha).",
+    "Evite ultraprocessados no dia a dia (refrigerante, biscoito recheado, salgadinho, embutidos).",
+    "Beba água ao longo do dia; tenha uma garrafa sempre por perto.",
+  ];
+  if (temRx) protItens.push("Com o remédio, a fome diminui: coma devagar, em porções menores, e pare quando estiver satisfeito.");
+  s.push({ id: "alimentacao", titulo: "Alimentação", icone: "◐", cor: "#16a34a", pilar: "alimentacao", incluir: true, motivo: "Sempre: pilar da medicina do estilo de vida (ABESO R1–R2)",
+    conteudo: { intro: (d.proteina_refeicoes ?? 3) <= 1 ? "Hoje a proteína aparece pouco nas suas refeições. Esse é o primeiro ajuste." : "Você já tem uma boa base. Vamos fortalecer o que funciona.",
+      itens: protItens, conteudos: conteudosDe("alimentacao") } });
+
+  const min = d.atividade_min ?? 0;
+  const prox = min >= 150 ? "Manter e variar" : `Subir para ${Math.min(150, Math.max(min + 30, 60))} min por semana nas próximas 4 semanas`;
+  s.push({ id: "atividade", titulo: "Movimento e força", icone: "↗", cor: "#ea580c", pilar: "atividade_fisica", incluir: true, motivo: "Sempre: ABESO R3; Guia de Atividade Física (MS)",
+    conteudo: { intro: `Hoje: cerca de ${min} min por semana${(d.resistido_vezes ?? 0) ? ` e ${d.resistido_vezes} treino(s) de força` : ", sem treino de força"}. Próximo passo: ${prox}.`,
+      itens: [
+        "Caminhar conta. Comece com 10 minutos depois das refeições.",
+        (d.resistido_vezes ?? 0) === 0 ? "Comece a força com 2 treinos curtos por semana (agachamento na cadeira, flexão na parede, elástico)." : "Mantenha a força 2 a 3 vezes por semana, aumentando a carga aos poucos.",
+        "Menos tempo sentado: levante a cada hora por 2 a 3 minutos.",
+        ...(d.sarcf_positivo ? ["Seu teste de força pediu atenção: o educador físico vai montar um plano específico."] : []),
+      ], conteudos: conteudosDe("atividade_fisica") } });
+
+  s.push({ id: "sono", titulo: "Sono", icone: "☾", cor: "#4f46e5", pilar: "sono", incluir: true, motivo: d.stopbang_alto ? "Ronco/apneia sinalizados no rastreio" : "Padrão: pilar do estilo de vida",
+    conteudo: { itens: [
+      "Durma e acorde em horários parecidos, inclusive no fim de semana.",
+      "Desligue as telas 1 hora antes de deitar.",
+      "Evite café depois das 16h e refeições pesadas à noite.",
+      ...(d.stopbang_alto ? ["Você contou que ronca ou para de respirar dormindo: vamos investigar apneia do sono com o médico."] : []),
+    ], conteudos: conteudosDe("sono") } });
+
+  const phq = d.phq ?? 0;
+  s.push({ id: "mente", titulo: "Mente e emoções", icone: "❖", cor: "#db2777", pilar: "estresse_saude_mental", incluir: phq >= 5, motivo: phq >= 5 ? `Rastreio de humor pediu atenção (PHQ ${phq})` : "Opcional: rastreio de humor sem alteração",
+    conteudo: { itens: [
+      "Perceba a fome emocional: antes de comer, pergunte “é fome do corpo ou da cabeça?”.",
+      "Reserve 5 minutos por dia para algo que te acalma (respiração, oração, música, caminhada).",
+      "Recaídas fazem parte. Um dia ruim não apaga a sua evolução.",
+      ...(phq >= 10 ? ["A psicologia da equipe vai conversar com você sobre o que apareceu no questionário."] : []),
+    ], conteudos: conteudosDe("estresse_saude_mental") } });
+
+  const subs: string[] = [];
+  if ((d.auditc_total ?? 0) > 0) subs.push("Álcool: quanto menos, melhor. Com o remédio, ele pode piorar enjoo e aumentar o risco de pancreatite.");
+  if (d.tabagismo === "atual") subs.push("Parar de fumar é o maior ganho de saúde possível. A equipe pode te ajudar com um plano para isso.");
+  s.push({ id: "substancias", titulo: "Álcool e cigarro", icone: "◇", cor: "#64748b", pilar: "substancias", incluir: subs.length > 0, motivo: subs.length ? "Consumo informado na triagem" : "Opcional: sem consumo relevante",
+    conteudo: { itens: subs.length ? subs : ["Continue assim: evitar álcool e cigarro protege o seu coração e o seu fígado."] } });
+
+  s.push({ id: "relacoes", titulo: "Rede de apoio", icone: "❋", cor: "#0891b2", pilar: "relacoes", incluir: true, motivo: "Padrão: apoio social aumenta a adesão",
+    conteudo: { itens: [
+      "Escolha uma pessoa para ser sua parceira de jornada e conte para ela as suas metas.",
+      "Combine refeições e caminhadas em família ou com amigos.",
+      ...(d.reganho === "quase_tudo" || d.reganho === "parte" ? ["Você já emagreceu e voltou a ganhar: desta vez o plano inclui a fase de manutenção desde o começo."] : []),
+    ] } });
+
+  if (temRx) s.push({ id: "efeitos", titulo: "Se aparecer algum efeito", icone: "◌", cor: "#ca8a04", pilar: "tratamento", incluir: true, motivo: "Há tratamento: efeitos gastrointestinais são comuns no início",
+    conteudo: { itens: [
+      "Enjoo: coma menos de cada vez, devagar, e evite frituras e gordura.",
+      "Intestino preso: mais água, fibras (verduras, frutas, feijão) e movimento.",
+      "Diarreia: hidrate-se bem e avise a equipe se durar mais de 2 dias.",
+      ...((d.gi_previo ?? []).length ? ["Você já tem sintomas digestivos: o médico pode subir a dose mais devagar."] : []),
+    ] } });
+
+  s.push({ id: "alerta", titulo: "Sinais de alerta", icone: "!", cor: "#dc2626", incluir: true, obrigatoria: true, motivo: "Sempre: segurança do paciente",
+    conteudo: { destaque: "Procure o pronto-socorro ou ligue 192 se tiver:", itens: [
+      "Dor forte na barriga, que não passa ou vai para as costas.",
+      "Vômitos que não param ou sinais de desidratação.",
+      "Pele ou olhos amarelados.",
+      "Alteração súbita da visão.",
+      "Pensamentos de se machucar: ligue 188 (CVV, 24 horas, gratuito).",
+    ], intro: "Depois, avise a equipe pelo WhatsApp." } });
+
+  const semana: ConteudoSecao["semana"] = [
+    { dia: "Segunda", itens: ["Check-in no WhatsApp (1 minuto)", "Treino de força"] },
+    { dia: "Terça", itens: ["Caminhada de 20 min"] },
+    { dia: "Quarta", itens: ["Treino de força"] },
+    { dia: "Quinta", itens: ["Caminhada de 20 min"] },
+    { dia: "Sexta", itens: ["Treino de força ou atividade que você gosta"] },
+    { dia: "Sábado", itens: ["Atividade em família ou ao ar livre"] },
+    { dia: "Domingo", itens: ["Planejar as refeições da semana"] },
+  ];
+  if (d.dia_aplicacao) { const x = semana.find((w) => w.dia.toLowerCase() === d.dia_aplicacao!.toLowerCase()); if (x) x.itens.unshift("Aplicação do medicamento"); }
+  s.push({ id: "semana", titulo: "Sua semana", icone: "▦", cor: "#0f766e", incluir: true, motivo: "Padrão: rotina concreta facilita o hábito", conteudo: { semana } });
+
+  const passosAcomp = [
+    { rotulo: "Check-in semanal", detalhe: "Peso, dose, sintomas e hábitos, pelo WhatsApp." },
+    { rotulo: "Revisão médica", detalhe: "A cada mudança de dose ou quando algo pedir atenção." },
+    ...(d.exames_pendentes ? [{ rotulo: "Exames", detalhe: "Envie seus exames pelo menu > Enviar exame ou foto." }] : []),
+    ...(d.proximos ?? []).map((p) => ({ rotulo: p.tipo, detalhe: p.quando })),
+  ];
+  s.push({ id: "acompanhamento", titulo: "Seu time e próximos passos", icone: "⚑", cor: "#2563eb", incluir: true, motivo: "Sempre: quem cuida e quando",
+    conteudo: { intro: "Médico, enfermagem, nutrição, psicologia e educação física acompanham você pelo mesmo canal.", passos: passosAcomp } });
+
+  const chk: ItemCheck[] = [
+    { id: "proteina", texto: "Proteína em todas as refeições", pilar: "alimentacao" },
+    { id: "caminhada", texto: "Caminhar 10 minutos depois do almoço", pilar: "atividade_fisica" },
+    { id: "forca", texto: "2 treinos de força nesta semana", pilar: "atividade_fisica" },
+    { id: "agua", texto: "Garrafa de água sempre comigo", pilar: "alimentacao" },
+    { id: "telas", texto: "Sem telas 1 hora antes de dormir", pilar: "sono" },
+    { id: "checkin", texto: "Fazer o check-in semanal", pilar: "tratamento" },
+  ];
+  s.push({ id: "compromissos", titulo: "Meus compromissos", icone: "☑", cor: "#16a34a", incluir: true, motivo: "Padrão: marcar o que cumpriu reforça o hábito", conteudo: { checklist: chk, intro: "Marque o que você cumpriu. A equipe acompanha e comemora com você." } });
+
+  const todos = d.conteudos;
+  s.push({ id: "aprender", titulo: "Para assistir e aprender", icone: "▶", cor: "#9333ea", incluir: todos.length > 0, motivo: todos.length ? "Conteúdos aprovados pela direção técnica" : "Sem conteúdos aprovados ainda",
+    conteudo: { conteudos: todos, intro: "Selecionamos conteúdos de fontes confiáveis. Parceiros comerciais aparecem identificados." } });
+
+  return s;
+}
+
+/** Prompt da IA: só sugere abertura, micro-hábitos e estratégias; nunca dose, diagnóstico ou elegibilidade. */
+export function promptPersonalizacao(d: DadosPlano) {
+  const system = `Você ajuda a equipe da ${MARCA.nome} (${MARCA.descricao}) a personalizar o plano de cuidado de um paciente, no modelo da medicina do estilo de vida.
+Escreva em português do Brasil, tom acolhedor, frases curtas, sem jargão, sem culpa e sem estigma de peso.
+NÃO fale de dose, troca ou ajuste de medicamento, diagnóstico, exames ou elegibilidade. NÃO prometa resultado. NÃO cite marcas.
+Use técnicas de mudança de comportamento com evidência: metas pequenas e específicas (SMART), intenção de implementação ("quando X, eu vou Y"), plano para obstáculos, automonitoramento e reforço positivo.
+Responda SOMENTE JSON: {"abertura": "2 a 3 frases ligando o plano ao objetivo do paciente", "micro_habitos": [{"texto": "hábito pequeno e mensurável (até 60 caracteres)", "pilar": "alimentacao|atividade_fisica|sono|estresse_saude_mental|relacoes"}], "estrategias": ["até 4 estratégias práticas no formato 'Quando..., eu vou...'"], "obstaculos": [{"obstaculo": "", "plano": ""}]}
+Gere 3 a 5 micro-hábitos e até 3 obstáculos prováveis para este paciente.`;
+  const user = `DADOS (sem identificação): ${JSON.stringify({ idade: d.idade, sexo: d.sexo, imc: d.imc, objetivo: d.objetivo, atividade_min_semana: d.atividade_min, treinos_forca: d.resistido_vezes,
+    refeicoes_com_proteina: d.proteina_refeicoes, tabagismo: d.tabagismo, alcool_auditc: d.auditc_total, humor_phq: d.phq, ronco_apneia: d.stopbang_alto, tentativas_previas: d.tentativas, reganho: d.reganho,
+    sintomas_digestivos_previos: d.gi_previo, em_tratamento_medicamentoso: !!d.farmaco })}`;
+  return { system, user };
+}
+
+/** Versão para o paciente: só seções incluídas e só o necessário (sem dados de identificação além do primeiro nome). */
+export function versaoPaciente(plano: any, extra: { primeiro_nome: string; profissional?: string | null; marcacoes: Record<string, boolean> }) {
+  return {
+    primeiro_nome: extra.primeiro_nome, versao: plano.versao, publicado_em: plano.publicado_em, profissional: extra.profissional ?? null,
+    personalizacao: plano.personalizacao ?? {}, marcacoes: extra.marcacoes, clinica: { nome: MARCA.nome, descricao: MARCA.descricao },
+    secoes: (plano.secoes as Secao[]).filter((x) => x.incluir).map(({ motivo: _m, incluir: _i, ...resto }) => resto),
+  };
+}
+
+export const novoToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");

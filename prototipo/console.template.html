@@ -296,7 +296,8 @@
 const BASE = "https://bxtyexmhaitxpvhkloeh.supabase.co/functions/v1/";
 const AUTH = "https://bxtyexmhaitxpvhkloeh.supabase.co/auth/v1/";
 const ANON = "sb_publishable_RKywjYAUSTtzbewY5zgjfg_sEHFIXtB"; // chave pública (publicável): identifica o projeto, não dá acesso a dados
-const URL_E = BASE + "equipe";
+const URL_E = BASE + "equipe", URL_PL = BASE + "plano";
+const URL_PACIENTE_PLANO = "https://clinica.healthops.com.br/plano.html";
 const URL_FN = BASE + "prototipo", URL_K = BASE + "kanban", URL_S = BASE + "seguimento", URL_P = BASE + "prontuario";
 let TOKEN = ""; try { TOKEN = localStorage.getItem("homie_proto_token") || ""; } catch {}
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -584,6 +585,79 @@ function formAcessos(p, d) {
   };
 }
 
+// ---------- PLANO DE CUIDADO (entregável ao paciente) ----------
+const linhas = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+async function renderPlano(alvo, c) {
+  const d = await api({ acao: "ultimo", paciente_id: c.id }, URL_PL);
+  const pub = d.planos.find((x) => x.status === "publicado"), rasc = d.planos.find((x) => x.status === "rascunho");
+  const mk = d.marcacoes.filter((m) => pub && m.plano_id === pub.id && m.feito);
+  const souMedico = ME?.prototipo || ["medico", "diretor_tecnico"].includes(ME?.profissional?.papel);
+  const topo = `<div class="card" style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+    <div>${pub ? `<b>Plano publicado</b> · versão ${pub.versao} · ${dataBR(pub.publicado_em)} · ${pub.visto_em ? `aberto ${pub.aberturas}x (1ª vez ${relTempo(pub.visto_em)})` : "ainda não aberto pelo paciente"} · ${mk.length} compromisso(s) marcados` : "<b>Nenhum plano publicado ainda.</b>"}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${pub ? `<button class="btn sec sm" id="plCopiar">Copiar link</button> <button class="btn sec sm" id="plRevogar">Revogar link</button>` : ""}<button class="btn sm" id="plNovo">${rasc ? "Refazer rascunho" : "Montar plano"}</button></div></div>`;
+  if (!rasc) { alvo.innerHTML = topo + '<div class="vazio card" style="margin-top:10px">Monte o plano: as etapas são sugeridas pelos dados do prontuário e você escolhe o que entra.</div>' + (posso("protocolo", "ver") ? '<div class="card" style="margin-top:10px" id="plBib"></div>' : ""); ligaTopo(); renderBiblioteca(); return; }
+  const P = rasc.personalizacao || {};
+  const secHTML = rasc.secoes.map((x, i) => {
+    const ct = x.conteudo || {};
+    const editavel = ct.itens ? `<label>Itens (um por linha)</label><textarea data-it="${i}" rows="${Math.min(8, ct.itens.length + 1)}" style="width:100%">${esc(ct.itens.join("\n"))}</textarea>` : ct.checklist ? `<label>Compromissos (um por linha)</label><textarea data-ck="${i}" rows="${ct.checklist.length + 1}" style="width:100%">${esc(ct.checklist.map((k) => k.texto).join("\n"))}</textarea>` : "";
+    return `<div class="card pl-sec" style="margin-top:8px;border-left:4px solid ${esc(x.cor)}"><label style="display:flex;gap:8px;align-items:center;margin:0">
+      <input type="checkbox" data-inc="${i}" ${x.incluir ? "checked" : ""} ${x.obrigatoria ? "disabled" : ""}> <b>${esc(x.icone)} ${esc(x.titulo)}</b> <span class="muted" style="font-size:12px">· ${esc(x.motivo)}${x.obrigatoria ? " · obrigatória" : ""}</span></label>
+      <details style="margin-top:6px"><summary class="muted">Ver e editar o conteúdo</summary>${ct.intro ? `<label>Introdução</label><textarea data-in="${i}" rows="2" style="width:100%">${esc(ct.intro)}</textarea>` : ""}${editavel}${ct.metas ? `<div class="muted">${ct.metas.map((m) => `${esc(m.rotulo)}: <b>${esc(m.valor)}</b>`).join(" · ")}</div>` : ""}${ct.passos ? `<div class="muted">${ct.passos.map((m) => esc(m.rotulo)).join(" → ")}</div>` : ""}${ct.conteudos ? `<div class="muted">${ct.conteudos.length} conteúdo(s) aprovado(s)</div>` : ""}</details></div>`;
+  }).join("");
+  alvo.innerHTML = topo + `<div class="duas" style="margin-top:10px;align-items:start">
+    <div><div class="card"><h2 style="margin-top:0">Personalização</h2>
+      <p class="muted" style="font-size:13px">${rasc.ia_usada ? (P.revisado ? "Sugestões da IA revisadas." : "<b>Sugestões da IA: revise antes de publicar.</b>") : d.ia_disponivel ? "A IA pode sugerir a abertura, micro-hábitos e estratégias a partir do objetivo e dos hábitos do paciente." : "IA desligada: escreva a abertura e as estratégias."}</p>
+      <label>Abertura (mensagem ao paciente)</label><textarea id="plAb" rows="3" style="width:100%">${esc(P.abertura || "")}</textarea>
+      <label>Estratégias "Quando..., eu vou..." (uma por linha)</label><textarea id="plEs" rows="4" style="width:100%">${esc((P.estrategias || []).join("\n"))}</textarea>
+      <label>Obstáculos e planos (obstáculo | plano, um por linha)</label><textarea id="plOb" rows="3" style="width:100%">${esc((P.obstaculos || []).map((o) => o.obstaculo + " | " + o.plano).join("\n"))}</textarea>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${d.ia_disponivel ? '<button class="btn sec sm" id="plIA">Sugerir com IA</button>' : ""}<button class="btn sec sm" id="plSalvar">Salvar</button><button class="btn sec sm" id="plPrev">Pré-visualizar</button>${souMedico ? '<button class="btn sm" id="plPub">Publicar e enviar no WhatsApp</button>' : '<span class="muted" style="font-size:12px">A publicação é feita pelo médico.</span>'}</div>
+      <div id="plMsg" class="erro" style="margin-top:6px"></div></div>
+      ${posso("protocolo", "ver") ? '<div class="card" style="margin-top:10px" id="plBib"></div>' : ""}</div>
+    <div><div class="muted" style="margin:0 0 4px">Etapas do material (marque o que entra para o paciente)</div>${secHTML}</div></div>`;
+  ligaTopo(); renderBiblioteca();
+  const coletar = () => {
+    const secoes = rasc.secoes.map((x, i) => {
+      const y = JSON.parse(JSON.stringify(x)); const inc = $(`[data-inc="${i}"]`); y.incluir = x.obrigatoria ? true : !!inc?.checked;
+      const it = $(`[data-it="${i}"]`), ck = $(`[data-ck="${i}"]`), intr = $(`[data-in="${i}"]`);
+      if (it) y.conteudo.itens = linhas(it.value);
+      if (intr) y.conteudo.intro = intr.value.trim();
+      if (ck) { const ant = x.conteudo.checklist || []; y.conteudo.checklist = linhas(ck.value).map((t, k) => ({ id: ant.find((a) => a.texto === t)?.id || "c" + (k + 1) + "_" + t.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12), texto: t.slice(0, 80) })); }
+      return y;
+    });
+    const personalizacao = { ...P, abertura: $("#plAb").value.trim() || null, estrategias: linhas($("#plEs").value), obstaculos: linhas($("#plOb").value).map((l) => { const [o, ...r] = l.split("|"); return { obstaculo: o.trim(), plano: r.join("|").trim() }; }) };
+    return { secoes, personalizacao };
+  };
+  const msg = (t, ok) => { $("#plMsg").style.color = ok ? "var(--ok,#067647)" : ""; $("#plMsg").textContent = t; };
+  const salvar = async () => { const x = coletar(); await api({ acao: "salvar", plano_id: rasc.id, ...x }, URL_PL); return x; };
+  $("#plSalvar").onclick = async () => { try { await salvar(); msg("Salvo.", true); } catch (e) { msg(e.message); } };
+  if ($("#plIA")) $("#plIA").onclick = async () => { $("#plIA").disabled = true; msg("A IA está montando sugestões…", true); try { await salvar(); await api({ acao: "personalizar", plano_id: rasc.id }, URL_PL); renderPlano(alvo, c); } catch (e) { msg(e.message); $("#plIA").disabled = false; } };
+  $("#plPrev").onclick = async () => {
+    const x = coletar();
+    const dados = { primeiro_nome: String(c.nome || "").split(" ")[0], versao: rasc.versao, publicado_em: null, profissional: ME?.profissional?.nome || null, personalizacao: x.personalizacao, marcacoes: {}, clinica: { nome: "Homie" }, secoes: x.secoes.filter((s) => s.incluir) };
+    try { localStorage.setItem("homie_plano_preview", JSON.stringify(dados)); } catch {}
+    window.open((location.protocol === "file:" ? "plano.html" : URL_PACIENTE_PLANO) + "#preview", "_blank");
+  };
+  if ($("#plPub")) $("#plPub").onclick = async () => {
+    if (!confirm("Publicar o plano e enviar o link ao paciente pelo WhatsApp?")) return;
+    try { await salvar(); const r = await api({ acao: "publicar", plano_id: rasc.id, enviar: true }, URL_PL); alert(r.envio?.ok ? `Plano publicado e enviado (${r.envio.via}).` : `Plano publicado. Envio: ${r.envio?.erro || "não enviado"}. Link copiado.`); try { await navigator.clipboard.writeText(r.link); } catch {} renderPlano(alvo, c); }
+    catch (e) { msg(e.message); }
+  };
+  function ligaTopo() {
+    $("#plNovo").onclick = async () => { if (rasc && !confirm("Refazer descarta as edições do rascunho atual. Continuar?")) return; try { await api({ acao: "rascunho", paciente_id: c.id }, URL_PL); renderPlano(alvo, c); } catch (e) { alert(e.message); } };
+    if ($("#plCopiar")) $("#plCopiar").onclick = async () => { const l = `${d.url_base}#${pub.token_publico}`; try { await navigator.clipboard.writeText(l); $("#plCopiar").textContent = "Copiado"; } catch { prompt("Link do plano:", l); } };
+    if ($("#plRevogar")) $("#plRevogar").onclick = async () => { if (!confirm("Revogar o link? O paciente perde o acesso até um novo plano ser publicado.")) return; try { await api({ acao: "revogar", plano_id: pub.id }, URL_PL); renderPlano(alvo, c); } catch (e) { alert(e.message); } };
+  }
+  async function renderBiblioteca() {
+    const box = $("#plBib"); if (!box) return;
+    try {
+      const { conteudos } = await api({ acao: "conteudos" }, URL_PL); const adm = posso("protocolo", "administrar");
+      const PIL = { alimentacao: "Alimentação", atividade_fisica: "Movimento", sono: "Sono", estresse_saude_mental: "Mente", substancias: "Substâncias", relacoes: "Rede de apoio", tratamento: "Tratamento", obesidade: "Obesidade" };
+      box.innerHTML = `<h2 style="margin-top:0">Biblioteca de vídeos e materiais</h2><p class="muted" style="font-size:13px">Só os aprovados aparecem para o paciente. Confira cada link antes de aprovar.</p><div class="scroll"><table class="lista">${conteudos.map((k) => `<tr style="cursor:default"><td><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.titulo)}</a><br><span class="muted" style="font-size:12px">${esc(k.fonte)} · ${esc(PIL[k.pilar] || k.pilar)}${k.parceiro ? " · parceiro" : ""}${k.observacao ? " · " + esc(k.observacao) : ""}</span></td><td class="st-${k.status}">${esc(k.status)}</td><td>${adm ? (k.status === "aprovado" ? `<button class="btn sec sm" data-cst="${esc(k.id)}" data-v="arquivado">Arquivar</button>` : `<button class="btn sm" data-cst="${esc(k.id)}" data-v="aprovado">Aprovar</button>`) : ""}</td></tr>`).join("")}</table></div>`;
+      $$("[data-cst]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "conteudo_status", id: b.dataset.cst, status: b.dataset.v }, URL_PL); renderBiblioteca(); } catch (e) { alert(e.message); } }));
+    } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+  }
+}
+
 // ---------- roteamento ----------
 const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
@@ -798,7 +872,7 @@ async function abrirFicha(pid) {
       <div style="margin-top:10px;padding:8px 10px;background:#f1f8f6;border-radius:8px"><span class="acao">Próxima ação: ${esc(c.proxima_acao)}</span>
         <span style="float:right"><button class="btn sm" id="fReeng">Reengajar no WhatsApp</button> <button class="btn sec sm" id="fPausar">Pausar</button> <button class="btn sec sm" id="fEncerrar">Encerrar</button></span></div>
     </div>
-    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
+    <div class="abas" id="fAbas"><button data-a="conduta">Conduta (apoio IA)</button><button data-a="evolucao">Evolução</button><button data-a="prescricao">Prescrição</button><button data-a="plano">Plano de cuidado</button><button data-a="prontuario">Prontuário</button><button data-a="fotos">Fotos</button><button data-a="conversa">Conversa</button><button data-a="tarefas">Tarefas</button><button data-a="dados">Dados clínicos</button></div>
     <div id="fConteudo"><div class="vazio">Carregando…</div></div>`;
   $$("#fAbas button").forEach((b) => { b.classList.toggle("on", b.dataset.a === fichaAba); b.onclick = () => { fichaAba = b.dataset.a; abrirFicha(pid); }; });
   $("#fReeng").onclick = async () => { try { const r = await api({ acao: "reengajar", paciente_id: c.id }, URL_K); $("#fReeng").textContent = `Enviado (${r.via})`; carregar(); } catch (e) { alert(e.message); } };
@@ -816,6 +890,8 @@ async function abrirFicha(pid) {
         <div style="margin-top:12px">${tabelaSemanal(s)}</div>`;
     } else if (fichaAba === "prescricao") {
       await renderPrescricao(alvo, c);
+    } else if (fichaAba === "plano") {
+      await renderPlano(alvo, c);
     } else if (fichaAba === "prontuario") {
       await renderProntuario(alvo, c);
     } else if (fichaAba === "fotos") {

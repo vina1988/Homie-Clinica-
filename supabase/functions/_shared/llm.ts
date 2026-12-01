@@ -154,3 +154,15 @@ export async function lerArquivo<T>(base64: string, mime: string, instrucao: str
   if (!r?.ok) return null;
   return json<T>(textoDe(await r.json()));
 }
+
+/** JSON livre com o modelo clínico (uso: sugestões revisadas por profissional antes de chegar ao paciente). */
+export async function gerarJSON<T>(system: string, user: string, maxTokens = 1500): Promise<{ dados: T | null; bruto: string | null }> {
+  if (!LLM_ATIVO) return { dados: null, bruto: null };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: Math.max(maxTokens, 1024), system, messages: [{ role: "user", content: user }] }),
+  }).catch(() => null);
+  if (!r?.ok) { console.error("LLM erro", r ? await r.text() : "sem resposta"); return { dados: null, bruto: null }; }
+  const t = textoDe(await r.json());
+  return { dados: json<T>(t), bruto: t };
+}
