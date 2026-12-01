@@ -15,16 +15,24 @@ const KEY = env("ANTHROPIC_API_KEY") ?? "";
 export const MODELO = env("LLM_MODELO") ?? "claude-haiku-5-5";
 export const LLM_ATIVO = !!KEY && env("LLM_HABILITADO") !== "false";
 
+/** Pega o primeiro bloco de texto (modelos atuais podem devolver outros blocos antes) e registra quando não há texto. */
+// deno-lint-ignore no-explicit-any
+function textoDe(j: any): string | null {
+  const t = (j?.content ?? []).filter((b: { type: string }) => b.type === "text").map((b: { text: string }) => b.text).join("\n").trim();
+  if (!t) console.error("LLM sem texto", j?.stop_reason, JSON.stringify(j?.content ?? j).slice(0, 400));
+  return t || null;
+}
+
 async function chamar(system: string, user: string, maxTokens = 400): Promise<string | null> {
   if (!LLM_ATIVO) return null;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO, max_tokens: maxTokens, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: MODELO, max_tokens: Math.max(maxTokens, 1024), system, messages: [{ role: "user", content: user }] }),
   });
   if (!r.ok) { console.error("LLM erro", await r.text()); return null; }
   const j = await r.json();
-  return j.content?.[0]?.text ?? null;
+  return textoDe(j);
 }
 
 function json<T>(s: string | null): T | null {
@@ -122,10 +130,10 @@ Responda SOMENTE com JSON: {"resumo": "", "sinais_no_texto": [{"trecho": "", "in
   const user = `DADOS DO PACIENTE:\n${JSON.stringify(contexto)}\n\nPARECER DO MOTOR:\n${JSON.stringify(parecer)}\n\nMENSAGENS DO PACIENTE (mais recentes por último):\n${mensagens.map((m) => "- " + m).join("\n") || "(sem mensagens)"}`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: 1200, system, messages: [{ role: "user", content: user }] }),
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: 2000, system, messages: [{ role: "user", content: user }] }),
   }).catch(() => null);
   if (!r?.ok) { base.observacao_para_medico = "IA indisponível no momento: leitura feita só por regras."; return base; }
-  const j = json<Omit<AnaliseIA, "origem">>((await r.json()).content?.[0]?.text ?? null);
+  const j = json<Omit<AnaliseIA, "origem">>(textoDe(await r.json()));
   if (!j) { base.observacao_para_medico = "Resposta da IA fora do formato: leitura feita só por regras."; return base; }
   // trava: os sinais por regra nunca somem
   const sinais = [...porRegras, ...(j.sinais_no_texto ?? []).filter((x) => !porRegras.some((p) => p.interpretacao === x.interpretacao))];
@@ -141,8 +149,8 @@ export async function lerArquivo<T>(base64: string, mime: string, instrucao: str
     : { type: "image", source: { type: "base64", media_type: mime, data: base64 } };
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: maxTokens, messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: Math.max(maxTokens, 1024), messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
   }).catch(() => null);
   if (!r?.ok) return null;
-  return json<T>((await r.json()).content?.[0]?.text ?? null);
+  return json<T>(textoDe(await r.json()));
 }
