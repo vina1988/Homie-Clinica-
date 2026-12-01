@@ -24,6 +24,7 @@
   *  indicadores { canal?, coorte? }                  → painel de operação e desfecho clínico (clinica.indicadores)
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
+import { duplicadoRecente } from "../_shared/experiencia.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
 
@@ -67,6 +68,10 @@ Deno.serve(async (req) => {
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
       const primeiro = (p!.nome ?? "").split(" ")[0] || "tudo bem";
       const texto = b.texto || `Oi, ${primeiro}! Sentimos sua falta por aqui. Como você está com o tratamento? Se algo estiver difícil (efeito colateral, rotina, custo), me conta que a equipe te ajuda.`;
+      // "Sentimos sua falta" para quem falou com a gente há pouco soa robótico: reengajamento é para quem sumiu
+      const horasDesde = conv?.ultima_entrada_em ? (Date.now() - new Date(conv.ultima_entrada_em).getTime()) / 3600000 : Infinity;
+      if (!b.texto && horasDesde < 72) return json({ erro: `O paciente falou com a gente há ${Math.max(1, Math.round(horasDesde))} h. O reengajamento é para quem sumiu: responda pela conversa.` }, 409);
+      if (await duplicadoRecente(s, conv!.id, texto, 3600)) return json({ erro: "Essa mensagem já foi enviada a este paciente na última hora." }, 409);
       const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
       const body = dentro
         ? { type: "interactive", interactive: { type: "button", body: { text: texto }, action: { buttons: [
@@ -152,11 +157,43 @@ Deno.serve(async (req) => {
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
       const dentro = conv?.ultima_entrada_em && Date.now() - new Date(conv.ultima_entrada_em).getTime() < 23.5 * 3600 * 1000;
       if (!dentro) return json({ erro: "Fora da janela de 24 h do WhatsApp: use o reengajamento (template aprovado)." }, 400);
+      if (await duplicadoRecente(s, conv!.id, texto)) return json({ ok: true, duplicado: true });
       const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: { type: "text", text: { body: texto } }, tipo: "text" });
       // Quem responde assume a conversa: o assistente para de responder até a equipe devolver
       if (b.assumir !== false) await s.from("conversas").update({ modo: "humano", profissional_atribuido: prof.id }).eq("id", conv!.id);
       return json({ ok: true, erro: r.erro });
+    }
+
+    // ---------- Qualidade do canal WhatsApp: indicadores, conversas sinalizadas e backlog de melhorias ----------
+    if (b.acao === "canal_qualidade") {
+      const [{ data: diario }, { data: sinalizadas }, { data: melhorias }] = await Promise.all([
+        s.from("v_canal_qualidade").select("*").order("dia", { ascending: true }),
+        s.from("v_canal_sinalizadas").select("*").order("gravidade", { ascending: false }).limit(100),
+        s.from("canal_melhorias").select("*").order("status").order("created_at", { ascending: false }).limit(200),
+      ]);
+      const ordem: Record<string, number> = { em_andamento: 0, aberta: 1, feita: 2, descartada: 3 }, imp: Record<string, number> = { alto: 0, medio: 1, baixo: 2 };
+      (melhorias ?? []).sort((a: { status: string; impacto: string }, z: { status: string; impacto: string }) => ordem[a.status] - ordem[z.status] || imp[a.impacto] - imp[z.impacto]);
+      return json({ diario, sinalizadas, melhorias });
+    }
+    if (b.acao === "canal_melhoria_salvar") {
+      const agora = new Date().toISOString();
+      if (b.id) {
+        const upd: Record<string, unknown> = { updated_at: agora };
+        if (b.status) { if (!["aberta", "em_andamento", "feita", "descartada"].includes(b.status)) return json({ erro: "situação inválida" }, 400); upd.status = b.status; upd.feita_em = b.status === "feita" ? agora : null; }
+        if (typeof b.resultado === "string" && b.resultado.trim()) upd.resultado = b.resultado.trim().slice(0, 1000);
+        const { error } = await s.from("canal_melhorias").update(upd).eq("id", b.id);
+        if (error) return json({ erro: error.message }, 400);
+        await s.from("auditoria").insert({ ator: prof.id, acao: "CANAL_MELHORIA_ATUALIZADA", tabela: "canal_melhorias", registro_id: b.id, dados: upd });
+        return json({ ok: true });
+      }
+      const titulo = String(b.titulo ?? "").trim(), problema = String(b.problema ?? "").trim();
+      if (titulo.length < 4 || problema.length < 4) return json({ erro: "Preencha o título e o problema." }, 400);
+      const { data, error } = await s.from("canal_melhorias").insert({ titulo: titulo.slice(0, 200), problema: problema.slice(0, 2000), proposta: String(b.proposta ?? "").trim().slice(0, 2000) || null,
+        impacto: ["alto", "medio", "baixo"].includes(b.impacto) ? b.impacto : "medio", origem: ["conversa", "equipe", "indicador", "paciente", "revisao"].includes(b.origem) ? b.origem : "equipe", conversa_id: b.conversa_id || null, criado_por: prof.id }).select("id").single();
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ ator: prof.id, acao: "CANAL_MELHORIA_CRIADA", tabela: "canal_melhorias", registro_id: data.id, dados: { titulo } });
+      return json({ ok: true, id: data.id });
     }
 
     // ---------- Governança de IA: fila de validação, política por categoria e inventário ----------

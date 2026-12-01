@@ -9,6 +9,7 @@ import { lembretesDevidos, quandoExtenso } from "../_shared/agenda.ts";
 import { configAgenda, emailConsulta, linkSala, identProf } from "../_shared/teleconsulta.ts";
 import { decidir, ordenar, dataLocal, diaSemanaLocal, semanaISO, diaDeTratamento, noDia, plato, type Regra, type Config, type Devido } from "../_shared/regua.ts";
 import { rodadaRecorrente } from "../_shared/rastreio.ts";
+import { prazoEquipe } from "../_shared/experiencia.ts";
 
 const TEMPLATES: Record<string, { nome: string; texto: string }> = {
   checkin_semanal: { nome: "checkin_semanal", texto: "Oi! Hora do seu check-in semanal (1 minuto). Vamos?" },
@@ -25,9 +26,12 @@ Deno.serve(async (req) => {
   const esperado = Deno.env.get("CRON_SECRET") || (await s.from("agendador_config").select("token").eq("id", 1).maybeSingle()).data?.token;
   if (!esperado || recebido !== esperado) return json({ erro: "não autorizado" }, 401);
   const agora = new Date().toISOString();
-  const relatorio = { enviados: 0, sem_resposta: 0, presenciais: 0, sla: 0, regua: { novos: 0, enviados: 0, aguardando_janela: 0, limite: 0, expirados: 0 } };
+  const relatorio = { silencios: 0, enviados: 0, sem_resposta: 0, presenciais: 0, sla: 0, regua: { novos: 0, enviados: 0, aguardando_janela: 0, limite: 0, expirados: 0 } };
   const { data: cfgRow } = await s.from("regua_config").select("*").eq("id", 1).maybeSingle();
   const cfg: Config = { max_dia: 1, max_semana: 3, hora_inicio: 8, hora_fim: 20, fuso: "America/Sao_Paulo", templates_ativos: false, ...(cfgRow ?? {}) };
+
+  // 0) Vigia de silêncio: mensagem sem resposta automática há mais de 3 min → aviso ao paciente e equipe assume
+  await vigiaSilencio(s, relatorio);
 
   // 1) Envios devidos
   const { data: devidos } = await s.from("seguimentos").select("*, pacientes(wa_id, etapa)").eq("status", "agendado").lte("agendado_para", agora).limit(200);
@@ -271,5 +275,22 @@ async function lembretesConsultas(s: any, rel: Record<string, number>) {
         descricao: `Teleconsulta de ${quandoExtenso(new Date(ag.inicio))} não foi iniciada pelo profissional${ag.paciente_entrou_em ? " (o paciente entrou na sala)" : ""}. Verificar e remarcar.` });
     }
     if (JSON.stringify(lem) !== JSON.stringify(ag.lembretes ?? {})) await s.from("agendamentos").update({ lembretes: lem }).eq("id", ag.id);
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+async function vigiaSilencio(s: any, rel: { silencios: number }) {
+  const desde = new Date(Date.now() - 3 * 3600000).toISOString(), ate = new Date(Date.now() - 3 * 60000).toISOString();
+  const { data: convs } = await s.from("conversas").select("id, paciente_id, ultima_entrada_em, pacientes(wa_id)").eq("modo", "ia").gte("ultima_entrada_em", desde).lte("ultima_entrada_em", ate).limit(200);
+  for (const c of convs ?? []) {
+    const { data: us } = await s.from("mensagens").select("created_at").eq("conversa_id", c.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (us && +new Date(us.created_at) >= +new Date(c.ultima_entrada_em) - 1000) continue;
+    const wa_id = c.pacientes?.wa_id; if (!wa_id) continue;
+    const t = `Desculpe a demora! Sua mensagem chegou e já pedi para alguém da equipe te responder por aqui ${prazoEquipe()}.`;
+    const r = await wa.texto(wa_id, t);
+    await s.from("mensagens").insert({ conversa_id: c.id, direcao: "saida", autor: "sistema", wa_message_id: r.id, conteudo: t });
+    await s.from("conversas").update({ modo: "humano" }).eq("id", c.id);
+    await s.from("tarefas").insert({ paciente_id: c.paciente_id, tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(1), descricao: "Silêncio detectado: mensagem do paciente ficou sem resposta automática por mais de 3 min. Assumir a conversa e avisar a tecnologia." });
+    rel.silencios++;
   }
 }

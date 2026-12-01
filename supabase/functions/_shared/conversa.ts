@@ -19,6 +19,7 @@ import { avaliarRastreio } from "./rastreio.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
+import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano } from "./experiencia.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido } from "./questionarios.ts";
@@ -60,7 +61,7 @@ export async function avisarFalha(m: Record<string, any>, erro: unknown) {
     const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").ilike("descricao", "Falha técnica%").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
     if (!ja) await s.from("tarefas").insert({ paciente_id: pac.id, tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: new Date(Date.now() + 3600 * 1000).toISOString(), descricao: `Falha técnica no fluxo automático: ${String((erro as Error)?.message ?? erro).slice(0, 300)}. Assumir a conversa.` });
     if (conv) await s.from("conversas").update({ modo: "humano" }).eq("id", conv.id);
-    const t = "Tive um problema técnico para seguir agora, desculpe. Já avisei a equipe, que continua com você por aqui (8h às 20h). Se for urgente, ligue 192.";
+    const t = `Tive um problema técnico para seguir agora, desculpe. Já avisei a equipe, que continua com você por aqui ${prazoEquipe()}. Se for urgente, ligue 192.`;
     const r = await wa.texto(m.from, t);
     if (conv) await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "sistema", wa_message_id: r.id, conteudo: t });
   } catch (e) { console.error("falha ao avisar falha", e); }
@@ -82,6 +83,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   // Idempotência: a Meta pode reenviar o mesmo evento
   const { error: dup } = await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "entrada", autor: "paciente", wa_message_id: m.id, tipo: m.type, conteudo: mascararDocumentos(exibido), payload: mascararPayload(m) });
   if (dup?.code === "23505") return;
+  wa.marcarLida(m.id).catch(() => {}); // ✓✓ azul + "digitando..." enquanto o sistema responde
   await s.from("conversas").update({ ultima_entrada_em: new Date().toISOString() }).eq("id", conv.id);
   // Resposta a contato automático recente (taxa de resposta por regra da régua)
   await s.from("regua_envios").update({ status: "respondido", respondido_em: new Date().toISOString() }).eq("paciente_id", pac.id).eq("status", "enviado").gte("enviado_em", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
@@ -99,8 +101,24 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     conv.estado = "acompanhamento"; conv.contexto = {};
   }
   const ctx: Ctx = conv.contexto ?? {};
-  const enviar = async (fn: Promise<wa.Envio>, conteudo: string, autor: "ia" | "sistema" = "sistema") => {
-    const r = await fn;
+  // Nunca a mesma resposta duas vezes seguidas: na 2ª vez, ajuda contextual; se nem isso resolver, a equipe assume
+  let checouRepeticao = false;
+  const enviar = async (fn: () => Promise<wa.Envio>, conteudo: string, autor: "ia" | "sistema" = "sistema"): Promise<void> => {
+    if (!checouRepeticao) {
+      checouRepeticao = true;
+      const { data: ult } = await s.from("mensagens").select("conteudo, created_at, autor").eq("conversa_id", conv.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (ult && ult.autor !== "profissional" && seriaRepeticao(conteudo, { conteudo: ult.conteudo, em: ult.created_at })) {
+        if (conteudo.startsWith("ajuda:")) {
+          await s.from("conversas").update({ modo: "humano" }).eq("id", conv.id);
+          await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: "Paciente sem conseguir avançar no fluxo automático (ajuda repetida). Assumir a conversa." });
+          const t = `Vou chamar alguém da equipe para te ajudar pessoalmente. A resposta chega por aqui ${prazoEquipe()}.`;
+          return enviar(() => wa.texto(waId, t), "escalado: repetição");
+        }
+        const a = ajudaContextual(conv.estado, ctx);
+        return enviar(() => wa.botoes(waId, a.texto, a.botoes), a.rotulo);
+      }
+    }
+    const r = await fn();
     await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor, wa_message_id: r.id, conteudo, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
   };
   const setEstado = (estado: string, contexto: Ctx = ctx, extra: Record<string, unknown> = {}) =>
@@ -124,20 +142,21 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         endereco: modo === "cadastro" ? "Qual o *CEP* da sua casa? (usamos para saber sua cidade e estado)" : "Qual o *CEP* do endereço onde você quer receber o medicamento?",
         numero: `Endereço: ${p!.logradouro || "(rua não encontrada)"}, ${p!.bairro || ""} — ${p!.cidade}/${p!.uf}.\nQual o *número* e o *complemento*? (ex.: 243, apto 32 — ou 243, sem complemento)`,
       };
-      if (campo === "tabagismo") return enviar(wa.botoes(waId, `${extra}Última: você fuma (cigarro, vape ou outro)?`, [{ id: "tab:nunca", titulo: "Nunca fumei" }, { id: "tab:ex", titulo: "Já fumei, parei" }, { id: "tab:atual", titulo: "Fumo atualmente" }]), "pergunta tabagismo");
-      const t = extra + T[campo]; return enviar(wa.texto(waId, t), t);
+      if (campo === "tabagismo") return enviar(() => wa.botoes(waId, `${extra}Última: você fuma (cigarro, vape ou outro)?`, [{ id: "tab:nunca", titulo: "Nunca fumei" }, { id: "tab:ex", titulo: "Já fumei, parei" }, { id: "tab:atual", titulo: "Fumo atualmente" }]), "pergunta tabagismo");
+      const t = extra + T[campo]; return enviar(() => wa.texto(waId, t), t);
     };
     if (inicio) {
       const l = pend();
-      if (!l.length) { await setEstado("acompanhamento", {}); return enviar(wa.texto(waId, "Seus dados para a receita já estão completos. Obrigado!"), "dados completos"); }
+      if (!l.length) { await setEstado("acompanhamento", {}); return enviar(() => wa.texto(waId, "Seus dados para a receita já estão completos. Obrigado!"), "dados completos"); }
       return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só para emitir sua receita.\n\n");
     }
-    const campo = String(ctx.campo ?? ""); const v = textoLivre.trim();
+    const campo = String(ctx.campo ?? ""); const v = idInterativo === "dados:parar" ? "depois" : textoLivre.trim();
+    if (idInterativo === "dados:repetir") return perguntar(campo);
     // Saída da coleta: o paciente nunca fica preso num loop de perguntas
     if (/^(cancelar|sair|parar|depois|agora n[aã]o|mais tarde|erro)\b/i.test(v)) {
       await setEstado(modo === "cadastro" ? "aguardando_medico" : "acompanhamento", {});
       const t = "Tudo bem, paramos por aqui. Quando quiser continuar, digite *dados*. Se algo deu errado, digite *equipe* que alguém fala com você.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
     const upd: Record<string, unknown> = {};
     if (campo === "nome") {
@@ -150,10 +169,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const cep = normalizarCEP(v);
       if (cep) { const e = await buscarCEP(cep); if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep; }
       else return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
-      if (!upd.cidade) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+      if (!upd.cidade) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(() => wa.texto(waId, t), t); }
     } else if (campo === "endereco_manual") {
       const partes = v.split(",").map((x) => x.trim()).filter(Boolean); const cu = (partes.at(-1) ?? "").match(/^(.+?)\s*[\/\-]\s*([A-Za-z]{2})$/);
-      if (partes.length < 4 || !cu) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); const t = "Não consegui separar o endereço. Use vírgulas: *Rua X, 243, apto 32, Bairro, Cidade/UF*."; return enviar(wa.texto(waId, t), t); }
+      if (partes.length < 4 || !cu) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); const t = "Não consegui separar o endereço. Use vírgulas: *Rua X, 243, apto 32, Bairro, Cidade/UF*."; return enviar(() => wa.texto(waId, t), t); }
       Object.assign(upd, { logradouro: partes[0], numero: partes[1], complemento: partes.length > 4 ? partes.slice(2, -2).join(", ") : null, bairro: partes.at(-2), cidade: cu[1], uf: cu[2].toUpperCase(), endereco_validado: false });
     } else if (campo === "numero") {
       const m = v.match(/^\s*(\d+[A-Za-z]?|s\/?n)\s*,?\s*(.*)$/i); if (!m) return perguntar("numero", "Comece pelo número (ex.: 243, apto 32). ");
@@ -170,7 +189,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (modo === "cadastro") return fecharTriagem(base.msg_final ?? "Cadastro completo ✓ O médico vai revisar sua avaliação e responde por aqui.", base.exames);
     await setEstado("acompanhamento", {});
     await s.from("tarefas").update({ descricao: "Emitir a receita na plataforma (Memed): dados do paciente completos; pacote pronto na ficha, aba Prescrição." }).eq("paciente_id", pac.id).eq("tipo", "renovacao_receita").in("status", ["aberta", "em_andamento"]);
-    return enviar(wa.texto(waId, "Pronto, dados completos ✓ O médico vai emitir a sua receita digital e eu te envio aqui assim que estiver assinada."), "dados completos");
+    return enviar(() => wa.texto(waId, "Pronto, dados completos ✓ O médico vai emitir a sua receita digital e eu te envio aqui assim que estiver assinada."), "dados completos");
   }
 
   // 0) Arquivo recebido (exame, foto): guarda no prontuário antes de qualquer outra coisa
@@ -192,7 +211,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const msg = tri.codigos.includes("ideacao_suicida")
         ? "Obrigado por nos contar. Você não está sozinho(a). Uma pessoa da nossa equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 (SAMU) ou 188 (CVV, 24 h, gratuito)."
         : "Entendi. Isso precisa de atenção de um profissional. Se a pessoa estiver com dor muito forte, desmaio, falta de ar ou piora rápida, procure o pronto-socorro ou ligue 192. Já acionei a equipe médica, que vai falar com você em instantes. Se estiver usando a medicação, não aplique a próxima dose até falar com o médico.";
-      return enviar(wa.texto(waId, msg), msg);
+      return enviar(() => wa.texto(waId, msg), msg);
     }
     // Sinais de risco alimentar ou emocional sem urgência imediata: humano em até 2 h, sem IA (categoria nunca libera).
     // Se a equipe já conduz a conversa, só registra a tarefa (se não houver) e segue para o modo humano.
@@ -205,7 +224,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       if (!ja) await criarTarefa({ tipo: "saude_mental", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Sinal de cuidado (${tri.cuidado.join(", ")}): "${textoLivre.slice(0, 300)}"` });
       await setEstado(conv.estado, ctx, { modo: "humano" });
       const msg = "Obrigado por confiar isso a nós. É importante e uma pessoa da equipe vai conversar com você por aqui ainda hoje. Se em algum momento sentir que não está seguro(a), ligue 188 (CVV, 24 h, gratuito) ou 192.";
-      return enviar(wa.texto(waId, msg), msg);
+      return enviar(() => wa.texto(waId, msg), msg);
     }
   }
 
@@ -214,7 +233,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const [, op, encId] = idInterativo.split(":");
     const { data: enc } = await s.from("encaminhamentos").select("id, area, status, paciente_id, parceiros(nome)").eq("id", encId).maybeSingle();
     if (!enc || enc.paciente_id !== pac.id) return;
-    if (enc.status !== "proposto") { const t = "Essa proposta já foi respondida. Se quiser mudar, responda \"equipe\"."; return enviar(wa.texto(waId, t), t); }
+    if (enc.status !== "proposto") { const t = "Essa proposta já foi respondida. Se quiser mudar, responda \"equipe\"."; return enviar(() => wa.texto(waId, t), t); }
     const AREA_TAREFA: Record<string, string> = { psicologia: "psicologia", nutricao: "nutricao", exercicio: "educacao_fisica" };
     if (op === "s") {
       const { data: cons } = await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "compartilhamento_parceiro", versao_termo: TERMO_VERSAO, aceito: true, canal: "whatsapp", evidencia: { wa_message_id: m.id, encaminhamento_id: enc.id } }).select("id").single();
@@ -223,24 +242,56 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const parceiro = (enc as any).parceiros?.nome;
       await criarTarefa({ tipo: AREA_TAREFA[enc.area] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(48), descricao: `Paciente aceitou encaminhamento (${enc.area}${parceiro ? `, ${parceiro}` : ""}). Concluir com o parceiro e registrar o retorno na ficha.` });
       const t = "Combinado! A equipe vai organizar o encaminhamento e te passa os próximos passos por aqui.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
     await s.from("encaminhamentos").update({ status: "recusado", updated_at: new Date().toISOString() }).eq("id", enc.id);
     const t = "Tudo bem, respeitamos sua decisão. Se mudar de ideia ou quiser conversar sobre isso, é só responder \"equipe\".";
-    return enviar(wa.texto(waId, t), t);
+    return enviar(() => wa.texto(waId, t), t);
   }
 
   // 2) Modo humano: a equipe conduz pelo console
   if (conv.modo === "humano") {
     const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
     if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Nova mensagem: "${exibido.slice(0, 200)}"` });
+    const { data: us } = await s.from("mensagens").select("created_at").eq("conversa_id", conv.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (precisaAvisoHumano(us?.created_at)) {
+      const t = `Recebi sua mensagem. Ela já está com a equipe, que responde por aqui ${prazoEquipe()}.`;
+      return enviar(() => wa.texto(waId, t), "ack humano");
+    }
     return;
   }
 
   if (idInterativo === "humano" || (textoLivre.length <= 40 && /\b(equipe|atendente|humano|algu[eé]m da equipe|falar com algu[eé]m|pessoa de verdade)\b/i.test(textoLivre))) {
     await setEstado(conv.estado, ctx, { modo: "humano" });
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: "Paciente pediu para falar com a equipe" });
-    return enviar(wa.texto(waId, "Certo! Chamei alguém da equipe, que responde por aqui em breve (horário de atendimento: 8h às 20h)."), "escalonado");
+    return enviar(() => wa.texto(waId, `Certo! Chamei alguém da equipe, que responde por aqui ${prazoEquipe()}.`), "escalonado");
+  }
+
+  // Paciente perdido: explica o passo atual e oferece saídas (nunca repete a última pergunta sem contexto)
+  if (textoLivre && sinalFrustracao(textoLivre)) {
+    const a = ajudaContextual(conv.estado, ctx);
+    return enviar(() => wa.botoes(waId, a.texto, a.botoes), a.rotulo);
+  }
+  // Botões da ajuda no questionário: repetir, pausar e retomar (respostas ficam salvas)
+  if (idInterativo === "q:repetir" && conv.estado === "questionario" && ctx.qid) {
+    const item = QUESTIONARIOS[ctx.qid].itens[ctx.idx!];
+    return enviar(() => wa.perguntar(waId, item, ""), item.texto);
+  }
+  if (idInterativo === "consent:repetir") {
+    const msg = MSG_CONSENT();
+    await setEstado("consent_canal", ctx.respostas ? ctx : { respostas: {} });
+    return enviar(() => wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), "consentimento (repetido)");
+  }
+  if (idInterativo === "q:pausar" && conv.estado === "questionario") {
+    await setEstado("questionario_pausado", ctx);
+    const t = "Combinado! Suas respostas ficaram salvas. Quando quiser continuar, toque no botão ou escreva *continuar*.";
+    return enviar(() => wa.botoes(waId, t, [{ id: "q:continuar", titulo: "Continuar agora" }]), "questionário pausado");
+  }
+  if (conv.estado === "questionario_pausado" && (idInterativo === "q:continuar" || /^(continuar|seguir|retomar|voltar|vamos)\b/i.test(textoLivre.trim()))) {
+    await setEstado("questionario", { ...ctx, tentativas: 0 });
+    const item = QUESTIONARIOS[ctx.qid!].itens[ctx.idx!];
+    await enviar(() => wa.texto(waId, "Vamos lá, de onde paramos:"), "questionário retomado");
+    return enviar(() => wa.perguntar(waId, item, ""), item.texto);
   }
 
   // 3) Menu do app: disponível depois que a jornada começou (fora de questionário e de consentimento)
@@ -248,24 +299,24 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   if (idInterativo === "menu" || /^(menu|in[ií]cio|ajuda|op[cç][oõ]es)$/i.test(textoLivre.trim())) {
     if (!emFluxoFechado || /^menu$/i.test(textoLivre.trim()) || idInterativo === "menu") {
       if (conv.estado === "questionario") await setEstado("acompanhamento", {}); // pausa o questionário; retoma pelo menu
-      return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+      return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     }
   }
   if (idInterativo === "dose:ok") {
     const { data: rx } = await s.from("receitas").select("id, dose_mg").eq("paciente_id", pac.id).neq("status", "cancelada").order("created_at", { ascending: false }).limit(1).maybeSingle();
     await s.from("doses").insert({ paciente_id: pac.id, receita_id: rx?.id ?? null, dose_mg: rx?.dose_mg ?? 0, fonte: "lembrete" });
     const t = "Registrado ✓ Boa semana! Se sentir algum efeito, é só escrever aqui.";
-    return enviar(wa.texto(waId, t), t);
+    return enviar(() => wa.texto(waId, t), t);
   }
   if (conv.estado !== "questionario" && /^(parar|pare|sair da lista|n[aã]o quero (mais )?(receber|mensagens|dicas))\b/i.test(textoLivre.trim())) {
     await s.from("pacientes").update({ optout_proativo: true, optout_em: new Date().toISOString() }).eq("id", pac.id);
     const t = "Combinado: você não vai mais receber dicas e lembretes automáticos. Mantemos só o essencial para a sua segurança (check-in do tratamento e avisos clínicos). Para voltar a receber, digite *voltar*.";
-    return enviar(wa.texto(waId, t), t);
+    return enviar(() => wa.texto(waId, t), t);
   }
   if (conv.estado !== "questionario" && /^voltar( a receber)?$/i.test(textoLivre.trim()) && pac.optout_proativo) {
     await s.from("pacientes").update({ optout_proativo: false, optout_em: null }).eq("id", pac.id);
     const t = "Pronto, você volta a receber nossas dicas e lembretes.";
-    return enviar(wa.texto(waId, t), t);
+    return enviar(() => wa.texto(waId, t), t);
   }
   // E-mail para lembretes da consulta (pedido logo após marcar)
   if (idInterativo === "email:pular" || (conv.estado === "coleta_email" && textoLivre && !idInterativo)) {
@@ -273,9 +324,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (idInterativo === "email:pular" || /^(n[aã]o|pular|prefiro n[aã]o|sem e-?mail|depois)\b/.test(v)) {
       await setEstado("acompanhamento", {});
       const t = "Sem problema. Os avisos da consulta chegam por aqui. Para ver ou remarcar, digite *consulta*.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
-    if (!emailValido(v)) return enviar(wa.botoes(waId, "Esse e-mail não parece válido. Pode conferir? (ex.: nome@gmail.com)", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "email inválido");
+    if (!emailValido(v)) return enviar(() => wa.botoes(waId, "Esse e-mail não parece válido. Pode conferir? (ex.: nome@gmail.com)", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "email inválido");
     await s.from("pacientes").update({ email: v }).eq("id", pac.id);
     await s.from("auditoria").insert({ acao: "EMAIL_INFORMADO", tabela: "pacientes", registro_id: pac.id, dados: { origem: "agenda" } });
     await setEstado("acompanhamento", {});
@@ -288,24 +339,25 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       }
     }
     const t = `Anotado ✓ Enviei a confirmação para ${v}. Você recebe um lembrete na véspera e o link da sala minutos antes.`;
-    return enviar(wa.texto(waId, t), t);
+    return enviar(() => wa.texto(waId, t), t);
   }
   const atalhoConsulta = conv.estado !== "questionario" && /^(consulta|minha consulta|remarcar( consulta)?|agendar( consulta)?|marcar consulta|cancelar consulta|teleconsulta)\??$/i.test(textoLivre.trim()) ? "ag:minha" : null;
   const atalhoPlano = conv.estado !== "questionario" && /^(meu )?plano\??$/i.test(textoLivre.trim()) ? "m:plano" : null;
-  if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano || atalhoConsulta) {
-    const r = await tratarMenu({ s, pac, conv, waId, id: atalhoPlano ?? atalhoConsulta ?? idInterativo!, enviar, iniciarQuestionario });
+  const atalhoReceita = conv.estado !== "questionario" && textoLivre.length <= 120 && /\breceit(a|u[aá]rio)s?\b/i.test(textoLivre) && !/\?.*(posso|pode|devo)/i.test(textoLivre) ? "m:receita" : null;
+  if ((idInterativo && /^(m|ag|ev|cont):/.test(idInterativo)) || atalhoPlano || atalhoConsulta || atalhoReceita) {
+    const r = await tratarMenu({ s, pac, conv, waId, id: atalhoPlano ?? atalhoConsulta ?? atalhoReceita ?? idInterativo!, enviar, iniciarQuestionario });
     if (r !== NAO_TRATADO) return;
   }
   // Envio de exames e fotos (menu "Enviar exame ou foto" e botão após o check-in)
   const ANGULOS = ["frente", "lado", "costas"];
   const pedirArquivo = async (tipo: TipoArquivo, texto: string, angulo?: string) => {
     await setEstado("aguardando_arquivo", { arquivo_tipo: tipo, angulo: angulo ?? null, estado_anterior: conv.estado === "aguardando_arquivo" ? ctx.estado_anterior : conv.estado });
-    return enviar(wa.botoes(waId, texto, [{ id: "arq:cancelar", titulo: "Agora não" }]), texto);
+    return enviar(() => wa.botoes(waId, texto, [{ id: "arq:cancelar", titulo: "Agora não" }]), texto);
   };
   const voltarEstado = () => setEstado((ctx.estado_anterior as string) || "acompanhamento", {});
   if (idInterativo === "m:arquivos") {
     const t = "O que você quer enviar?";
-    return enviar(wa.botoes(waId, t, [{ id: "arq:exame", titulo: "Resultado de exame" }, { id: "arq:balanca", titulo: "Foto da balança" }, { id: "arq:fotos", titulo: "Fotos de progresso" }]), t);
+    return enviar(() => wa.botoes(waId, t, [{ id: "arq:exame", titulo: "Resultado de exame" }, { id: "arq:balanca", titulo: "Foto da balança" }, { id: "arq:fotos", titulo: "Fotos de progresso" }]), t);
   }
   if (idInterativo === "arq:exame") return pedirArquivo("exame", "Envie a foto ou o PDF do resultado. Pode mandar mais de um, um de cada vez. O médico confere os valores antes de entrarem no seu prontuário.");
   if (idInterativo === "arq:balanca") return pedirArquivo("foto_balanca", "Suba na balança e envie uma foto do visor mostrando o número, de perto e sem reflexo. Isso confirma o peso do seu check-in.");
@@ -313,28 +365,28 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const { data: cons } = await s.from("consentimentos").select("aceito").eq("paciente_id", pac.id).eq("tipo", "fotos_progresso").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (idInterativo === "fotos:nao") {
       await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "fotos_progresso", versao_termo: "fotos-v1", aceito: false, canal: "whatsapp", evidencia: { wa_message_id: m.id } });
-      return enviar(wa.texto(waId, "Tudo bem, sem fotos. Seu acompanhamento continua normalmente. Se mudar de ideia, é só voltar em *menu > Enviar exame ou foto*."), "fotos recusadas");
+      return enviar(() => wa.texto(waId, "Tudo bem, sem fotos. Seu acompanhamento continua normalmente. Se mudar de ideia, é só voltar em *menu > Enviar exame ou foto*."), "fotos recusadas");
     }
     if (idInterativo === "fotos:sim") await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "fotos_progresso", versao_termo: "fotos-v1", aceito: true, canal: "whatsapp", evidencia: { wa_message_id: m.id } });
     else if (!cons?.aceito) {
       const t = "As fotos de progresso são *opcionais* e ajudam você e o médico a ver mudanças que a balança não mostra.\n\n• Ficam no seu prontuário, com acesso só da equipe que cuida de você.\n• *Não* são usadas em divulgação.\n• Você pode pedir para parar quando quiser.\n\nVocê autoriza guardar suas fotos de progresso?";
-      return enviar(wa.botoes(waId, t, [{ id: "fotos:sim", titulo: "Autorizo" }, { id: "fotos:nao", titulo: "Não autorizo" }]), t);
+      return enviar(() => wa.botoes(waId, t, [{ id: "fotos:sim", titulo: "Autorizo" }, { id: "fotos:nao", titulo: "Não autorizo" }]), t);
     }
     return pedirArquivo("foto_progresso", "Vamos tirar 3 fotos, sempre do mesmo jeito para comparar depois:\n• roupa justa (top/short ou roupa íntima)\n• fundo liso, boa luz, celular na altura do umbigo, a uns 2 metros\n• corpo inteiro, braços soltos\n\n*Foto 1 de 3: de frente.*", "frente");
   }
-  if (idInterativo === "arq:cancelar") { await voltarEstado(); return enviar(wa.texto(waId, "Combinado. Quando quiser enviar um arquivo, use *menu > Enviar exame ou foto*."), "arquivo cancelado"); }
+  if (idInterativo === "arq:cancelar") { await voltarEstado(); return enviar(() => wa.texto(waId, "Combinado. Quando quiser enviar um arquivo, use *menu > Enviar exame ou foto*."), "arquivo cancelado"); }
 
   // Arquivo recebido: responde de forma honesta sobre o que aconteceu com ele
   if (midiaFalhou) {
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: "Paciente enviou um arquivo que não pôde ser salvo (falha no download da Meta). Pedir reenvio." });
-    return enviar(wa.texto(waId, "Não consegui salvar o arquivo que você enviou. Pode tentar mandar de novo? Se continuar, a equipe vai te ajudar."), "falha arquivo");
+    return enviar(() => wa.texto(waId, "Não consegui salvar o arquivo que você enviou. Pode tentar mandar de novo? Se continuar, a equipe vai te ajudar."), "falha arquivo");
   }
   if (arquivo) {
     if (arquivo.tipo === "foto_progresso") {
       const i = ANGULOS.indexOf(String(ctx.angulo ?? "frente"));
       if (i >= 0 && i < ANGULOS.length - 1) return pedirArquivo("foto_progresso", `Recebi! *Foto ${i + 2} de 3: ${ANGULOS[i + 1] === "lado" ? "de lado" : "de costas"}.*`, ANGULOS[i + 1]);
       await voltarEstado();
-      return enviar(wa.texto(waId, "Pronto, suas 3 fotos foram guardadas no seu prontuário. Daqui a um mês eu te lembro de tirar as próximas para comparar."), "fotos ok");
+      return enviar(() => wa.texto(waId, "Pronto, suas 3 fotos foram guardadas no seu prontuário. Daqui a um mês eu te lembro de tirar as próximas para comparar."), "fotos ok");
     }
     if (arquivo.tipo === "foto_balanca") {
       await voltarEstado();
@@ -345,17 +397,17 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         : v.status === "sem_peso_informado" ? "Foto recebida. Faça o check-in para registrarmos o peso junto com ela (digite *check-in*)."
         : v.status === "ilegivel" ? "Recebi a foto, mas não consegui ler o visor. Se puder, tire outra mais de perto e sem reflexo."
         : "Foto da balança recebida e guardada. A equipe confere o peso.";
-      return enviar(wa.texto(waId, msg), msg);
+      return enviar(() => wa.texto(waId, msg), msg);
     }
     if (arquivo.tipo === "exame") {
       const r = await extrairExames(s, arquivo).catch(() => ({ extraidos: 0, alertas: [] as string[] }));
       const alertas = (r as { alertas?: string[] }).alertas ?? [];
       await criarTarefa({ tipo: "retorno", prioridade: alertas.length ? "alta" : "normal", sla_ate: horasDepois(alertas.length ? 12 : 72), descricao: `Exame recebido: conferir ${r.extraidos ? `${r.extraidos} valor(es) extraído(s) pela IA` : "e lançar os valores"}.${alertas.length ? " Alertas: " + alertas.join("; ") : ""}` });
       if (conv.estado === "aguardando_arquivo") await setEstado("aguardando_arquivo", ctx); // aceita mais de um laudo
-      return enviar(wa.botoes(waId, "Exame recebido e anexado ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?", [{ id: "arq:cancelar", titulo: "Era só esse" }]), "exame recebido");
+      return enviar(() => wa.botoes(waId, "Exame recebido e anexado ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?", [{ id: "arq:cancelar", titulo: "Era só esse" }]), "exame recebido");
     }
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente enviou um arquivo (foto/documento). Classificar no prontuário." });
-    return enviar(wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
+    return enviar(() => wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
   }
 
   // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço, tabagismo)
@@ -369,16 +421,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "uso_fora_da_bula", versao_termo: idInterativo.slice(12), aceito: true, canal: "whatsapp",
       evidencia: { wa_message_id: m.id, botao: exibido, em: new Date().toISOString() } });
     await criarTarefa({ tipo: "revisao_assincrona", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente aceitou o TCLE de uso fora da bula. Conferir as demais salvaguardas e seguir com a decisão." });
-    return enviar(wa.texto(waId, "Obrigado. Seu aceite foi registrado no prontuário. O médico segue com a avaliação e te responde por aqui."), "tcle aceito");
+    return enviar(() => wa.texto(waId, "Obrigado. Seu aceite foi registrado no prontuário. O médico segue com a avaliação e te responde por aqui."), "tcle aceito");
   }
   if (idInterativo === "tcle:duvida") {
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(12), descricao: "Paciente tem dúvidas sobre o TCLE de uso fora da bula: o médico deve responder antes da receita." });
-    return enviar(wa.texto(waId, "Sem problema. Vou pedir para o médico falar com você e tirar as dúvidas antes de qualquer decisão."), "tcle dúvida");
+    return enviar(() => wa.texto(waId, "Sem problema. Vou pedir para o médico falar com você e tirar as dúvidas antes de qualquer decisão."), "tcle dúvida");
   }
 
   if (idInterativo?.startsWith("faq:ok:")) {
     await s.from("respostas_usos").insert({ resposta_id: idInterativo.slice(7), paciente_id: pac.id, canal: "bot", util: true });
-    return enviar(wa.texto(waId, "Que bom que ajudou! Se precisar, digite *menu* ou *equipe*."), "faq útil");
+    return enviar(() => wa.texto(waId, "Que bom que ajudou! Se precisar, digite *menu* ou *equipe*."), "faq útil");
   }
 
   // 4) Máquina de estados
@@ -387,19 +439,19 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     case "aguardando_site": {
       if (TRIAGEM_WHATSAPP) {
         const intro = `Olá! Aqui é a ${MARCA.nome}, ${MARCA.descricao}.\n\n${DT}.\n\nVou fazer a avaliação inicial com você por aqui. Leva poucos minutos.`;
-        await enviar(wa.texto(waId, intro), intro);
+        await enviar(() => wa.texto(waId, intro), intro);
         const msg = MSG_CONSENT();
         await setEstado("consent_canal", { respostas: {} });
-        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
+        return enviar(() => wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
       }
       if (conv.estado === "aguardando_site") {
         const msg = `Ainda não recebi sua avaliação inicial. O link é ${LINK_AVALIACAO}. Se tiver alguma dúvida, posso chamar a equipe.`;
-        return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+        return enviar(() => wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
       }
       // Entrada única é o questionário do site. Quem chega direto ao WhatsApp é direcionado para lá.
       const msg = `Olá! Aqui é a ${MARCA.nome}, ${MARCA.descricao}.\n\n${DT}.\n\nPara começar, responda a avaliação inicial (leva poucos minutos): ${LINK_AVALIACAO}\n\nDepois disso, seguimos o acompanhamento por aqui.`;
       await setEstado("aguardando_site");
-      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+      return enviar(() => wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
     }
     case "boas_vindas_site":
     case "consent_canal": {
@@ -412,34 +464,38 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       if (falta.length && conv.estado === "consent_canal") {
         const semIA = idInterativo === "canal:semia" || /\b(sem (ia|intelig[eê]ncia)|s[oó] telessa[uú]de|s[oó] (com )?(a )?equipe|s[oó] humano)\b/i.test(textoLivre);
         const ok = semIA || idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo)\b/i.test(textoLivre);
-        if (!ok) { await setEstado("sem_consentimento"); return enviar(wa.texto(waId, "Entendido. Sem a autorização de telessaúde não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
+        if (!ok) { await setEstado("sem_consentimento"); return enviar(() => wa.texto(waId, "Entendido. Sem a autorização de telessaúde não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
         // Recusa da IA é respeitada (Res. CFM 2.454/2026): telessaúde aceita, uso de IA registrado como recusado
         await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: !(semIA && tipo === "uso_ia"), evidencia: { wa_message_id: m.id } })));
         if (semIA) {
           await s.from("conversas").update({ sem_ia: true }).eq("id", conv.id);
           conv.sem_ia = true;
-          await enviar(wa.texto(waId, "Combinado: seguimos sem inteligência artificial. As perguntas de segurança continuam automáticas (são fixas, sem IA) e toda dúvida que você escrever vai direto para a equipe."), "sem IA");
+          await enviar(() => wa.texto(waId, "Combinado: seguimos sem inteligência artificial. As perguntas de segurança continuam automáticas (são fixas, sem IA) e toda dúvida que você escrever vai direto para a equipe."), "sem IA");
         }
       } else if (falta.length) {
         const msg = MSG_CONSENT();
         await setEstado("consent_canal");
-        return enviar(wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
+        return enviar(() => wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), msg);
       }
       const respostas = ctx.respostas ?? {};
       const faltam = itensFaltantes(QUESTIONARIOS.triagem_inicial, respostas);
       if (!faltam.length) {
         const reg = await registrarAvaliacaoInicial(s, pac.id, ctx.resposta_id!, respostas);
         await setEstado("aguardando_medico", {});
-        return enviar(wa.texto(waId, reg.msg), reg.msg);
+        return enviar(() => wa.texto(waId, reg.msg), reg.msg);
       }
-      return iniciarQuestionario("triagem_inicial", (Object.keys(respostas).length ? `Recebemos sua avaliação do site, obrigado! Faltam ${faltam.length} perguntas de segurança que o médico precisa antes de revisar.` : "Obrigado! Vamos começar."), respostas, ctx.resposta_id);
+      return iniciarQuestionario("triagem_inicial", (Object.keys(respostas).length ? "Recebemos sua avaliação do site, obrigado! Faltam algumas perguntas de segurança que o médico precisa antes de revisar." : "Obrigado! Vamos começar."), respostas, ctx.resposta_id);
     }
     case "sem_consentimento": {
       await setEstado("boas_vindas_site");
-      return enviar(wa.texto(waId, "Se quiser retomar, responda \"continuar\"."), "retomar");
+      return enviar(() => wa.texto(waId, "Se quiser retomar, responda \"continuar\"."), "retomar");
     }
     case "questionario":
       return responderQuestionario();
+    case "questionario_pausado": {
+      const t = "Sua avaliação está pausada, com as respostas salvas. Quer continuar agora?";
+      return enviar(() => wa.botoes(waId, t, [{ id: "q:continuar", titulo: "Continuar agora" }, { id: "humano", titulo: "Falar com a equipe" }]), "lembrete: questionário pausado");
+    }
     default:
       return textoLivreForaDeQuestionario();
   }
@@ -448,13 +504,13 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   /** Fim da triagem: mensagem com a rota e, se o paciente disse que tem exames à mão, já pede o arquivo. */
   async function fecharTriagem(msgFinal: string, exames?: string) {
     if (exames === "envio_agora") {
-      await enviar(wa.texto(waId, msgFinal), msgFinal);
+      await enviar(() => wa.texto(waId, msgFinal), msgFinal);
       const t = "Para adiantar: mande a foto ou o PDF dos seus exames (glicemia ou hemoglobina glicada, colesterol, rins e fígado). Um arquivo por mensagem.";
       await setEstado("aguardando_arquivo", { arquivo_tipo: "exame", angulo: null, estado_anterior: "aguardando_medico" });
-      return enviar(wa.botoes(waId, t, [{ id: "arq:cancelar", titulo: "Mando depois" }]), t);
+      return enviar(() => wa.botoes(waId, t, [{ id: "arq:cancelar", titulo: "Mando depois" }]), t);
     }
     await setEstado("aguardando_medico", {});
-    return enviar(wa.texto(waId, msgFinal), msgFinal);
+    return enviar(() => wa.texto(waId, msgFinal), msgFinal);
   }
   /** Progresso discreto: tempo restante a cada 5 respostas (~12 s por pergunta). */
   function progresso(qid: string, idx: number, respostas: Record<string, unknown>, n: number) {
@@ -480,9 +536,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const total = q.itens.filter((i) => condicaoOk(i, prefill) && !respondido(i, prefill)).length;
     const dur = Math.max(1, Math.round((total * 12) / 60));
     const introT = intro ? `${intro} Leva cerca de ${dur} min.` : "";
-    if (introT) await enviar(wa.texto(waId, introT), introT);
+    if (introT) await enviar(() => wa.texto(waId, introT), introT);
     const item = q.itens[novo.idx!];
-    return enviar(wa.perguntar(waId, item, ""), item.texto);
+    return enviar(() => wa.perguntar(waId, item, ""), item.texto);
   }
 
   async function responderQuestionario() {
@@ -505,10 +561,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       await setEstado("questionario", { ...ctx, tentativas: tent });
       if (tent >= 3) {
         await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(4), descricao: `Dificuldade no item ${item.id} do ${q.id}` });
-        return enviar(wa.botoes(waId, "Parece que essa pergunta ficou confusa. Quer ajuda de alguém da equipe?", [{ id: "humano", titulo: "Falar com a equipe" }]), "oferta humano");
+        return enviar(() => wa.botoes(waId, "Parece que essa pergunta ficou confusa. Quer ajuda de alguém da equipe?", [{ id: "humano", titulo: "Falar com a equipe" }]), "oferta humano");
       }
       const dica = item.tipo === "numero" ? `Responda só com o número${item.unidade ? ` em ${item.unidade}` : ""}.` : item.tipo === "multipla" ? "Responda com os números separados por vírgula." : "Toque em uma das opções.";
-      return enviar(wa.perguntar(waId, item, dica), `reforço ${item.id}`);
+      return enviar(() => wa.perguntar(waId, item, dica), `reforço ${item.id}`);
     }
 
     const respostas = { ...(ctx.respostas ?? {}) };
@@ -518,7 +574,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (prox >= 0) {
       const n = (ctx.n ?? 0) + 1;
       await setEstado("questionario", { ...ctx, idx: prox, respostas, tentativas: 0, n });
-      return enviar(wa.perguntar(waId, q.itens[prox], progresso(q.id, prox, respostas, n)), q.itens[prox].texto);
+      return enviar(() => wa.perguntar(waId, q.itens[prox], progresso(q.id, prox, respostas, n)), q.itens[prox].texto);
     }
     return concluirQuestionario(q.id, respostas);
   }
@@ -535,7 +591,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const faltaCad = !pAtual?.cidade || faltantes(pAtual).some((f) => ["nome", "data_nascimento"].includes(f.campo));
       if (faltaCad) {
         const t = "Obrigado! Para concluir, preciso de 3 dados de cadastro.";
-        await enviar(wa.texto(waId, t), t);
+        await enviar(() => wa.texto(waId, t), t);
         return coletarDados(true, "cadastro", { msg_final: reg.msg, exames });
       }
       return fecharTriagem(reg.msg, exames);
@@ -553,7 +609,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const t = ra.acoes.some((a) => a.tipo === "saude_mental")
         ? "Obrigado por responder com sinceridade. Alguém da equipe vai conversar com você por aqui nos próximos dias. Se em algum momento não se sentir seguro(a), ligue 188 (CVV, 24 h) ou 192."
         : "Obrigado! Suas respostas ajudam a equipe a cuidar de você. Continue contando como está nos check-ins.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
     if (qid === "reavaliacao_trimestral") {
       const phq2 = ((respostas.phq9 as number[]) ?? []).slice(0, 2).reduce((a, b) => a + (Number(b) || 0), 0);
@@ -563,7 +619,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       else await criarTarefa({ paciente_id: pac.id, tipo: "retorno", dominio: "enfermagem", prioridade: "baixa", sla_ate: horasDepois(120), descricao: "Reavaliação trimestral respondida: atualizar o plano de cuidado ao estágio de mudança." });
       await setEstado("acompanhamento", {});
       const t = "Obrigado! Suas respostas ajudam a equipe a ajustar o seu plano. Se algo mudar, você recebe a versão nova por aqui.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
     if (qid === "seguimento_semanal") {
       const { data: prim } = await s.from("medidas").select("valor").eq("paciente_id", pac.id).eq("tipo", "peso").order("medido_em").limit(1).maybeSingle();
@@ -621,8 +677,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const msg = rr.rota === "urgencia"
         ? "Obrigado. O que você relatou precisa de avaliação agora: não aplique a próxima dose e aguarde o contato da equipe, que já foi acionada. Se piorar, procure o pronto-socorro ou ligue 192."
         : `Check-in registrado! ${rr.perda_pct > 0 ? `Você já reduziu ${rr.perda_pct}% do peso inicial. ` : ""}${rr.acoes.some((a) => a.codigo.startsWith("EA_")) ? "A equipe vai olhar os sintomas que você relatou. " : ""}Lembre: proteína em todas as refeições e treino de força 2 a 3 vezes por semana ajudam a preservar a massa muscular.\n\nSe puder, envie uma foto do visor da balança para confirmar o peso.`;
-      if (rr.rota === "urgencia") return enviar(wa.texto(waId, msg), msg);
-      return enviar(wa.botoes(waId, msg, [{ id: "arq:balanca", titulo: "Foto da balança" }, { id: "menu", titulo: "Menu" }]), msg);
+      if (rr.rota === "urgencia") return enviar(() => wa.texto(waId, msg), msg);
+      return enviar(() => wa.botoes(waId, msg, [{ id: "arq:balanca", titulo: "Foto da balança" }, { id: "menu", titulo: "Menu" }]), msg);
     }
   }
 
@@ -633,19 +689,18 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
     if (/presencial/i.test(textoLivre)) {
       await criarTarefa({ tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Paciente pediu atendimento presencial (Lei 14.510/2022, art. 26-A, III): "${textoLivre.slice(0, 200)}"` });
-      return enviar(wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");
+      return enviar(() => wa.texto(waId, "Claro. Você tem direito ao atendimento presencial sempre que pedir. A equipe vai te enviar as opções por aqui."), "presencial");
     }
-    if (!textoLivre && ["audio", "video"].includes(m.type)) return enviar(wa.texto(waId, "Ainda não consigo receber áudio ou vídeo por aqui. Pode escrever? Se preferir, digite *equipe*."), "audio/video");
-    if (!textoLivre) return enviar(wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+    if (!textoLivre && ["audio", "video"].includes(m.type)) return enviar(() => wa.texto(waId, "Ainda não consigo receber áudio ou vídeo por aqui. Pode escrever? Se preferir, digite *equipe*."), "audio/video");
     // Confirmações e agradecimentos não viram tarefa para a equipe
     if (/^\s*(ok(ay|ey)?|t[aá]( bom)?|beleza|blz|certo|combinado|entendi|entendido|obrigad[oa]|obg|valeu|vlw|perfeito|show|top|fico no aguardo|aguardo|no aguardo|tudo bem|👍|🙏|😊|✅)[\s!.,]*(obrigad[oa]|valeu)?[\s!.]*$/i.test(textoLivre)) {
       const t = pac.etapa === "aguardando_medico" || conv.estado === "aguardando_medico"
         ? "Combinado! O médico revisa sua avaliação e responde por aqui. Se surgir alguma dúvida, é só escrever."
         : "Por nada! Se precisar, digite *menu* ou *equipe*.";
-      return enviar(wa.texto(waId, t), t);
+      return enviar(() => wa.texto(waId, t), t);
     }
     // "E aí, como está?" — status do próprio caso, direto do banco (sem IA)
-    if (/(receit|pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
+    if (idInterativo === "status" || /(pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
       const [{ data: tarefas }, { data: av }, { count: nExames }] = await Promise.all([
         s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "retorno"]).order("created_at"),
         s.from("avaliacoes").select("salvaguardas_bloqueantes, revisada_em, created_at").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
@@ -661,8 +716,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const sg = (av?.salvaguardas_bloqueantes ?? []) as string[];
       if (sg.includes("exames_antes_da_receita") && !nExames) linhas.push("Do seu lado, falta enviar os exames de sangue (glicemia ou hemoglobina glicada, colesterol, rins e fígado). Pode mandar foto ou PDF aqui.");
       const msg = linhas.join("\n\n");
-      return enviar(wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), msg);
+      return enviar(() => wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), `status: ${msg}`);
     }
+    if (!textoLivre) return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
     const faqs = paraCanal(await faqsAprovadas(s), pac.canal ?? CANAL_DIRETO);
     const hit = buscarFAQ(textoLivre, faqs);
@@ -670,15 +726,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       await s.from("respostas_usos").insert({ resposta_id: hit.id, paciente_id: pac.id, canal: "bot" });
       if (hit.canal === "equipe" || hit.clinico) await criarTarefa({ tipo: hit.categoria === "Sintomas e efeitos" ? "evento_adverso" : "escalonamento_conversa", prioridade: hit.canal === "equipe" ? "alta" : "normal", sla_ate: horasDepois(hit.canal === "equipe" ? 4 : 24), descricao: `FAQ "${hit.titulo}" enviada; mensagem: "${textoLivre.slice(0, 200)}"${hit.canal === "equipe" ? " — exige contato da equipe" : " — registro para acompanhamento"}` });
       await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "biblioteca", categoria: "conteudo_biblioteca", entrada: textoLivre, proposta: hit.texto });
-      return enviar(wa.botoes(waId, hit.texto, [{ id: `faq:ok:${hit.id}`, titulo: "Ajudou" }, { id: "humano", titulo: "Falar com a equipe" }]), hit.texto, "ia");
+      return enviar(() => wa.botoes(waId, hit.texto, [{ id: `faq:ok:${hit.id}`, titulo: "Ajudou" }, { id: "humano", titulo: "Falar com a equipe" }]), hit.texto, "ia");
     }
     // Recusou a IA: dúvida livre vai direto para a equipe, sem classificar com IA
     if (conv.sem_ia) {
       const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
       if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: `Paciente sem IA: "${textoLivre.slice(0, 200)}"` });
       await setEstado(conv.estado, ctx, { modo: "humano" });
-      const msg = "Recebi sua mensagem e passei para a equipe, que responde por aqui (atendimento das 8h às 20h). Se for urgente, procure o pronto-socorro ou ligue 192.";
-      return enviar(wa.texto(waId, msg), msg);
+      const msg = `Recebi sua mensagem e passei para a equipe, que responde por aqui ${prazoEquipe()}. Se for urgente, procure o pronto-socorro ou ligue 192.`;
+      return enviar(() => wa.texto(waId, msg), msg);
     }
     const resumo = `etapa=${pac.etapa}`;
     const c = await classificar(textoLivre, resumo, faqParaIA(faqs));
@@ -695,32 +751,32 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         if (r.precisa_profissional) await criarTarefa({ tipo: TAREFA_PILAR[pilar] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(48), descricao: `${ag.nome}: paciente precisa de plano individual (${r.motivo ?? "pedido do paciente"}). Avaliar encaminhamento a profissional parceiro. Mensagem: "${textoLivre.slice(0, 200)}"` });
         if (!r.fora_escopo && r.resposta) {
           const p = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: ag.id, versao_agente: ag.versao, categoria: ag.categoria_saida, entrada: textoLivre, proposta: r.resposta, modelo: MODELO });
-          if (p.modo === "direto") return enviar(wa.botoes(waId, r.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), r.resposta, "ia");
+          if (p.modo === "direto") return enviar(() => wa.botoes(waId, r.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), r.resposta, "ia");
           const aviso = avisoEmRevisao(p.prazo);
-          return enviar(wa.texto(waId, aviso), aviso);
+          return enviar(() => wa.texto(waId, aviso), aviso);
         }
         if (r.precisa_profissional) {
           const t = "Para isso o ideal é um plano feito sob medida por um profissional. Pedi para a equipe ver com você o encaminhamento. Enquanto isso, se tiver outra dúvida, pode mandar por aqui.";
-          return enviar(wa.texto(waId, t), t);
+          return enviar(() => wa.texto(waId, t), t);
         }
       }
       // Sem agente ativo para o pilar, ou fora do escopo do agente: vai para a equipe
       const { data: jaPilar } = await s.from("tarefas").select("id, descricao").eq("paciente_id", pac.id).eq("tipo", TAREFA_PILAR[pilar] ?? "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
       if (jaPilar) await s.from("tarefas").update({ descricao: `${jaPilar.descricao}\n+ ${c.resumo_para_equipe}`.slice(0, 2000) }).eq("id", jaPilar.id);
       else await criarTarefa({ tipo: TAREFA_PILAR[pilar] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Dúvida de ${pilar}: ${c.resumo_para_equipe}` });
-      const t = "Boa pergunta! Passei para a equipe, que responde por aqui (atendimento das 8h às 20h).";
-      return enviar(wa.texto(waId, t), t);
+      const t = `Boa pergunta! Passei para a equipe, que responde por aqui ${prazoEquipe()}.`;
+      return enviar(() => wa.texto(waId, t), t);
     }
     if (c.intencao === "duvida_servico" && c.resposta) {
       const r = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "atendimento", categoria: "resposta_servico", entrada: textoLivre, proposta: c.resposta, modelo: MODELO });
-      if (r.modo === "direto") return enviar(wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
+      if (r.modo === "direto") return enviar(() => wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
       const aviso = avisoEmRevisao(r.prazo);
-      return enviar(wa.texto(waId, aviso), aviso);
+      return enviar(() => wa.texto(waId, aviso), aviso);
     }
     if (c.intencao === "check_in") return iniciarQuestionario("seguimento_semanal");
     if (c.intencao === "agendar") {
       await criarTarefa({ tipo: "teleconsulta", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Pedido de consulta: ${c.resumo_para_equipe}` });
-      return enviar(wa.texto(waId, "Pedido de consulta registrado. A equipe envia opções de horário por aqui."), "agendar");
+      return enviar(() => wa.texto(waId, "Pedido de consulta registrado. A equipe envia opções de horário por aqui."), "agendar");
     }
     const tipo = c.intencao === "efeito_colateral" ? "evento_adverso" : "escalonamento_conversa";
     // Uma tarefa de conversa aberta por paciente: mensagens seguintes entram nela em vez de abrir outra
@@ -731,7 +787,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     else await criarTarefa({ tipo, prioridade: c.intencao === "efeito_colateral" ? "alta" : "normal", sla_ate: horasDepois(c.intencao === "efeito_colateral" ? 4 : 8), descricao: c.resumo_para_equipe });
     const msg = c.intencao === "logistica_entrega"
       ? "A compra e a entrega do medicamento são combinadas com a farmácia onde você comprou. Registrei sua pergunta: se o atraso puder afetar a próxima aplicação, a equipe orienta por aqui."
-      : "Encaminhei sua mensagem para a equipe clínica, que responde por aqui. Se for algo urgente (dor forte, vômitos que não param, desmaio), procure o pronto-socorro ou ligue 192.";
-    return enviar(wa.texto(waId, msg), msg);
+      : jaAberta
+        ? `Anotei e juntei ao seu atendimento, que já está com a equipe. A resposta chega por aqui ${prazoEquipe()}.`
+        : `Encaminhei sua mensagem para a equipe clínica, que responde por aqui ${prazoEquipe()}. Se for algo urgente (dor forte, vômitos que não param, desmaio), procure o pronto-socorro ou ligue 192.`;
+    return enviar(() => wa.texto(waId, msg), msg);
   }
 }

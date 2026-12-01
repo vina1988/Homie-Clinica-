@@ -19,6 +19,7 @@
  *  salvaguarda_marcar { avaliacao_id, salvaguarda, observacao? }  → médico confirma salvaguarda (justificativa: mín. 40 caracteres)
  *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
  */
+import { duplicadoRecente } from "../_shared/experiencia.ts";
 import { db, json, cors } from "../_shared/db.ts";
 import { exigir } from "../_shared/acesso.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
@@ -145,6 +146,7 @@ Deno.serve(async (req) => {
       const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
       const texto = "Para emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço. Leva 1 minuto.";
+      if (await duplicadoRecente(s, conv!.id, texto)) return json({ ok: true, duplicado: true });
       wa.caixaSaida.length = 0;
       const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.botoes(p!.wa_id, texto, [{ id: "dados:iniciar", titulo: "Enviar meus dados" }]) : await wa.template(p!.wa_id, "dados_receita");
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
@@ -176,6 +178,7 @@ Deno.serve(async (req) => {
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p.id).single();
       if (!wa.dentroJanela24h(conv?.ultima_entrada_em)) return json({ erro: "Fora da janela de 24 h do WhatsApp: peça ao paciente que mande uma mensagem ou envie na teleconsulta." }, 400);
       const texto = TCLE_FORA_DA_BULA.texto(String(p.nome ?? "").split(" ")[0]);
+      if (await duplicadoRecente(s, conv!.id, texto)) return json({ ok: true, duplicado: true });
       wa.caixaSaida.length = 0;
       const r = await wa.botoes(p.wa_id, texto, [{ id: `tcle:aceito:${TCLE_FORA_DA_BULA.versao}`, titulo: "Li e aceito" }, { id: "tcle:duvida", titulo: "Tenho dúvidas" }]);
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: "interactive" });
@@ -215,6 +218,7 @@ Deno.serve(async (req) => {
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", rx.paciente_id).single();
       const nome = String(rx.pacientes?.nome ?? "").split(" ")[0];
       const texto = `${nome ? nome + ", s" : "S"}ua receita digital está pronta e assinada ✓\n\n${rx.apresentacao}\n${rx.posologia}\n\n${rx.link_receita ? "Acesse: " + rx.link_receita + "\n" : ""}${rx.codigo_receita ? "Código da receita: " + rx.codigo_receita + "\n" : ""}\nA receita vale 90 dias, fica retida na farmácia e pode ser usada na farmácia de sua escolha.`;
+      if (await duplicadoRecente(s, conv!.id, texto, 120)) return json({ ok: true, duplicado: true });
       wa.caixaSaida.length = 0;
       const dentro = wa.dentroJanela24h(conv?.ultima_entrada_em);
       const r = dentro ? await wa.texto(rx.pacientes.wa_id, texto) : await wa.template(rx.pacientes.wa_id, "receita_pronta");

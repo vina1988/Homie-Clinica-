@@ -40,7 +40,7 @@ type Ctx = {
   s: SupabaseClient<any, any, any>;
   // deno-lint-ignore no-explicit-any
   pac: any; conv: any; waId: string; id: string;
-  enviar: (fn: Promise<wa.Envio>, conteudo: string, autor?: "ia" | "sistema") => Promise<void>;
+  enviar: (fn: () => Promise<wa.Envio>, conteudo: string, autor?: "ia" | "sistema") => Promise<void>;
   iniciarQuestionario: (qid: string, intro?: string) => Promise<unknown>;
 };
 
@@ -65,16 +65,16 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
     const { data: pt } = await s.from("planos_terapeuticos").select("token_publico, token_expira_em").eq("paciente_id", pac.id).eq("status", "publicado").maybeSingle();
     if (pt?.token_publico && (!pt.token_expira_em || new Date(pt.token_expira_em) > new Date())) {
       linhas.push("", "Seu plano completo, com metas, semana e vídeos, está no botão abaixo.");
-      return enviar(wa.ctaUrl(waId, linhas.join("\n"), "Abrir meu plano", `${Deno.env.get("PLANO_URL_BASE") ?? "https://clinica.healthops.com.br/plano.html"}#${pt.token_publico}`), "meu plano (link)");
+      return enviar(() => wa.ctaUrl(waId, linhas.join("\n"), "Abrir meu plano", `${Deno.env.get("PLANO_URL_BASE") ?? "https://clinica.healthops.com.br/plano.html"}#${pt.token_publico}`), "meu plano (link)");
     }
     if (!planos?.length) linhas.push("", "Seu plano completo aparece aqui depois da revisão médica.");
-    return enviar(wa.botoes(waId, linhas.join("\n"), VOLTAR), "meu plano");
+    return enviar(() => wa.botoes(waId, linhas.join("\n"), VOLTAR), "meu plano");
   }
 
   if (id === "m:checkin") return c.iniciarQuestionario("seguimento_semanal");
 
   if (id === "m:agendar") {
-    return enviar(wa.lista(waId, "Com quem você quer a consulta?", "Escolher", [
+    return enviar(() => wa.lista(waId, "Com quem você quer a consulta?", "Escolher", [
       { id: "ag:medico", titulo: "Médico", descricao: "Avaliação, dose, efeitos" },
       { id: "ag:nutricional", titulo: "Nutrição", descricao: "Alimentação e proteína" },
       { id: "ag:mental", titulo: "Psicologia", descricao: "Fome emocional, ansiedade" },
@@ -89,7 +89,7 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   // deno-lint-ignore no-explicit-any
   const mostrarConsulta = async (a: any, intro = "Você já tem uma consulta marcada") => {
     const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single();
-    return enviar(wa.botoes(waId, `${intro}: *${quandoExtenso(new Date(a.inicio))}*${pr ? `, com ${pr.nome}` : ""}.\n\nLink da sala: ${linkSala(a.token)}`, [
+    return enviar(() => wa.botoes(waId, `${intro}: *${quandoExtenso(new Date(a.inicio))}*${pr ? `, com ${pr.nome}` : ""}.\n\nLink da sala: ${linkSala(a.token)}`, [
       { id: `ag:manter:${a.id}`, titulo: "Manter" }, { id: `ag:r:${a.id}`, titulo: "Remarcar" }, { id: `ag:x:${a.id}`, titulo: "Cancelar" }]), "agenda: consulta atual");
   };
   const mostrarHorarios = async (dom: string, aPartirDe?: string): Promise<unknown> => {
@@ -97,17 +97,17 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
     if (atual) return mostrarConsulta(atual);
     const { slots, cfg } = await horariosLivres(s, { dominio: dom, aPartirDe });
     if (!slots.length) {
-      if (aPartirDe) return enviar(wa.botoes(waId, "Não há mais horários livres nos próximos dias. A equipe pode te oferecer um encaixe.", [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }]), "agenda: sem mais horários");
+      if (aPartirDe) return enviar(() => wa.botoes(waId, "Não há mais horários livres nos próximos dias. A equipe pode te oferecer um encaixe.", [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }]), "agenda: sem mais horários");
       await tarefa({ tipo: dom === "medico" ? "teleconsulta" : ({ nutricional: "nutricao", mental: "psicologia", fisico: "educacao_fisica" } as Record<string, string>)[dom], dominio: dom, prioridade: "normal", sla_ate: horasDepois(8),
         descricao: `Paciente pediu consulta ${NOME_AREA[dom]} pelo WhatsApp, mas não há horários livres cadastrados: oferecer horário.` });
-      return enviar(wa.botoes(waId, `Pedido registrado ✓ Ainda não há horários abertos para consulta ${NOME_AREA[dom]} nos próximos dias. A equipe vai te oferecer um horário por aqui.`, VOLTAR), "agenda: sem horários");
+      return enviar(() => wa.botoes(waId, `Pedido registrado ✓ Ainda não há horários abertos para consulta ${NOME_AREA[dom]} nos próximos dias. A equipe vai te oferecer um horário por aqui.`, VOLTAR), "agenda: sem horários");
     }
     const ops = opcoesParaPaciente(slots, cfg.max_opcoes);
     const ultimoDia = dataISO_BR(ops[ops.length - 1].inicio);
     const temMais = slots.some((x) => dataISO_BR(x.inicio) > ultimoDia);
     const linhas = ops.map((o) => ({ id: idSlot(o), titulo: rotuloSlot(o.inicio), descricao: `Consulta ${NOME_AREA[dom]} · ${o.duracao_min} min` }));
     if (temMais) linhas.push({ id: `ag:mais:${dom}:${somaDias(ultimoDia, 1)}`, titulo: "Ver outros dias", descricao: "Mais opções de data" });
-    return enviar(wa.lista(waId, `Escolha o horário da sua consulta ${NOME_AREA[dom]} por vídeo (horário de Brasília). Ela dura de 10 a 20 minutos.`, "Ver horários", linhas), "agenda: horários");
+    return enviar(() => wa.lista(waId, `Escolha o horário da sua consulta ${NOME_AREA[dom]} por vídeo (horário de Brasília). Ela dura de 10 a 20 minutos.`, "Ver horários", linhas), "agenda: horários");
   };
 
   if (id === "ag:minha") {
@@ -124,39 +124,39 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
     const r = await reservar(s, { paciente_id: pac.id, profissional_id: sl.profissional_id, inicio: sl.inicio, dominio: dom, origem: "paciente" });
     if ("erro" in r) {
       if (r.erro === "ja_tem") { const a = await consultaAtiva(s, pac.id, dom); if (a) return mostrarConsulta(a); }
-      if (r.erro === "ocupado") { await enviar(wa.texto(waId, "Esse horário acabou de ser ocupado ou não está mais disponível. Veja as opções atualizadas:"), "agenda: ocupado"); return mostrarHorarios(dom); }
-      return enviar(wa.botoes(waId, "Não consegui marcar agora. Tente de novo em instantes ou fale com a equipe.", VOLTAR), "agenda: falha");
+      if (r.erro === "ocupado") { await enviar(() => wa.texto(waId, "Esse horário acabou de ser ocupado ou não está mais disponível. Veja as opções atualizadas:"), "agenda: ocupado"); return mostrarHorarios(dom); }
+      return enviar(() => wa.botoes(waId, "Não consegui marcar agora. Tente de novo em instantes ou fale com a equipe.", VOLTAR), "agenda: falha");
     }
     const a = r.agendamento;
     await s.from("engajamento").insert({ paciente_id: pac.id, evento: "consulta_marcada", pontos: 5, metadata: { dominio: dom, quando: a.inicio } });
-    await enviar(wa.ctaUrl(waId, textoConfirmacao(a, pr), "Sala da consulta", linkSala(a.token)), "agenda: confirmada");
+    await enviar(() => wa.ctaUrl(waId, textoConfirmacao(a, pr), "Sala da consulta", linkSala(a.token)), "agenda: confirmada");
     const { data: p2 } = await s.from("pacientes").select("id, nome, email").eq("id", pac.id).single();
     if (p2?.email) {
       await emailConsulta(s, "confirmacao", a, p2, pr);
-      return enviar(wa.texto(waId, `Também mandei a confirmação para ${p2.email}, com os lembretes antes da consulta.`), "agenda: email ok");
+      return enviar(() => wa.texto(waId, `Também mandei a confirmação para ${p2.email}, com os lembretes antes da consulta.`), "agenda: email ok");
     }
     await s.from("conversas").update({ estado: "coleta_email", contexto: { ag_id: a.id } }).eq("id", c.conv.id);
-    return enviar(wa.botoes(waId, "Para receber os lembretes da consulta (véspera e link na hora), qual o seu *e-mail*?", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "agenda: pedir email");
+    return enviar(() => wa.botoes(waId, "Para receber os lembretes da consulta (véspera e link na hora), qual o seu *e-mail*?", [{ id: "email:pular", titulo: "Prefiro não informar" }]), "agenda: pedir email");
   }
   if (mod === "ag" && /^(manter|ok|r|x|xc):[0-9a-f-]{36}$/.test(arg)) {
     const [acao, agId] = arg.split(":");
     const { data: a } = await s.from("agendamentos").select("*").eq("id", agId).eq("paciente_id", pac.id).maybeSingle();
-    if (!a || !["marcado", "confirmado"].includes(a.status)) return enviar(wa.botoes(waId, "Essa consulta não está mais ativa. Digite *consulta* para ver ou marcar outra.", VOLTAR), "agenda: inativa");
-    if (acao === "manter") return enviar(wa.botoes(waId, `Combinado, consulta mantida para ${quandoExtenso(new Date(a.inicio))}.`, VOLTAR), "agenda: mantida");
+    if (!a || !["marcado", "confirmado"].includes(a.status)) return enviar(() => wa.botoes(waId, "Essa consulta não está mais ativa. Digite *consulta* para ver ou marcar outra.", VOLTAR), "agenda: inativa");
+    if (acao === "manter") return enviar(() => wa.botoes(waId, `Combinado, consulta mantida para ${quandoExtenso(new Date(a.inicio))}.`, VOLTAR), "agenda: mantida");
     if (acao === "ok") {
       await s.from("agendamentos").update({ status: "confirmado", confirmado_em: new Date().toISOString() }).eq("id", a.id);
-      return enviar(wa.texto(waId, `Presença confirmada ✓ Até ${quandoExtenso(new Date(a.inicio))}.`), "agenda: confirmada pelo paciente");
+      return enviar(() => wa.texto(waId, `Presença confirmada ✓ Até ${quandoExtenso(new Date(a.inicio))}.`), "agenda: confirmada pelo paciente");
     }
-    if (acao === "x") return enviar(wa.botoes(waId, `Cancelar a consulta de ${quandoExtenso(new Date(a.inicio))}?`, [{ id: `ag:xc:${a.id}`, titulo: "Sim, cancelar" }, { id: `ag:manter:${a.id}`, titulo: "Manter" }]), "agenda: confirmar cancelamento");
+    if (acao === "x") return enviar(() => wa.botoes(waId, `Cancelar a consulta de ${quandoExtenso(new Date(a.inicio))}?`, [{ id: `ag:xc:${a.id}`, titulo: "Sim, cancelar" }, { id: `ag:manter:${a.id}`, titulo: "Manter" }]), "agenda: confirmar cancelamento");
     const motivo = acao === "r" ? "remarcação pelo paciente" : "cancelado pelo paciente";
     const cx = await cancelar(s, a.id, "paciente", motivo);
     if (cx) { const { data: p2 } = await s.from("pacientes").select("id, nome, email").eq("id", pac.id).single(); const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single(); if (acao === "xc") await emailConsulta(s, "cancelamento", a, p2, pr); }
     if (acao === "r") return mostrarHorarios(a.dominio);
-    return enviar(wa.botoes(waId, "Consulta cancelada. Quando quiser marcar de novo, digite *consulta*.", VOLTAR), "agenda: cancelada");
+    return enviar(() => wa.botoes(waId, "Consulta cancelada. Quando quiser marcar de novo, digite *consulta*.", VOLTAR), "agenda: cancelada");
   }
   if (id === "ag:presencial") {
     await tarefa({ tipo: "presencial", dominio: "medico", prioridade: "normal", sla_ate: horasDepois(8), descricao: "Paciente pediu atendimento presencial pelo WhatsApp (direito garantido pela Lei 14.510/2022): combinar local e horário." });
-    return enviar(wa.botoes(waId, "Pedido de atendimento presencial registrado ✓ A equipe combina o local e o horário com você por aqui.", VOLTAR), "agenda: presencial");
+    return enviar(() => wa.botoes(waId, "Pedido de atendimento presencial registrado ✓ A equipe combina o local e o horário com você por aqui.", VOLTAR), "agenda: presencial");
   }
   if (mod === "ag" && arg.includes("|")) {
     const [dom, iso] = arg.split("|");
@@ -164,11 +164,11 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
     await tarefa({ tipo: dom === "presencial" ? "presencial" : dom === "medico" ? "teleconsulta" : ({ nutricional: "nutricao", mental: "psicologia", fisico: "educacao_fisica" } as Record<string, string>)[dom],
       dominio, prioridade: "normal", sla_ate: horasDepois(4), descricao: `Agendamento pedido pelo paciente para ${dataBR(new Date(iso))}` });
     await s.from("engajamento").insert({ paciente_id: pac.id, evento: "agendamento_pedido", pontos: 5, metadata: { dominio: dom, quando: iso } });
-    return enviar(wa.botoes(waId, `Pedido registrado para ${dataBR(new Date(iso))}. A equipe confirma por aqui e, no horário, você recebe o link da consulta.`, VOLTAR), "agendamento registrado");
+    return enviar(() => wa.botoes(waId, `Pedido registrado para ${dataBR(new Date(iso))}. A equipe confirma por aqui e, no horário, você recebe o link da consulta.`, VOLTAR), "agendamento registrado");
   }
 
   if (id === "m:sintoma") {
-    return enviar(wa.lista(waId, "O que você está sentindo? Se for algo grave e urgente, ligue 192.", "Escolher", [
+    return enviar(() => wa.lista(waId, "O que você está sentindo? Se for algo grave e urgente, ligue 192.", "Escolher", [
       { id: "ev:nausea_leve", titulo: "Náusea leve" }, { id: "ev:constipacao", titulo: "Prisão de ventre" },
       { id: "ev:diarreia_leve", titulo: "Diarreia leve" }, { id: "ev:reacao_local", titulo: "Reação na aplicação" },
       { id: "ev:vomitos_persistentes", titulo: "Vômitos que não param" }, { id: "ev:dor_abdominal_intensa", titulo: "Dor forte na barriga" },
@@ -179,7 +179,7 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   if (mod === "ev") {
     if (arg === "outro") {
       await c.s.from("conversas").update({ estado: "acompanhamento" }).eq("id", c.conv.id);
-      return enviar(wa.texto(waId, "Me conte em uma mensagem o que você está sentindo, desde quando e se piorou. A equipe clínica vai ler."), "sintoma: outro");
+      return enviar(() => wa.texto(waId, "Me conte em uma mensagem o que você está sentindo, desde quando e se piorou. A equipe clínica vai ler."), "sintoma: outro");
     }
     const ev = EVENTOS[arg]; if (!ev) return NAO_TRATADO;
     const alerta = ev.gravidade === "sinal_alerta", grave = ev.gravidade === "grave";
@@ -191,47 +191,61 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
       : grave
       ? "Obrigado por avisar. Um médico da equipe vai falar com você nas próximas horas. Enquanto isso, beba líquidos aos poucos e não aplique a próxima dose antes desse contato."
       : "Obrigado por avisar. Isso é comum no começo e costuma melhorar. Coma em porções menores, devagar, e beba água ao longo do dia. A equipe acompanha pelo seu próximo check-in; se piorar, escolha \"Sintoma\" de novo.";
-    return enviar(wa.botoes(waId, msg, VOLTAR), `sintoma: ${arg}`);
+    return enviar(() => wa.botoes(waId, msg, VOLTAR), `sintoma: ${arg}`);
   }
 
   if (id === "m:receita") {
-    const { data: rx } = await s.from("receitas").select("farmaco, status, assinada_em, validade_dias").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    const msg = rx
-      ? `Sua receita está *${rx.status.replace("_", " ")}*${rx.assinada_em ? `, válida até ${new Date(new Date(rx.assinada_em).getTime() + rx.validade_dias * 86400000).toLocaleDateString("pt-BR")}` : ""}. Ela pode ser usada na farmácia de sua escolha. A renovação é feita pelo médico, depois de revisar seu acompanhamento.`
+    const { data: rx } = await s.from("receitas").select("farmaco, status, assinada_em, validade_dias, link_receita, codigo_receita").eq("paciente_id", pac.id).neq("status", "cancelada").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (rx?.link_receita) {
+      const validade = rx.assinada_em ? `, válida até ${new Date(new Date(rx.assinada_em).getTime() + rx.validade_dias * 86400000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}` : "";
+      const msg = `Aqui está sua receita digital${validade}. Use na farmácia de sua escolha${rx.codigo_receita ? ` (código ${rx.codigo_receita})` : ""}. A renovação é feita pelo médico, depois de revisar seu acompanhamento.`;
+      return enviar(() => wa.ctaUrl(waId, msg, "Abrir receita", rx.link_receita), "receita (link)");
+    }
+    if (rx) {
+      const msg = `Sua receita está *${rx.status.replace("_", " ")}*. Assim que o médico assinar, eu te envio aqui o link para abrir na farmácia.`;
+      return enviar(() => wa.botoes(waId, msg, VOLTAR), "receita");
+    }
+    // Sem receita: diz em que passo o paciente está, em vez de só "não tem"
+    const { data: t } = await s.from("tarefas").select("tipo, sla_ate").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "renovacao_receita"]).order("created_at").limit(1).maybeSingle();
+    const quando = t?.sla_ate ? new Date(t.sla_ate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
+    const msg = t?.tipo === "teleconsulta"
+      ? "A receita sai depois da consulta com o médico, se houver indicação. O próximo passo é marcar essa consulta."
+      : t ? `Sua avaliação está com o médico${quando ? ` (retorno previsto até ${quando})` : ""}. Se houver indicação, a receita sai em seguida e eu te envio aqui.`
       : "Você ainda não tem receita emitida. Ela sai depois da avaliação médica, se houver indicação.";
-    return enviar(wa.botoes(waId, msg, VOLTAR), "receita");
+    const botoes = t?.tipo === "teleconsulta" ? [{ id: "ag:minha", titulo: "Marcar consulta" }, { id: "humano", titulo: "Falar com a equipe" }] : [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }];
+    return enviar(() => wa.botoes(waId, msg, botoes), "receita");
   }
 
   if (id === "m:aprender") {
     const fase = pac.etapa === "manutencao" ? "manutencao" : pac.etapa === "em_tratamento" ? "titulacao" : "inicio";
     const itens = CONTEUDOS.filter((x) => x.fase === fase || (fase === "titulacao" && x.fase === "inicio"));
-    return enviar(wa.lista(waId, "Escolha um tema da sua fase:", "Ver temas", itens.map((x) => ({ id: `cont:${x.id}`, titulo: x.titulo.slice(0, 24), descricao: x.titulo.length > 24 ? x.titulo : undefined }))), "aprender");
+    return enviar(() => wa.lista(waId, "Escolha um tema da sua fase:", "Ver temas", itens.map((x) => ({ id: `cont:${x.id}`, titulo: x.titulo.slice(0, 24), descricao: x.titulo.length > 24 ? x.titulo : undefined }))), "aprender");
   }
   if (mod === "cont") {
     const ct = CONTEUDOS.find((x) => x.id === arg); if (!ct) return NAO_TRATADO;
     await s.from("engajamento").insert({ paciente_id: pac.id, evento: "conteudo_lido", pontos: 2, metadata: { conteudo: ct.id } });
-    return enviar(wa.botoes(waId, `*${ct.titulo}*\n\n${ct.texto}`, [{ id: "m:aprender", titulo: "Outro tema" }, { id: "menu", titulo: "Menu" }]), `conteúdo ${ct.id}`);
+    return enviar(() => wa.botoes(waId, `*${ct.titulo}*\n\n${ct.texto}`, [{ id: "m:aprender", titulo: "Outro tema" }, { id: "menu", titulo: "Menu" }]), `conteúdo ${ct.id}`);
   }
 
   if (id === "m:evolucao") {
     const { data: pesos } = await s.from("medidas").select("valor, medido_em").eq("paciente_id", pac.id).eq("tipo", "peso").order("medido_em");
-    if (!pesos?.length) return enviar(wa.botoes(waId, "Ainda não há pesagens registradas. Faça um check-in para começar.", [{ id: "m:checkin", titulo: "Fazer check-in" }, { id: "menu", titulo: "Menu" }]), "evolução vazia");
+    if (!pesos?.length) return enviar(() => wa.botoes(waId, "Ainda não há pesagens registradas. Faça um check-in para começar.", [{ id: "m:checkin", titulo: "Fazer check-in" }, { id: "menu", titulo: "Menu" }]), "evolução vazia");
     const ini = Number(pesos[0].valor), atu = Number(pesos[pesos.length - 1].valor);
     const perda = Math.round(((ini - atu) / ini) * 1000) / 10;
     const marcos = [5, 10, 15].map((m) => `${perda >= m ? "✅" : "⬜"} ${m}%`).join("  ");
     const linhas = pesos.slice(-6).map((p: { valor: number; medido_em: string }) => `${new Date(p.medido_em).toLocaleDateString("pt-BR")}: ${p.valor} kg`);
-    return enviar(wa.botoes(waId, `*Sua evolução*\nInício: ${ini} kg · Hoje: ${atu} kg · ${perda > 0 ? `−${perda}%` : "sem perda ainda"}\n\nMarcos: ${marcos}\n\n${linhas.join("\n")}`, VOLTAR), "evolução");
+    return enviar(() => wa.botoes(waId, `*Sua evolução*\nInício: ${ini} kg · Hoje: ${atu} kg · ${perda > 0 ? `−${perda}%` : "sem perda ainda"}\n\nMarcos: ${marcos}\n\n${linhas.join("\n")}`, VOLTAR), "evolução");
   }
 
   if (id === "m:privacidade") {
-    return enviar(wa.lista(waId, "Seus dados de saúde são protegidos pela LGPD. O que você precisa?", "Escolher", [
+    return enviar(() => wa.lista(waId, "Seus dados de saúde são protegidos pela LGPD. O que você precisa?", "Escolher", [
       { id: "m:priv_termos", titulo: "Ver termos" }, { id: "m:priv_copia", titulo: "Pedir cópia dos dados" }, { id: "m:priv_excluir", titulo: "Pedir exclusão" },
     ]), "privacidade");
   }
-  if (id === "m:priv_termos") return enviar(wa.botoes(waId, `Termos de uso e privacidade: ${MARCA.linkTermos}`, VOLTAR), "termos");
+  if (id === "m:priv_termos") return enviar(() => wa.botoes(waId, `Termos de uso e privacidade: ${MARCA.linkTermos}`, VOLTAR), "termos");
   if (id === "m:priv_copia" || id === "m:priv_excluir") {
     await tarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(72), descricao: `Pedido LGPD: ${id === "m:priv_copia" ? "cópia dos dados" : "exclusão (atenção: prontuário tem guarda obrigatória)"}` });
-    return enviar(wa.botoes(waId, "Pedido registrado. O encarregado de dados responde por aqui em até 15 dias.", VOLTAR), "pedido LGPD");
+    return enviar(() => wa.botoes(waId, "Pedido registrado. O encarregado de dados responde por aqui em até 15 dias.", VOLTAR), "pedido LGPD");
   }
   return NAO_TRATADO;
 }

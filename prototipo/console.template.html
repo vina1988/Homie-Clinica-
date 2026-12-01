@@ -166,6 +166,7 @@
   <a href="#/kanban" data-p="kanban"><span class="ic">▥</span>Kanban do funil</a>
   <a href="#/agenda" data-p="agenda"><span class="ic">◷</span>Agenda e teleconsulta<span class="badge" id="bAgenda">–</span></a>
   <a href="#/conversas" data-p="conversas"><span class="ic">✉</span>Conversas (WhatsApp)<span class="badge r" id="bConv">–</span></a>
+  <a href="#/canal" data-p="canal"><span class="ic">◎</span>Qualidade do canal<span class="badge" id="bCanal">–</span></a>
   <a href="#/ia" data-p="ia"><span class="ic">✓</span>Validação de IA<span class="badge" id="bIA">–</span></a>
   <div class="grupo">Indicadores</div>
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
@@ -279,6 +280,7 @@
   <section class="pag" id="pIA" hidden><div class="abas" id="iaAbas"><button data-a="fila">Fila de validação</button><button data-a="biblioteca">Biblioteca</button><button data-a="agentes">Agentes</button><button data-a="politica">Política</button><button data-a="indicadores">Indicadores do modelo</button><button data-a="inventario">Inventário de IA</button></div><div id="iaCorpo"></div></section>
   <section class="pag" id="pEnfermagem" hidden><div id="enfCorpo"></div></section>
   <section class="pag" id="pParceiros" hidden><div id="parCorpo"></div></section>
+  <section class="pag" id="pCanal" hidden><div id="canalCorpo"></div></section>
   <section class="pag" id="pCertificado" hidden><div id="ctCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pRegua" hidden><div id="rgCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pEquipe" hidden>
@@ -431,7 +433,7 @@ async function api(body, url = URL_FN) {
 }
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
 const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
 async function iniciarSessao() {
@@ -542,6 +544,7 @@ function render() {
   if (pagina === "ia") renderIA();
   if (pagina === "enfermagem") renderEnfermagem();
   if (pagina === "parceiros") renderParceiros();
+  if (pagina === "canal") renderCanal();
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -1311,6 +1314,32 @@ async function renderEnfermagem() {
 const AREAS_P = { psicologia: "Psicologia", nutricao: "Nutrição", exercicio: "Educação física" };
 const MODAL_P = { beneficio_corporativo: "Benefício corporativo", contratacao_direta: "Contratação direta", plano_saude: "Plano de saúde", rede_propria: "Rede própria" };
 const SIT_P = { em_negociacao: "Em negociação", ativo: "Ativo", inativo: "Inativo" };
+// ---------- QUALIDADE DO CANAL (melhoria contínua da experiência no WhatsApp) ----------
+const IMPACTO = { alto: "Alto", medio: "Médio", baixo: "Baixo" }, ST_MELH = { aberta: "Aberta", em_andamento: "Em andamento", feita: "Feita", descartada: "Descartada" };
+async function renderCanal() {
+  const el = $("#canalCorpo");
+  el.innerHTML = '<div class="muted">Carregando…</div>';
+  let d; try { d = await api({ acao: "canal_qualidade" }, URL_K); } catch (e) { el.innerHTML = `<div class="erro">${esc(e.message)}</div>`; return; }
+  const dias = d.diario || [], soma = (arr, k) => arr.reduce((a, x) => a + Number(x[k] || 0), 0);
+  const ult7 = dias.slice(-7), ant7 = dias.slice(-14, -7);
+  const taxa = (arr, k) => { const e = soma(arr, "entradas"); return e ? (100 * soma(arr, k)) / e : 0; };
+  const kpi = (rot, atual, antes, fmt, menorMelhor = true) => { const dif = atual - antes, bom = menorMelhor ? dif <= 0 : dif >= 0; return `<div class="kpi"><span>${rot}</span><b>${fmt(atual)}</b><span class="muted" style="color:${dif === 0 ? "inherit" : bom ? "var(--ok,#1a7f37)" : "var(--erro,#b42318)"}">${dif === 0 ? "igual à semana anterior" : `${dif > 0 ? "+" : ""}${fmt(dif)} vs. semana anterior`}</span></div>`; };
+  const pct = (v) => `${v.toFixed(1).replace(".", ",")}%`, n = (v) => String(Math.round(v));
+  const sin = d.sinalizadas || [], melh = d.melhorias || [];
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Meta do canal: <b>nenhuma mensagem sem resposta, nenhuma resposta repetida, nenhuma falha técnica</b>. Os números são dos últimos 7 dias, comparados aos 7 anteriores. Toda conversa sinalizada deve ser revista; o que ela ensinar vira item do backlog abaixo.</p>
+    <div class="kpis">${kpi("Mensagens sem resposta em 2 min", taxa(ult7, "sem_resposta_2min"), taxa(ant7, "sem_resposta_2min"), pct)}${kpi("Respostas repetidas", soma(ult7, "repeticoes"), soma(ant7, "repeticoes"), n)}${kpi("Sinais de frustração", soma(ult7, "frustracao"), soma(ant7, "frustracao"), n)}${kpi("Falhas técnicas e silêncios", soma(ult7, "falhas_tecnicas"), soma(ant7, "falhas_tecnicas"), n)}${kpi("Conversas ativas", soma(ult7, "conversas"), soma(ant7, "conversas"), n, false)}</div></div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Conversas para revisar (${sin.length})</h2>${sin.length ? `<table class="lista"><tr><th>Paciente</th><th>Onde está</th><th>Sinais</th><th></th></tr>${sin.map((x) => `<tr style="cursor:default"><td>${esc(x.nome)}</td><td>${esc(x.estado)}${x.modo === "humano" ? ' <span class="chip">equipe</span>' : ""}</td><td>${[x.sem_resposta && `${x.sem_resposta} sem resposta`, x.repeticoes && `${x.repeticoes} repetições`, x.frustracao && `${x.frustracao} frustração`, x.falhas && `${x.falhas} falhas`, x.ajudas && `${x.ajudas} ajudas`, x.abandonou_fluxo && "parou no meio do fluxo"].filter(Boolean).join(" · ")}</td><td><button class="btn sec sm" data-abrir="${x.paciente_id}">Abrir conversa</button> <button class="btn sec sm" data-melh="${x.conversa_id}" data-nome="${esc(x.nome)}">Virar melhoria</button></td></tr>`).join("")}</table>` : '<div class="muted">Nenhuma conversa com sinal de experiência ruim nos últimos 7 dias.</div>'}</div>
+  <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Backlog de melhorias do canal</h2>
+    <table class="lista"><tr><th>Melhoria</th><th>Impacto</th><th>Situação</th><th>Origem</th></tr>${melh.map((x) => `<tr style="cursor:default" data-mid="${x.id}"><td><b>${esc(x.titulo)}</b><div class="muted">${esc(x.problema)}</div>${x.proposta ? `<div>${esc(x.proposta)}</div>` : ""}${x.resultado ? `<div class="okmsg" style="display:block">${esc(x.resultado)}</div>` : ""}</td><td>${IMPACTO[x.impacto]}</td><td><select data-st>${Object.entries(ST_MELH).map(([k, v]) => `<option value="${k}" ${x.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></td><td class="muted">${esc(x.origem)} · ${dataHoraBR(x.created_at)}</td></tr>`).join("")}</table>
+    <h3>Nova melhoria</h3><input id="mTit" placeholder="Título curto" style="width:100%"><textarea id="mProb" rows="2" placeholder="O que aconteceu (problema visto pelo paciente)" style="width:100%;margin-top:6px"></textarea><textarea id="mProp" rows="2" placeholder="Proposta de correção" style="width:100%;margin-top:6px"></textarea>
+    <div class="row2" style="margin-top:6px"><select id="mImp">${Object.entries(IMPACTO).map(([k, v]) => `<option value="${k}" ${k === "medio" ? "selected" : ""}>Impacto ${v.toLowerCase()}</option>`).join("")}</select><input id="mConv" type="hidden"><button class="btn" id="mSalvar">Adicionar</button></div><div class="erro" id="mRes"></div></div>`;
+  if ($("#bCanal")) $("#bCanal").textContent = sin.length || "–";
+  $$("[data-abrir]").forEach((b) => (b.onclick = () => { location.hash = "#/conversas"; cvSel = b.dataset.abrir; setTimeout(() => abrirConversaCv(b.dataset.abrir).catch(() => {}), 400); }));
+  $$("[data-melh]").forEach((b) => (b.onclick = () => { $("#mTit").value = `Conversa de ${b.dataset.nome}: `; $("#mConv").value = b.dataset.melh; $("#mTit").focus(); }));
+  $$("[data-mid] [data-st]").forEach((sel) => (sel.onchange = async () => { const id = sel.closest("[data-mid]").dataset.mid; let resultado; if (sel.value === "feita") resultado = prompt("O que mudou para o paciente? (aparece no histórico)") || undefined; try { await api({ acao: "canal_melhoria_salvar", id, status: sel.value, resultado }, URL_K); renderCanal(); } catch (e) { alert(e.message); } }));
+  $("#mSalvar").onclick = async () => { try { await api({ acao: "canal_melhoria_salvar", titulo: $("#mTit").value, problema: $("#mProb").value, proposta: $("#mProp").value, impacto: $("#mImp").value, conversa_id: $("#mConv").value || null, origem: $("#mConv").value ? "conversa" : "equipe" }, URL_K); renderCanal(); } catch (e) { $("#mRes").textContent = e.message; } };
+}
+
 async function renderParceiros() {
   const el = $("#parCorpo"); const d = await api({ acao: "par_listar" }, URL_M).catch((e) => ({ erro: e.message }));
   if (d.erro) { el.innerHTML = `<p class="erro">${esc(d.erro)}</p>`; return; }
@@ -1352,12 +1381,12 @@ async function renderEncaminhamentos(alvo, c) {
     try { await api({ acao: "benef_salvar", paciente_id: c.id, wellhub: v("wellhub"), totalpass: v("totalpass"), plano_terapia: v("plano_terapia"), plano_nutricao: v("plano_nutricao"), outro: $("#benOutro").value || null }, URL_M); $("#benRes").textContent = "Salvo."; } catch (e) { $("#benRes").textContent = e.message; } };
   $$("[data-enc]").forEach((div) => (div.querySelector("[data-salv]").onclick = async () => { try { await api({ acao: "enc_atualizar", id: div.dataset.enc, status: div.querySelector("[data-st]").value, retorno: div.querySelector("[data-ret]").value }, URL_M); renderEncaminhamentos(alvo, c); } catch (e) { alert(e.message); } }));
 }
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
