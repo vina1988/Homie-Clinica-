@@ -34,7 +34,7 @@ Novo parceiro: `insert into clinica.canais (codigo, nome, tipo, ativo, entrada) 
 ## Links prontos
 
 - Bolt → landing: `https://homiesaude.healthops.com.br/?canal=bolt&campanha=lancamento_dez26&utm_source=bolt&utm_medium=encaminhamento&utm_campaign=lancamento_dez26`
-- Atalho neutro: `https://homiesaude.healthops.com.br/p/lancamento` (redireciona para o link acima). O endereço visível não cita o parceiro; a atribuição ao canal `bolt` acontece por dentro (sem vínculo público).
+- Atalhos: `https://homiesaude.healthops.com.br/bolt` e o neutro `/p/lancamento`; os dois levam ao link acima, com `canal=bolt` (decisão de 01/12/2026: manter o canal visível).
 - Instagram pago: `…/?canal=meta_ads&utm_source=instagram&utm_medium=cpc&utm_campaign=meta_lancamento&utm_content=video_15s`
 - Google pago: `…/?canal=google_ads&utm_source=google&utm_medium=cpc&utm_campaign=google_marca`
 - Calculadora em post: `…/calculadora.html?canal=organico&utm_source=instagram&utm_medium=post`
