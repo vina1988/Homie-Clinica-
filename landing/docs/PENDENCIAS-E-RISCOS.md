@@ -22,3 +22,7 @@
 Placeholders a preencher antes de publicar: [ENDEREÇO DA SEDE] (calculadora e páginas legais), CREMERJ nº, CNES nº.
 
 Preenchidos em 01/12/2026: contato `contato.homie@healthops.com.br`; encarregado de dados Vinicius Moura Vieira, `privacidade.homie@healthops.com.br`. Os dois endereços são regras de encaminhamento do Email Routing da Cloudflare (zona healthops.com.br) para a caixa já verificada do diretor. Pendente: designar o substituto do encarregado (Res. CD/ANPD nº 18/2024).
+
+## Evoluções futuras (mapeadas em 01/12/2026)
+
+Fora do lançamento. Lista completa, versão-alvo e dependências em `docs/ROADMAP.md`, seção "Evoluções futuras mapeadas". Para a landing: página "Ferramentas", verificador de medicamento falsificado, jornada em linha do tempo no WhatsApp, verificador de reembolso, calculadora de custo real, pré-avaliação, documentos legais separados e página "Para empresas". Toda tela nova entra pelo canvas, e o site é regenerado com `ferramentas/gerar-site.py`.

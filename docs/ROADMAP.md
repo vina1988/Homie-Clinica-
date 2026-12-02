@@ -52,6 +52,29 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 - [ ] Reunião diária de 15 minutos com a fila e os indicadores
 - [ ] Revisão de 100% das conversas da IA no fim de cada dia
 
+## Evoluções futuras mapeadas (01/12/2026)
+
+Origem: benchmarks Found, Form, 9am e biblioteca de widgets da Bolt Pharmacy. Ficam fora do lançamento de dezembro; a versão-alvo é indicativa e só se confirma no planejamento de janeiro. Detalhe nos documentos "Homie · Landing: ajustes de 01/12 e ideias das referências" e "Homie · Verificador de reembolso e ideias da 9am e da Found". Os itens do canal WhatsApp também estão em `clinica.canal_melhorias` (título "Evolução futura: …"), para a revisão semanal.
+
+| Item | Onde | Versão-alvo | Depende de |
+|---|---|---|---|
+| Verificador de reembolso (operadora e plano, relatório por tipo de atendimento, sem pedir reembolso em nome do paciente) | Landing, WhatsApp e fila "Reembolso" no console | v1.3 | Contador; campos de operadora e plano na ficha (base de operadoras da ANS) |
+| Calculadora de custo real (mensalidade − reembolso − dedução no IR) | Landing | v1.3 | Contador (dedução de nutricionista e de valor reembolsado) |
+| Página "Ferramentas": IMC com cintura, proteína, gasto calórico, mais a calculadora de manutenção | Landing | v1.3 | Telas novas no canvas |
+| Verificador de medicamento falsificado (registro na Anvisa) | Landing | v1.3 | Canal de letramento |
+| Jornada em linha do tempo com a conversa no WhatsApp de cada fase | Landing | v1.3 | Canvas |
+| Objetivos como primeira pergunta da avaliação | Triagem v4 | v1.3 | Versionamento de questionário |
+| Pré-avaliação a partir do verificador de elegibilidade | Landing → WhatsApp | v1.3 | Decisões 1 e 2 do canal único |
+| Documentos legais separados (termos, telessaúde com IA, privacidade, cancelamento, WhatsApp) | Landing | v1.3 | Revisão jurídica |
+| Conteúdo pós-prescrição (horário e segurança da aplicação, efeitos colaterais, linhas do tempo) | WhatsApp | v1.4 | Aprovação médica; detector de risco |
+| Perfil Homie devolvido ao paciente depois da avaliação | WhatsApp | v1.4 | Revisão médica |
+| Apoio à decisão no console (seletor de dose, critérios de cirurgia, conversor de HbA1c) | Console | v1.4 | Direção técnica |
+| Página "Para empresas" com indicadores agregados e anônimos | Landing | v2.0 | Oferta B2B2C definida |
+| Resultados publicados com condição explícita (prazo, perfil, número de pacientes) | Landing | v2.0 | Coorte própria |
+| Medir plano, livre escolha e valor reembolsado por operadora | Console (indicadores) | v1.3 | Verificador em uso |
+
+Fora de escopo por regra: ferramentas com marca, preço ou comparação de medicamento (Lei 9.294/1996, art. 7º; RDC Anvisa 96/2008) e reembolso assistido (STJ, REsp 1.959.929).
+
 ## Indicadores acompanhados desde o piloto
 - Tempo até a revisão médica (meta: 24 h; 12 h para prioridade alta)
 - Urgências atendidas em até 15 min
