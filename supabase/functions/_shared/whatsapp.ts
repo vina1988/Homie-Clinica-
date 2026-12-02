@@ -84,10 +84,13 @@ export async function assinaturaValida(req: Request, corpoBruto: string): Promis
 }
 
 /** Marca a mensagem como lida (✓✓ azul) e mostra "digitando..." até a resposta sair (Cloud API, até 25 s). */
-export async function marcarLida(messageId: string) {
+/** ✓✓ azul. "digitando..." só quando o sistema vai mesmo responder agora (nunca no modo humano, para não prometer resposta). */
+export async function marcarLida(messageId: string, digitando = true) {
   if (MODO_SIMULACAO || !messageId) return;
+  const body: Record<string, unknown> = { messaging_product: "whatsapp", status: "read", message_id: messageId };
+  if (digitando) body.typing_indicator = { type: "text" };
   await fetch(`https://graph.facebook.com/${VERSAO}/${PHONE_ID}/messages`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ messaging_product: "whatsapp", status: "read", message_id: messageId, typing_indicator: { type: "text" } }) });
+    body: JSON.stringify(body) });
 }
 
 export const dentroJanela24h = (ultimaEntrada?: string | null) =>

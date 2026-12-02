@@ -31,7 +31,7 @@ export function prazoEquipe(agora = new Date()): string {
 }
 
 /** Rótulos de saída que podem repetir sem incomodar (o paciente pediu de novo). */
-const REPETICAO_PERMITIDA = /^(menu|agenda|agendar|meu plano|evolução|status|receita|reforço |ack humano|Combinado!|Por nada!)/;
+const REPETICAO_PERMITIDA = /^(exame recebido|menu|agenda|agendar|meu plano|evolução|status|receita|reforço |ack humano|Combinado!|Por nada!)/;
 
 /** A resposta que vamos mandar é igual à última que o robô mandou, há pouco, depois de uma nova mensagem do paciente? */
 export function seriaRepeticao(novo: string, ultimaSaida?: { conteudo: string; em: string } | null, agora = new Date()): boolean {
@@ -70,6 +70,27 @@ export function ajudaContextual(estado: string, ctx: { campo?: string; qid?: str
 /** Reconhecimento no modo humano: no máximo 1 aviso por hora, para o paciente saber que foi lido. */
 export function precisaAvisoHumano(ultimaSaidaEm?: string | null, agora = new Date()): boolean {
   return !ultimaSaidaEm || +agora - +new Date(ultimaSaidaEm) > 60 * 60 * 1000;
+}
+
+/** No modo humano, menu e andamento continuam automáticos (o paciente não fica preso esperando a equipe). */
+export function comandoNoModoHumano(idInterativo: string, texto: string): boolean {
+  if (["menu", "status"].includes(idInterativo) || idInterativo.startsWith("m:")) return true;
+  return /^\s*(menu|in[ií]cio|op[cç][oõ]es|andamento|ver andamento|status)\s*$/i.test(texto ?? "");
+}
+
+/**
+ * Aviso automático no modo humano. "primeiro": nada saiu há mais de 1 h. "lembrete": o paciente cobra resposta
+ * ("?", "humano", "equipe"...) e já passou 1 min, ou ficou 10 min sem nada; no máximo um lembrete a cada 10 min.
+ */
+export function avisoModoHumano(ultima: { conteudo: string; em: string } | null, texto: string, agora = new Date()): "primeiro" | "lembrete" | null {
+  if (!ultima || precisaAvisoHumano(ultima.em, agora)) return "primeiro";
+  const min = (+agora - +new Date(ultima.em)) / 60000;
+  const cobra = !texto || /\?|\b(humano|equipe|algu[eé]m|atendente|resposta|respond|demora|cad[eê]|oi+|ol[aá])\b/i.test(texto);
+  const ultimoFoiLembrete = String(ultima.conteudo ?? "").startsWith("ack humano: lembrete");
+  if (ultimoFoiLembrete && min < 10) return null;
+  if (cobra && min >= 1) return "lembrete";
+  if (min >= 10) return "lembrete";
+  return null;
 }
 
 /** O mesmo texto já saiu para esta conversa há poucos segundos? (duplo clique, reenvio do navegador) */

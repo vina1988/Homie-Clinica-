@@ -42,3 +42,22 @@ test("antirrepetição não atrapalha pedidos repetidos legítimos (andamento, r
   const agora = new Date("2026-12-02T13:00:00Z"), em = "2026-12-02T12:59:00Z";
   for (const c of ["status: Sua avaliação está com o médico", "receita", "Combinado! O médico revisa", "Por nada! Se precisar"]) assert.ok(!seriaRepeticao(c, { conteudo: c, em }, agora), c);
 });
+
+// Modo humano: nunca deixar o paciente sem retorno quando ele cobra resposta (caso de 02/12/2026)
+import { avisoModoHumano, comandoNoModoHumano } from "../supabase/functions/_shared/experiencia.ts";
+test("modo humano: comandos continuam automáticos", () => {
+  assert.equal(comandoNoModoHumano("menu", "Menu"), true);
+  assert.equal(comandoNoModoHumano("", "andamento"), true);
+  assert.equal(comandoNoModoHumano("", "fico no seu aguardo"), false);
+});
+test("modo humano: '?' ou 'humano' 1 min depois do aviso recebem lembrete; agradecimento não", () => {
+  const agora = new Date("2026-12-02T03:03:31Z");
+  const esc = { conteudo: "escalonado", em: "2026-12-02T03:02:22Z" };
+  assert.equal(avisoModoHumano(esc, "fico no seu aguardo", agora), null);
+  assert.equal(avisoModoHumano(esc, "?", agora), "lembrete");
+  assert.equal(avisoModoHumano(esc, "humano", agora), "lembrete");
+  const lemb = { conteudo: "ack humano: lembrete", em: "2026-12-02T03:03:31Z" };
+  assert.equal(avisoModoHumano(lemb, "?", new Date("2026-12-02T03:05:00Z")), null);
+  assert.equal(avisoModoHumano(lemb, "consulta", new Date("2026-12-02T03:14:00Z")), "lembrete");
+  assert.equal(avisoModoHumano(null, "oi"), "primeiro");
+});

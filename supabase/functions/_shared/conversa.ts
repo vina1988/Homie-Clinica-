@@ -19,7 +19,7 @@ import { avaliarRastreio } from "./rastreio.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
-import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano, rotuloIA } from "./experiencia.ts";
+import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano, avisoModoHumano, comandoNoModoHumano, rotuloIA } from "./experiencia.ts";
 import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
@@ -40,6 +40,23 @@ type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Recor
 
 // deno-lint-ignore no-explicit-any
 /** Formas equivalentes de um celular brasileiro no WhatsApp (com e sem o nono dígito). */
+/** Prazo público da análise da avaliação (o mesmo prometido na landing). */
+const PRAZO_ANALISE_H = 48;
+
+/**
+ * Vários exames enviados em sequência chegam como webhooks separados e quase simultâneos.
+ * Só o arquivo mais antigo do lote (últimos 15 s) responde, e espera alguns segundos para contar os demais.
+ */
+export async function loteDeExames(s: any, pacienteId: string, arquivoId: string, esperaMs = 6000): Promise<{ responder: boolean; total: number }> {
+  const desde = () => new Date(Date.now() - 15_000).toISOString();
+  const { data: antes } = await s.from("arquivos").select("id, created_at").eq("paciente_id", pacienteId).eq("tipo", "exame").gte("created_at", desde()).order("created_at").order("id");
+  if (antes?.length && antes[0].id !== arquivoId) return { responder: false, total: 0 };
+  if (esperaMs) await new Promise((r) => setTimeout(r, esperaMs));
+  const inicio = antes?.[0]?.created_at ?? desde();
+  const { count } = await s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pacienteId).eq("tipo", "exame").gte("created_at", inicio);
+  return { responder: true, total: Math.max(1, count ?? 1) };
+}
+
 export function variantesBR(waId: string): string[] {
   const d = String(waId ?? "").replace(/\D/g, "");
   if (!d.startsWith("55")) return [d];
@@ -106,7 +123,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   // Idempotência: a Meta pode reenviar o mesmo evento
   const { error: dup } = await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "entrada", autor: "paciente", wa_message_id: m.id, tipo: m.type, conteudo: mascararDocumentos(exibido), payload: mascararPayload(m) });
   if (dup?.code === "23505") return;
-  wa.marcarLida(m.id).catch(() => {}); // ✓✓ azul + "digitando..." enquanto o sistema responde
+  // ✓✓ azul; "digitando..." só fora do modo humano ou quando a mensagem é um comando que o sistema responde na hora
+  wa.marcarLida(m.id, conv.modo !== "humano" || comandoNoModoHumano(m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id ?? "", m.text?.body ?? "")).catch(() => {});
   await s.from("conversas").update({ ultima_entrada_em: new Date().toISOString() }).eq("id", conv.id);
   // Resposta a contato automático recente (taxa de resposta por regra da régua)
   await s.from("regua_envios").update({ status: "respondido", respondido_em: new Date().toISOString() }).eq("paciente_id", pac.id).eq("status", "enviado").gte("enviado_em", new Date(Date.now() - 48 * 3600 * 1000).toISOString());
@@ -292,15 +310,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return enviar(() => wa.texto(waId, t), t);
   }
 
-  // 2) Modo humano: a equipe conduz pelo console
-  if (conv.modo === "humano") {
+  // 2) Modo humano: a equipe conduz pelo console. Menu e andamento continuam funcionando; o resto vai para a equipe,
+  //    e o paciente nunca fica no silêncio quando pergunta ("?", "humano", "equipe") ou depois de 10 min sem resposta.
+  if (conv.modo === "humano" && !comandoNoModoHumano(idInterativo ?? "", textoLivre)) {
     const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
     if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Nova mensagem: "${exibido.slice(0, 200)}"` });
-    const { data: us } = await s.from("mensagens").select("created_at").eq("conversa_id", conv.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (precisaAvisoHumano(us?.created_at)) {
-      const t = `Recebi sua mensagem. Ela já está com a equipe, que responde por aqui ${prazoEquipe()}.`;
-      return enviar(() => wa.texto(waId, t), "ack humano");
-    }
+    const { data: us } = await s.from("mensagens").select("created_at, conteudo, autor").eq("conversa_id", conv.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (us?.autor === "profissional" && !precisaAvisoHumano(us.created_at)) return; // a equipe está conversando agora
+    const aviso = avisoModoHumano(us ? { conteudo: us.conteudo, em: us.created_at } : null, textoLivre || idInterativo || "");
+    if (aviso === "primeiro") return enviar(() => wa.texto(waId, `Recebi sua mensagem. Ela já está com a equipe, que responde por aqui ${prazoEquipe()}.`), "ack humano");
+    if (aviso === "lembrete") return enviar(() => wa.botoes(waId, `Continuo aqui. Sua mensagem foi passada para a equipe, que responde por aqui ${prazoEquipe()}. Enquanto isso, posso mostrar o andamento da sua avaliação ou abrir o menu. Em caso de urgência, ligue 192.`, [{ id: "status", titulo: "Ver andamento" }, { id: "menu", titulo: "Menu" }]), "ack humano: lembrete");
     return;
   }
 
@@ -455,7 +474,14 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const alertas = (r as { alertas?: string[] }).alertas ?? [];
       await criarTarefa({ tipo: "retorno", prioridade: alertas.length ? "alta" : "normal", sla_ate: horasDepois(alertas.length ? 12 : 72), descricao: `Exame recebido: conferir ${r.extraidos ? `${r.extraidos} valor(es) extraído(s) pela IA` : "e lançar os valores"}.${alertas.length ? " Alertas: " + alertas.join("; ") : ""}` });
       if (conv.estado === "aguardando_arquivo") await setEstado("aguardando_arquivo", ctx); // aceita mais de um laudo
-      return enviar(() => wa.botoes(waId, "Exame recebido e anexado ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?", [{ id: "arq:cancelar", titulo: "Era só esse" }]), "exame recebido");
+      // Vários arquivos enviados de uma vez: só o primeiro do lote responde, depois de esperar os outros chegarem.
+      const lote = await loteDeExames(s, pac.id, arquivo.id);
+      if (!lote.responder) return;
+      const n = lote.total;
+      const txt = n > 1
+        ? `Recebi ${n} exames e anexei ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?`
+        : "Exame recebido e anexado ao seu prontuário. O médico vai conferir os resultados. Tem mais algum?";
+      return enviar(() => wa.botoes(waId, txt, [{ id: "arq:cancelar", titulo: n > 1 ? "Eram só esses" : "Era só esse" }]), `exame recebido (${n})`);
     }
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente enviou um arquivo (foto/documento). Classificar no prontuário." });
     return enviar(() => wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
@@ -753,7 +779,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     // "E aí, como está?" — status do próprio caso, direto do banco (sem IA)
     if (idInterativo === "status" || /(pendente|pend[eê]ncia|falta(ndo)?|status|andamento|novidade|pr[oó]ximo passo|como (est[aá]|anda) (meu|minha|o meu|a minha)|quando (vou|vai|terei|recebo).*(retorno|resposta|receita)|j[aá] (foi|teve) (avaliad|respost))/i.test(textoLivre)) {
       const [{ data: tarefas }, { data: av }, { count: nExames }] = await Promise.all([
-        s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "retorno"]).order("created_at"),
+        s.from("tarefas").select("tipo, sla_ate, created_at").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta"]).order("created_at", { ascending: false }),
         s.from("avaliacoes").select("salvaguardas_bloqueantes, revisada_em, created_at").eq("paciente_id", pac.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
         s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pac.id).eq("tipo", "exame"),
       ]);
@@ -761,7 +787,19 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const linhas: string[] = [];
       const t = tarefas?.[0];
       if (t?.tipo === "teleconsulta") linhas.push("Seu próximo passo é a consulta por vídeo. A equipe envia as opções de horário por aqui.");
-      else if (t) linhas.push(`Sua avaliação está com o médico desde ${fmt(t.created_at)}. O retorno está previsto até ${fmt(t.sla_ate)}.`);
+      else if (t) {
+        // Prazo público: análise em até 48 h a partir do envio da avaliação (o mesmo da landing). O SLA interno da tarefa não é exposto.
+        const desde = av?.created_at && !av?.revisada_em ? av.created_at : t.created_at;
+        const limite = new Date(new Date(desde).getTime() + PRAZO_ANALISE_H * 3600_000);
+        const dia = limite.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
+        if (Date.now() <= limite.getTime()) linhas.push(`Recebemos sua avaliação em ${fmt(desde)} e ela está com a equipe médica. A análise sai em até 48 horas, ou seja, até ${dia}. Avisamos por aqui assim que houver retorno.`);
+        else {
+          linhas.push(`Sua avaliação, recebida em ${fmt(desde)}, está levando mais do que as 48 horas previstas. Desculpe a demora: já avisei a equipe, que responde por aqui ${prazoEquipe()}.`);
+          const { data: jaAvisou } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).ilike("descricao", "Prazo de 48 h%").limit(1).maybeSingle();
+          if (!jaAvisou) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: "Prazo de 48 h da análise vencido e o paciente perguntou o andamento. Priorizar a revisão." });
+        }
+        if (nExames) linhas.push(nExames === 1 ? "O exame que você enviou já está anexado e o médico confere junto." : `Os ${nExames} exames que você enviou já estão anexados e o médico confere junto.`);
+      }
       else if (av?.revisada_em) linhas.push("Sua avaliação já foi revisada pelo médico. Se ainda não recebeu o retorno, a equipe fala com você por aqui em breve.");
       else linhas.push("Não encontrei nenhuma etapa pendente com a equipe agora.");
       const sg = (av?.salvaguardas_bloqueantes ?? []) as string[];
