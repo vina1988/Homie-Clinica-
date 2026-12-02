@@ -81,7 +81,7 @@ ul.lista li::before{content:"";position:absolute;left:4px;top:15px;width:10px;he
 .check.on span{text-decoration:line-through;text-decoration-color:var(--leaf)}
 .prog{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 12px}.prog i{display:block;height:100%;background:var(--tan);transition:width .4s}
 .estr li{font-weight:500}
-.videos{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px}
+.videos{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:10px}
 .video{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
 .thumb{aspect-ratio:16/9;background:var(--leaf2) center/cover no-repeat;position:relative;display:grid;place-items:center}
 .thumb::after{content:"▶";width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:18px}
@@ -90,6 +90,9 @@ ul.lista li::before{content:"";position:absolute;left:4px;top:15px;width:10px;he
 button.thumb{border:0;padding:0;cursor:pointer;width:100%}iframe.thumb{border:0;width:100%;height:auto}iframe.thumb::after{display:none}
 .thumb.mat{text-decoration:none}.thumb.mat::after{display:none}.ico-tipo{font-size:42px}
 .thumb.tipo-livro{background:#fef3c7}.thumb.tipo-filme,.thumb.tipo-serie,.thumb.tipo-documentario{background:#e0e7ff}.thumb.tipo-palestra{background:#fee2e2}
+.thumb.player{background:none}.thumb.player svg,.capa svg{display:block;width:100%;height:100%}
+.capa{height:112px;display:block;text-decoration:none;border-bottom:1px solid var(--line)}
+@media (max-width:560px){.video.mat{flex-direction:row}.video.mat .capa{height:auto;width:96px;min-height:120px;flex:none;border-bottom:0;border-right:1px solid var(--line)}}
 .chips-c{display:flex;flex-wrap:wrap;gap:4px}.chips-c .chip{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--leaf2);color:var(--ink);border:1px solid var(--line);white-space:nowrap}
 .porque{margin:2px 0 0;font-size:13.5px;color:var(--ink)}.onde{font-size:12px}.abrir{font-weight:700;color:var(--c,#0e7a3e);text-decoration:none;margin-top:2px}
 h3.ocasiao{font-size:14px;margin:14px 0 8px;color:var(--mut);font-weight:700}
@@ -126,16 +129,37 @@ function ytThumb(url) { const m = String(url).match(/[?&]v=([\w-]{11})/) || Stri
 const TIPO_ROT = { video: "Vídeo", playlist: "Série de vídeos", canal: "Canal", palestra: "Palestra", documentario: "Documentário", filme: "Filme", serie: "Série", livro: "Livro", artigo: "Texto", material: "Material", podcast: "Podcast", parceiro: "Parceiro" };
 const TIPO_ICO = { livro: "📖", filme: "🎬", serie: "📺", documentario: "🎞", podcast: "🎧", artigo: "📄", material: "📄", palestra: "🎤" };
 const OCASIAO = { hoje: "Para hoje, em poucos minutos", semana: "Para quando tiver um tempinho", inspirar: "Para ler, assistir e se inspirar" };
+// Capas ilustradas (desenho próprio, por tipo de material): só ilustram, não reproduzem capa real
+const PAL = { livro: ["#fde68a", "#b45309"], filme: ["#c7d2fe", "#3730a3"], serie: ["#bfdbfe", "#1d4ed8"], documentario: ["#ddd6fe", "#5b21b6"], palestra: ["#fecaca", "#b91c1c"],
+  podcast: ["#bbf7d0", "#15803d"], artigo: ["#e5e7eb", "#374151"], material: ["#e5e7eb", "#374151"], video: ["#fecaca", "#b91c1c"], playlist: ["#fecaca", "#b91c1c"], canal: ["#fecaca", "#b91c1c"] };
+function arte(tipo) {
+  const [bg, fg] = PAL[tipo] || ["#d1fae5", "#065f46"];
+  const desenho = {
+    livro: `<rect x="128" y="18" width="64" height="84" rx="4" fill="${fg}"/><rect x="128" y="18" width="10" height="84" fill="#00000033"/><rect x="146" y="34" width="36" height="5" rx="2" fill="#fff9"/><rect x="146" y="44" width="26" height="4" rx="2" fill="#fff7"/><rect x="190" y="22" width="6" height="78" rx="2" fill="#fff"/>`,
+    filme: `<rect x="104" y="26" width="112" height="66" rx="8" fill="${fg}"/><path d="M150 46l24 13-24 13z" fill="#fff"/>${[0,1,2,3,4].map((i) => `<rect x="${110 + i * 22}" y="30" width="10" height="6" rx="1" fill="#fff6"/><rect x="${110 + i * 22}" y="82" width="10" height="6" rx="1" fill="#fff6"/>`).join("")}`,
+    serie: `<rect x="108" y="22" width="104" height="66" rx="8" fill="${fg}"/><rect x="116" y="30" width="88" height="50" rx="4" fill="#fff3"/><path d="M152 44l20 11-20 11z" fill="#fff"/><rect x="150" y="90" width="20" height="6" fill="${fg}"/><rect x="138" y="96" width="44" height="5" rx="2" fill="${fg}"/>`,
+    documentario: `<circle cx="160" cy="58" r="34" fill="${fg}"/><circle cx="160" cy="58" r="12" fill="#fff"/><circle cx="160" cy="58" r="4" fill="${fg}"/><path d="M188 84l22 14" stroke="${fg}" stroke-width="8" stroke-linecap="round"/>`,
+    palestra: `<rect x="112" y="84" width="96" height="10" rx="5" fill="${fg}"/><circle cx="160" cy="40" r="14" fill="${fg}"/><path d="M138 84c0-20 10-30 22-30s22 10 22 30z" fill="${fg}"/><path d="M196 30c8 6 8 18 0 24M204 24c13 10 13 26 0 36" stroke="${fg}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+    podcast: `<path d="M132 70v-12a28 28 0 0156 0v12" stroke="${fg}" stroke-width="8" fill="none"/><rect x="124" y="66" width="18" height="28" rx="6" fill="${fg}"/><rect x="178" y="66" width="18" height="28" rx="6" fill="${fg}"/>`,
+    artigo: `<rect x="128" y="18" width="64" height="84" rx="6" fill="#fff" stroke="${fg}" stroke-width="3"/>${[0,1,2,3,4].map((i) => `<rect x="138" y="${32 + i * 12}" width="${i === 4 ? 26 : 44}" height="4" rx="2" fill="${fg}"/>`).join("")}`,
+  };
+  const d = desenho[tipo] || desenho[{ material: "artigo", video: "filme", playlist: "serie", canal: "serie" }[tipo]] || desenho.artigo;
+  return `<svg viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="320" height="120" fill="${bg}"/><circle cx="40" cy="104" r="46" fill="#ffffff33"/><circle cx="290" cy="14" r="34" fill="#ffffff33"/>${d}</svg>`;
+}
+function tedSlug(v) { const m = String(v.url || "").match(/ted\.com\/talks\/([\w-]+)/); return m ? m[1] : null; }
 function ytId(v) { if (v.video_id) return v.video_id; const m = String(v.url).match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : null; }
 function cardConteudo(v) {
   const id = ytId(v), dur = v.duracao_min ? (v.duracao_min >= 60 ? `${Math.floor(v.duracao_min / 60)}h${String(v.duracao_min % 60).padStart(2, "0")}` : `${v.duracao_min} min`) : v.formato === "curto" ? "até 10 min" : "";
   const chips = [TIPO_ROT[v.tipo] || "Conteúdo", dur, v.idioma === "legendado" ? "legendado" : v.idioma === "en" ? "em inglês" : "", v.gratuito ? "grátis" : ""].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+  const ted = id ? null : tedSlug(v), toca = !!(id || ted);
+  // YouTube e TED tocam dentro do plano; o resto ganha uma capa ilustrada pequena e abre no site de origem
   const capa = id ? `<button class="thumb" type="button" data-yt="${esc(id)}" aria-label="Assistir aqui: ${esc(v.titulo)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg')"></button>`
-    : `<a class="thumb mat tipo-${esc(v.tipo)}" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir: ${esc(v.titulo)}"><span class="ico-tipo">${TIPO_ICO[v.tipo] || "↗"}</span></a>`;
-  return `<div class="video">${capa}<div class="t">${chips ? `<div class="chips-c">${chips}</div>` : ""}<b>${esc(v.titulo)}</b><small>${esc(v.fonte)}${v.parceiro ? '<span class="parc">parceiro</span>' : ""}</small>
+    : ted ? `<button class="thumb player" type="button" data-ted="${esc(ted)}" aria-label="Assistir aqui: ${esc(v.titulo)}">${arte("palestra")}</button>`
+    : `<a class="capa" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir: ${esc(v.titulo)}">${arte(v.tipo)}</a>`;
+  return `<div class="video${toca ? "" : " mat"}">${capa}<div class="t">${chips ? `<div class="chips-c">${chips}</div>` : ""}<b>${esc(v.titulo)}</b><small>${esc(v.fonte)}${v.parceiro ? '<span class="parc">parceiro</span>' : ""}</small>
     ${v.por_que ? `<p class="porque">${esc(v.por_que)}</p>` : v.descricao ? `<p class="porque">${esc(v.descricao)}</p>` : ""}
     ${v.onde_acessar ? `<small class="onde">Onde: ${esc(v.onde_acessar)}</small>` : ""}
-    ${id ? "" : `<a class="abrir" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${v.tipo === "livro" ? "Ver o livro" : "Abrir"} ↗</a>`}</div></div>`;
+    ${toca ? `<small class="onde">Toque na imagem para assistir aqui.</small>` : `<a class="abrir" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${v.tipo === "livro" ? "Ver o livro" : "Abrir"} ↗</a>`}</div></div>`;
 }
 function cardsConteudo(lista) {
   const grupos = {}; for (const v of lista) (grupos[v.ocasiao || "semana"] ??= []).push(v);
@@ -144,6 +168,13 @@ function cardsConteudo(lista) {
   return ordem.map((k) => `<h3 class="ocasiao">${OCASIAO[k]}</h3><div class="videos">${grupos[k].map(cardConteudo).join("")}</div>`).join("");
 }
 document.addEventListener("click", (e) => {
+  const tb = e.target.closest?.("[data-ted]");
+  if (tb) {
+    const f = document.createElement("iframe");
+    f.src = `https://embed.ted.com/talks/lang/pt-br/${encodeURIComponent(tb.dataset.ted)}`;
+    f.title = tb.getAttribute("aria-label") || "Palestra"; f.allow = "autoplay; fullscreen; encrypted-media"; f.allowFullscreen = true; f.className = "thumb";
+    f.referrerPolicy = "strict-origin-when-cross-origin"; tb.replaceWith(f); return;
+  }
   const b = e.target.closest?.("[data-yt]"); if (!b) return;
   // Modo de privacidade do YouTube (sem cookies até o play); toca dentro do plano
   const f = document.createElement("iframe");
