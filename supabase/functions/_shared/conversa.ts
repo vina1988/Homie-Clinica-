@@ -19,7 +19,7 @@ import { avaliarRastreio } from "./rastreio.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
-import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano, avisoModoHumano, comandoNoModoHumano, rotuloIA } from "./experiencia.ts";
+import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano, avisoModoHumano, comandoNoModoHumano, mensagemRelevante, rotuloIA } from "./experiencia.ts";
 import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
@@ -164,7 +164,25 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   };
   const setEstado = (estado: string, contexto: Ctx = ctx, extra: Record<string, unknown> = {}) =>
     s.from("conversas").update({ estado, contexto, ...extra }).eq("id", conv.id);
-  const criarTarefa = (t: Record<string, unknown>) => s.from("tarefas").insert({ paciente_id: pac.id, ...t }).select().single();
+  // Uma conversa com a equipe por paciente: se já há uma aberta, a mensagem nova atualiza essa tarefa (e sobe a prioridade
+  // se for o caso) em vez de criar outra. Tipos clínicos (urgência, evento adverso, retorno, revisão) seguem criando a sua.
+  const PRI: Record<string, number> = { baixa: 0, normal: 1, alta: 2, urgente: 3 };
+  const criarTarefa = async (t: Record<string, unknown>) => {
+    if (t.tipo === "escalonamento_conversa") {
+      const { data: aberta } = await s.from("tarefas").select("id, descricao, prioridade, sla_ate").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).order("created_at").limit(1).maybeSingle();
+      if (aberta) {
+        const hora = new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+        const base = String(aberta.descricao ?? "").split("\n— ")[0];
+        const upd: Record<string, unknown> = { descricao: `${base}\n— Atualizado às ${hora}: ${String(t.descricao ?? "").slice(0, 200)}` };
+        if ((PRI[String(t.prioridade)] ?? 1) > (PRI[aberta.prioridade] ?? 1)) {
+          upd.prioridade = t.prioridade;
+          if (t.sla_ate && (!aberta.sla_ate || String(t.sla_ate) < aberta.sla_ate)) upd.sla_ate = t.sla_ate;
+        }
+        return await s.from("tarefas").update(upd).eq("id", aberta.id).select().single();
+      }
+    }
+    return await s.from("tarefas").insert({ paciente_id: pac.id, ...t }).select().single();
+  };
 
   // ---------- coleta de dados para a receita ----------
   async function coletarDados(inicio: boolean, modoInicial: "receita" | "cadastro" = "receita", extraCtx: Ctx = {}): Promise<unknown> {
@@ -313,8 +331,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   // 2) Modo humano: a equipe conduz pelo console. Menu e andamento continuam funcionando; o resto vai para a equipe,
   //    e o paciente nunca fica no silêncio quando pergunta ("?", "humano", "equipe") ou depois de 10 min sem resposta.
   if (conv.modo === "humano" && !comandoNoModoHumano(idInterativo ?? "", textoLivre)) {
-    const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
-    if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Nova mensagem: "${exibido.slice(0, 200)}"` });
+    // Só mensagem com conteúdo entra na tarefa da equipe. Agradecimento, cobrança ("?", "oi", "humano") e emoji
+    // ficam no histórico da conversa (a equipe vê na caixa de conversas), sem virar tarefa.
+    if (mensagemRelevante(textoLivre, m.type)) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: `Mensagem do paciente: "${exibido.slice(0, 200)}"` });
     const { data: us } = await s.from("mensagens").select("created_at, conteudo, autor").eq("conversa_id", conv.id).eq("direcao", "saida").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (us?.autor === "profissional" && !precisaAvisoHumano(us.created_at)) return; // a equipe está conversando agora
     const aviso = avisoModoHumano(us ? { conteudo: us.conteudo, em: us.created_at } : null, textoLivre || idInterativo || "");
@@ -822,7 +841,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     // Recusou a IA: dúvida livre vai direto para a equipe, sem classificar com IA
     if (conv.sem_ia) {
-      const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).maybeSingle();
+      const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "escalonamento_conversa").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
       if (!aberta) await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: `Paciente sem IA: "${textoLivre.slice(0, 200)}"` });
       await setEstado(conv.estado, ctx, { modo: "humano" });
       const msg = `Recebi sua mensagem e passei para a equipe, que responde por aqui ${prazoEquipe()}. Se for urgente, procure o pronto-socorro ou ligue 192.`;

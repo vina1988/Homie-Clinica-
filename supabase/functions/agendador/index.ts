@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
   // 3) Presencial indicada pelo médico (Lei 14.510/2022, art. 26-C) e ainda não registrada → lembrete e tarefa
   const { data: ind } = await s.from("pacientes").select("id").eq("presencial_indicada", true).in("etapa", ["em_tratamento", "manutencao", "pausado"]);
   for (const p of ind ?? []) {
-    const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", p.id).eq("tipo", "presencial").in("status", ["aberta", "em_andamento"]).maybeSingle();
+    const { data: aberta } = await s.from("tarefas").select("id").eq("paciente_id", p.id).eq("tipo", "presencial").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
     if (!aberta) {
       await s.from("tarefas").insert({ paciente_id: p.id, tipo: "presencial", prioridade: "normal", sla_ate: horasDepois(72), descricao: "Atendimento presencial indicado pelo médico: agendar." });
       await s.from("seguimentos").insert({ paciente_id: p.id, tipo: "presencial", agendado_para: agora });

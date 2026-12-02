@@ -69,6 +69,7 @@
   /* tarefas: lista + detalhe */
   .split { display:grid; grid-template-columns: minmax(520px,1fr) 440px; gap:14px; align-items:start }
   .detalhe { position:sticky; top:62px; max-height:calc(100vh - 80px); overflow:auto }
+  .detalhe:empty { display:none } .split:has(> .detalhe:empty) { grid-template-columns: 1fr }
   .flag { font-size:12px; padding:6px 8px; border-left:3px solid var(--line); margin:4px 0; background:#fafbfc }
   .flag.urgencia,.flag.bloqueio{border-color:var(--urg)} .flag.fora_fluxo{border-color:var(--alta)} .flag.cautela{border-color:#ca8504} .flag.info{border-color:var(--norm)}
   .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px } .row2 select, .row2 input { width:100% } #det input, #det select { width:100% }
@@ -217,7 +218,7 @@
     </div>
     <div class="split">
       <div id="tLista"></div>
-      <div class="card detalhe" id="det"><p class="muted">Selecione uma tarefa. Use <kbd>↑</kbd><kbd>↓</kbd> para navegar.</p></div>
+      <div class="card detalhe" id="det"></div>
     </div>
   </section>
 

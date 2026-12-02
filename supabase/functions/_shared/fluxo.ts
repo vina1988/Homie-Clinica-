@@ -29,6 +29,9 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     sugestao_para_medico: r.sugestao_para_medico, plano_multidisciplinar: r.plano_multidisciplinar,
     desvios: r.desvios, salvaguardas_bloqueantes: r.salvaguardas_bloqueantes, politica_versao: r.politica_versao,
   }).select().single();
+  // Nova avaliação substitui a anterior ainda aberta: a fila mostra uma revisão por paciente.
+  await s.from("tarefas").update({ status: "cancelada", concluida_em: new Date().toISOString(), resolucao: { motivo: "substituida por nova avaliacao", avaliacao_id: av.id } })
+    .eq("paciente_id", pacienteId).in("status", ["aberta", "em_andamento"]).like("descricao", "Avaliação inicial:%");
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
     descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}${r.desvios.length ? `. Desvios do padrão ouro: ${r.desvios.map((d) => d.codigo).join(", ")}` : ""}${r.salvaguardas_bloqueantes.length ? `. Antes da receita: ${r.salvaguardas_bloqueantes.join(", ")}` : ""}`,

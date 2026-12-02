@@ -93,6 +93,21 @@ export function avisoModoHumano(ultima: { conteudo: string; em: string } | null,
   return null;
 }
 
+/**
+ * Estratificação das mensagens no modo humano: o que vira (ou atualiza) tarefa e o que é descartável.
+ * Descartável: confirmação ou agradecimento, cobrança sem conteúdo ("?", "oi", "humano", "alô", "e aí"),
+ * só emoji ou pontuação, até 2 letras, comandos do menu. Arquivos já têm tratamento próprio (retorno).
+ */
+export function mensagemRelevante(texto: string, tipo = "text"): boolean {
+  if (tipo !== "text" && tipo !== "interactive") return ["audio", "video"].includes(tipo); // áudio e vídeo: a equipe precisa ouvir
+  const t = String(texto ?? "").trim();
+  if (!t) return false;
+  if (!/[\p{L}\p{N}]/u.test(t)) return false; // só emoji ou pontuação
+  if (t.replace(/[^\p{L}\p{N}]/gu, "").length <= 2) return false;
+  if (/^(ok(ay|ey)?|t[aá]( bom)?|beleza|blz|certo|combinado|entendi(do)?|obrigad[oa]|obg|valeu|vlw|perfeito|show|top|tudo bem|bom dia|boa tarde|boa noite|fico no (seu )?aguardo|aguardo|no aguardo|oi+|ol[aá]|al[oô]+|e a[ií]|humano|atendente|equipe|algu[eé]m( a[ií])?|tem algu[eé]m( a[ií])?|cad[eê]|menu|andamento|status)[\s!.?,]*$/i.test(t)) return false;
+  return true;
+}
+
 /** O mesmo texto já saiu para esta conversa há poucos segundos? (duplo clique, reenvio do navegador) */
 // deno-lint-ignore no-explicit-any
 export async function duplicadoRecente(s: any, conversaId: string, conteudo: string, segundos = 30): Promise<boolean> {

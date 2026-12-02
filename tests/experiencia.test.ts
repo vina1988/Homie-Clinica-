@@ -61,3 +61,16 @@ test("modo humano: '?' ou 'humano' 1 min depois do aviso recebem lembrete; agrad
   assert.equal(avisoModoHumano(lemb, "consulta", new Date("2026-12-02T03:14:00Z")), "lembrete");
   assert.equal(avisoModoHumano(null, "oi"), "primeiro");
 });
+
+// Estratificação: o que vira tarefa no modo humano (caso de 02/12/2026: "?", "humano", "Menu" viraram tarefa)
+import { mensagemRelevante } from "../supabase/functions/_shared/experiencia.ts";
+test("mensagens descartáveis não viram tarefa", () => {
+  for (const t of ["?", "??", "humano", "Menu", "fico no seu aguardo", "Ok", "obrigado!", "oi", "tem alguém aí?", "👍", "consulta"]) {
+    const esperado = t === "consulta";
+    assert.equal(mensagemRelevante(t), esperado, t);
+  }
+});
+test("mensagens com conteúdo viram tarefa", () => {
+  for (const t of ["Estou com enjoo desde ontem", "Posso trocar o horário da consulta?", "Qual o valor do plano integrado?"]) assert.equal(mensagemRelevante(t), true, t);
+  assert.equal(mensagemRelevante("", "audio"), true);
+});
