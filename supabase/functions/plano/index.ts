@@ -108,7 +108,8 @@ Deno.serve(async (req) => {
     const audit = (a: string, id: string | null, dados: unknown) => s.from("auditoria").insert({ acao: a, tabela: "planos_terapeuticos", registro_id: id, dados: { ...(dados as object), profissional: prof.id } });
 
     if (acao === "ultimo") {
-      const { data } = await s.from("planos_terapeuticos").select("*").eq("paciente_id", b.paciente_id).order("created_at", { ascending: false }).limit(5);
+      // histórico completo de versões (linha do tempo do plano), com quem montou e quem publicou
+      const { data } = await s.from("planos_terapeuticos").select("*, autor:criado_por(nome), publicador:publicado_por(nome)").eq("paciente_id", b.paciente_id).order("versao", { ascending: false }).limit(50);
       const { data: mk } = data?.length ? await s.from("plano_marcacoes").select("plano_id, item, feito, marcado_em").in("plano_id", data.map((x: { id: string }) => x.id)) : { data: [] };
       return json({ planos: data ?? [], marcacoes: mk ?? [], ia_disponivel: LLM_ATIVO, url_base: URL_PLANO });
     }
