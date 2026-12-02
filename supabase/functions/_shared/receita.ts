@@ -165,7 +165,7 @@ export function pacote(p: DadosReceita, item: ItemReceita, plataforma: "memed" |
     : [{ rotulo: "CPF", valor: p.cpf ?? "" }, { rotulo: "Data de nascimento", valor: nasc }, { rotulo: "Nome completo", valor: p.nome ?? "" }, { rotulo: "Sexo", valor: sexo }, { rotulo: "Celular", valor: cel },
       { rotulo: "E-mail", valor: p.email ?? "" }, { rotulo: "CEP", valor: p.cep ?? "" }, { rotulo: "Endereço", valor: p.logradouro ?? "" }, { rotulo: "Número", valor: p.numero ?? "" }, { rotulo: "Complemento", valor: p.complemento ?? "" },
       { rotulo: "Bairro", valor: p.bairro ?? "" }, { rotulo: "Cidade", valor: p.cidade ?? "" }, { rotulo: "UF", valor: p.uf ?? "" },
-      { rotulo: "Fumante", valor: p.tabagismo === "atual" ? "Sim" : p.tabagismo ? "Não" : "" }, ...comum, { rotulo: "Assinatura", valor: "Certificado A1/A3 (ICP-Brasil)" }];
+      ...comum, { rotulo: "Assinatura", valor: "Certificado A1/A3 (ICP-Brasil)" }];
 }
 
 /** Número SNCR no formato visto nas plataformas (ex.: 2611.7-35.017374001). */
