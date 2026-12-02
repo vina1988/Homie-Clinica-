@@ -48,10 +48,11 @@ const EXTRA: Record<string, { id: string; titulo: string; descricao: string }> =
   "status": { id: "status", titulo: "Ver andamento", descricao: "Onde está a sua avaliação" },
   "m:arquivos_exame": { id: "m:arquivos", titulo: "Enviar exames", descricao: "Foto ou PDF dos seus exames" },
   "m:retomar": { id: "m:retomar", titulo: "Retomar acompanhamento", descricao: "Voltar a falar com a equipe" },
+  "m:complemento": { id: "m:complemento", titulo: "Completar meu perfil", descricao: "4 min: hábitos e histórico" },
 };
 const POR_FASE: Record<Fase, string[]> = {
   prospect: ["m:comecar", "m:como", "m:privacidade", "humano"],
-  avaliacao: ["status", "m:arquivos_exame", "m:sintoma", "m:como", "m:privacidade", "humano"],
+  avaliacao: ["status", "m:arquivos_exame", "m:complemento", "m:sintoma", "m:como", "m:privacidade", "humano"],
   tratamento: MENU.itens.map((i) => i.id),
   sem_medicacao: ["m:plano", "m:agendar", "m:aprender", "m:arquivos", "m:privacidade", "humano"],
   inativo: ["m:retomar", "m:arquivos", "m:privacidade", "humano"],
@@ -61,13 +62,14 @@ export function menuDaFase(etapa?: string | null) {
   return POR_FASE[fase].map((id) => EXTRA[id] ?? ITEM[id]).filter(Boolean);
 }
 /** Itens do menu que exigem plano de cuidado (ou fase específica). Comandos fora desta lista ficam livres. */
-const RESTRITOS = ["m:plano", "m:checkin", "m:agendar", "m:receita", "m:aprender", "m:evolucao", "m:arquivos", "m:sintoma", "m:retomar", "m:comecar", "ag:", "ev:", "cont:"];
+const RESTRITOS = ["m:complemento", "m:plano", "m:checkin", "m:agendar", "m:receita", "m:aprender", "m:evolucao", "m:arquivos", "m:sintoma", "m:retomar", "m:comecar", "ag:", "ev:", "cont:"];
 export function podeAbrir(id: string, etapa?: string | null): boolean {
   if (!RESTRITOS.some((r) => id === r || (r.endsWith(":") && id.startsWith(r)))) return true;
   const ids = POR_FASE[faseDoPaciente(etapa)];
   const base = id.startsWith("ag:") ? "m:agendar" : id.startsWith("ev:") ? "m:evolucao" : id.startsWith("cont:") ? "m:aprender" : id;
   if (base === "m:arquivos") return ids.includes("m:arquivos") || ids.includes("m:arquivos_exame");
-  if (id === "ag:minha") return true; // consulta já marcada pela equipe: o paciente sempre pode ver ou remarcar
+  if (id === "ag:minha") return true;
+  if (base === "m:complemento") return ["avaliacao", "tratamento", "sem_medicacao"].includes(faseDoPaciente(etapa)); // consulta já marcada pela equipe: o paciente sempre pode ver ou remarcar
   return ids.includes(base);
 }
 
@@ -124,6 +126,11 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   if (id === "m:como") {
     const t = "*Como funciona a Homie*\n\n1. Você responde a avaliação de saúde aqui pelo WhatsApp. É gratuita.\n2. Um médico da equipe analisa em até 48 horas.\n3. Se a equipe puder ajudar, você recebe o plano de cuidado, com médico, nutrição, psicologia e atividade física, e o acompanhamento acontece por aqui.\n4. Se a equipe não puder ajudar, nada é cobrado.";
     return enviar(() => wa.botoes(waId, t, faseDoPaciente(pac.etapa) === "prospect" ? [{ id: "m:comecar", titulo: "Começar avaliação" }, { id: "humano", titulo: "Falar com a equipe" }] : VOLTAR), "como funciona");
+  }
+  if (id === "m:complemento") {
+    const { data: feito } = await s.from("respostas_questionario").select("id").eq("paciente_id", pac.id).eq("questionario_id", "complemento_perfil").eq("status", "concluido").limit(1).maybeSingle();
+    if (feito) return enviar(() => wa.botoes(waId, "Você já completou o seu perfil, obrigado! Se algo mudou, conte para a equipe.", VOLTAR), "complemento já feito");
+    return c.iniciarQuestionario("complemento_perfil", "Vamos completar o seu perfil: histórico, sono e rotina. Nada aqui muda a análise do médico; ajuda a montar um plano do seu jeito. Você pode pausar quando quiser.");
   }
   if (id === "m:retomar") {
     await tarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: new Date(Date.now() + 24 * 3600_000).toISOString(), descricao: "Paciente pausado ou encerrado pediu para retomar o acompanhamento." });

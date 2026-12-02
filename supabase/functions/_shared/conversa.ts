@@ -23,7 +23,7 @@ import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaA
 import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
-import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido } from "./questionarios.ts";
+import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO, menuDaFase, podeAbrir } from "./menu.ts";
 import { MARCA, CANAL_DIRETO } from "./marca.ts";
@@ -36,12 +36,18 @@ const LINK_AVALIACAO = MARCA.linkAvaliacao;
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
 const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaúde: o acompanhamento é feito a distância, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo.\n\n2. Inteligência artificial: parte da jornada é conduzida por assistentes de IA treinados nos protocolos da equipe. Eles organizam perguntas e orientam hábitos; as respostas individuais são revisadas pela equipe antes do envio, e as decisões clínicas são sempre de um médico. Você pode recusar a IA e seguir só com a equipe.\n\nTermos: ${LINK_TERMOS}`;
 
-type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
+type Ctx = { qid?: string; idx?: number; item_id?: string; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
 
 // deno-lint-ignore no-explicit-any
 /** Formas equivalentes de um celular brasileiro no WhatsApp (com e sem o nono dígito). */
 /** Prazo público da análise da avaliação (o mesmo prometido na landing). */
 const PRAZO_ANALISE_H = 48;
+/** Pergunta atual do questionário, localizada pelo id (posição só como reserva de contextos antigos da mesma versão). */
+function itemAtual(ctx: Ctx) {
+  const q = ctx.qid ? QUESTIONARIOS[ctx.qid] : null; if (!q) return null;
+  if (ctx.item_id) return q.itens.find((i) => i.id === ctx.item_id) ?? null;
+  return q.versao >= 4 && ctx.qid === "triagem_inicial" ? null : q.itens[ctx.idx ?? -1] ?? null;
+}
 
 /**
  * Vários exames enviados em sequência chegam como webhooks separados e quase simultâneos.
@@ -355,7 +361,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   }
   // Botões da ajuda no questionário: repetir, pausar e retomar (respostas ficam salvas)
   if (idInterativo === "q:repetir" && conv.estado === "questionario" && ctx.qid) {
-    const item = QUESTIONARIOS[ctx.qid].itens[ctx.idx!];
+    const item = itemAtual(ctx);
+    if (!item) return enviar(() => wa.botoes(waId, "Não encontrei a pergunta em que você parou. Toque em Continuar que eu sigo de onde der.", [{ id: "q:continuar", titulo: "Continuar" }]), "repetir sem item");
     return enviar(() => wa.perguntar(waId, item, ""), item.texto);
   }
   // Recusa da IA a qualquer momento (Res. CFM 2.454/2026): perguntas de segurança seguem fixas, dúvidas vão para a equipe
@@ -377,8 +384,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return enviar(() => wa.botoes(waId, t, [{ id: "q:continuar", titulo: "Continuar agora" }]), "questionário pausado");
   }
   if (conv.estado === "questionario_pausado" && (idInterativo === "q:continuar" || /^(continuar|seguir|retomar|voltar|vamos)\b/i.test(textoLivre.trim()))) {
-    await setEstado("questionario", { ...ctx, tentativas: 0 });
-    const item = QUESTIONARIOS[ctx.qid!].itens[ctx.idx!];
+    const q0 = QUESTIONARIOS[ctx.qid!];
+    let item = itemAtual(ctx);
+    if (!item) { const p = proximoItem(q0, -1, ctx.respostas ?? {}); if (p < 0) return concluirQuestionario(q0.id, ctx.respostas ?? {}); item = q0.itens[p]; }
+    await setEstado("questionario", { ...ctx, idx: q0.itens.indexOf(item), item_id: item.id, tentativas: 0 });
     await enviar(() => wa.texto(waId, "Vamos lá, de onde paramos:"), "questionário retomado");
     return enviar(() => wa.perguntar(waId, item, ""), item.texto);
   }
@@ -623,6 +632,11 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   async function iniciarQuestionario(qid: string, intro?: string, prefill: Record<string, unknown> = {}, respostaId?: string) {
     const q = QUESTIONARIOS[qid];
     let rid = respostaId;
+    if (qid === "complemento_perfil" && !Object.keys(prefill).length) {
+      // parte das respostas da avaliação inicial (sexo, idade, doenças): pula o que já foi respondido e acerta as condições
+      const { data: tri } = await s.from("respostas_questionario").select("respostas").eq("paciente_id", pac.id).eq("questionario_id", "triagem_inicial").order("iniciado_em", { ascending: false }).limit(1).maybeSingle();
+      prefill = { ...((tri?.respostas as Record<string, unknown>) ?? {}) };
+    }
     if (!rid) {
       // Garante a versão do questionário no banco (a FK travou pacientes novos quando o código subiu de versão)
       await s.from("questionarios").upsert({ id: q.id, versao: q.versao, dominio: q.dominio, titulo: q.titulo, definicao: q }, { onConflict: "id,versao", ignoreDuplicates: true });
@@ -631,6 +645,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     const novo: Ctx = { qid, idx: proximoItem(q, -1, prefill), resposta_id: rid, respostas: prefill, tentativas: 0, n: 0 };
     if (novo.idx === -1) return concluirQuestionario(qid, prefill, rid);
+    novo.item_id = q.itens[novo.idx!].id;
     await setEstado("questionario", novo);
     if (qid === "triagem_inicial") await s.from("pacientes").update({ etapa: "triagem" }).eq("id", pac.id);
     const total = q.itens.filter((i) => condicaoOk(i, prefill) && !respondido(i, prefill)).length;
@@ -643,7 +658,18 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
   async function responderQuestionario() {
     const q = QUESTIONARIOS[ctx.qid!];
-    const item = q.itens[ctx.idx!];
+    // A pergunta é localizada pelo id, não pela posição: uma versão nova do questionário não desalinha quem está no meio.
+    let idx = ctx.item_id ? q.itens.findIndex((i) => i.id === ctx.item_id) : ctx.idx!;
+    if (idx < 0 || !q.itens[idx] || (!ctx.item_id && q.versao >= 4 && ctx.qid === "triagem_inicial")) {
+      const resp0 = { ...(ctx.respostas ?? {}) };
+      const prox0 = proximoItem(q, -1, resp0);
+      if (prox0 < 0) return concluirQuestionario(q.id, resp0);
+      await setEstado("questionario", { ...ctx, idx: prox0, item_id: q.itens[prox0].id, respostas: resp0, tentativas: 0 });
+      const aviso = "Atualizamos o questionário para ficar mais curto. O que você já respondeu está salvo; seguimos daqui.";
+      return enviar(() => wa.perguntar(waId, { ...q.itens[prox0], intro: aviso }, ""), q.itens[prox0].texto);
+    }
+    ctx.idx = idx;
+    const item = q.itens[idx];
     let valor: unknown;
     if (idInterativo?.startsWith(`q:${item.id}:`)) {
       const opId = idInterativo.split(":")[2];
@@ -668,12 +694,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
 
     const respostas = { ...(ctx.respostas ?? {}) };
-    setCampo(respostas, item.campo, valor);
+    registrarResposta(item, respostas, valor);
     await s.from("respostas_questionario").update({ respostas }).eq("id", ctx.resposta_id);
     const prox = proximoItem(q, ctx.idx!, respostas);
     if (prox >= 0) {
       const n = (ctx.n ?? 0) + 1;
-      await setEstado("questionario", { ...ctx, idx: prox, respostas, tentativas: 0, n });
+      await setEstado("questionario", { ...ctx, idx: prox, item_id: q.itens[prox].id, respostas, tentativas: 0, n });
       return enviar(() => wa.perguntar(waId, q.itens[prox], progresso(q.id, prox, respostas, n)), q.itens[prox].texto);
     }
     return concluirQuestionario(q.id, respostas);
@@ -697,6 +723,22 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return fecharTriagem(reg.msg, exames);
     }
 
+    if (qid === "complemento_perfil") {
+      // Junta à avaliação inicial (o plano e o histórico leem de lá) e abre tarefa só para o que pede ação
+      const { data: tri } = await s.from("respostas_questionario").select("id, respostas").eq("paciente_id", pac.id).eq("questionario_id", "triagem_inicial").order("iniciado_em", { ascending: false }).limit(1).maybeSingle();
+      const junto = { ...((tri?.respostas as Record<string, unknown>) ?? {}), ...respostas };
+      if (tri) await s.from("respostas_questionario").update({ respostas: junto }).eq("id", tri.id);
+      await popularHistorico(s, pac.id, junto).catch((e) => console.error("historico", e));
+      if (respostas.tabagismo) await s.from("pacientes").update({ tabagismo: respostas.tabagismo }).eq("id", pac.id);
+      if (respostas.cintura_cm) await s.from("medidas").insert({ paciente_id: pac.id, tipo: "cintura", valor: respostas.cintura_cm, unidade: "cm" });
+      const sb = ((respostas.stopbang as boolean[]) ?? []).filter(Boolean).length;
+      const sarc = ((respostas.sarcf as number[]) ?? []).reduce((a, b) => a + (Number(b) || 0), 0);
+      if (sb >= 2) await criarTarefa({ tipo: "retorno", dominio: "medico", prioridade: "normal", sla_ate: horasDepois(72), descricao: `Complemento do perfil: ${sb} de 3 sinais de apneia do sono (ronco alto, sonolência, pausas). Avaliar STOP-Bang completo.` });
+      if (sarc >= 4) await criarTarefa({ tipo: "educacao_fisica", dominio: "fisico", prioridade: "normal", sla_ate: horasDepois(72), descricao: `Complemento do perfil: SARC-F = ${sarc} (≥ 4, risco de sarcopenia; ABESO R28). Avaliar força e plano de treino.` });
+      await setEstado("acompanhamento", {});
+      const t = "Pronto, obrigado! Isso ajuda a equipe a montar um plano do seu jeito. Se quiser, digite *menu* para ver as opções.";
+      return enviar(() => wa.botoes(waId, t, [{ id: "menu", titulo: "Menu" }]), t);
+    }
     if (qid === "rastreio_bem_estar") {
       const ra = avaliarRastreio(respostas);
       await s.from("respostas_questionario").update({ escores: ra.escores }).eq("id", respostaId);

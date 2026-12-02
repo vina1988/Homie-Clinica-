@@ -1,3 +1,4 @@
+import { QUESTIONARIOS } from "../supabase/functions/_shared/questionarios.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { avaliarInicial, avaliarRetorno, triarTexto, imc, type Respostas } from "../supabase/functions/_shared/engine.ts";
@@ -152,8 +153,9 @@ test("Questionário: interpretação e condições", () => {
   assert.equal(interpretar(peso, "uns 98 kg"), 98);
   const resp: Record<string, unknown> = {};
   setCampo(resp, "sexo", "M"); setCampo(resp, "idade", 40);
-  const iSexo = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "pa");
-  const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iSexo, resp)];
+  setCampo(resp, "peso_kg", 90); setCampo(resp, "altura_cm", 175);
+  const iAlt = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "altura");
+  const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iAlt, resp)];
   assert.equal(prox.id, "cmt"); // pula gestação para homem
   setCampo(resp, "phq9.8", 1);
   assert.deepEqual((resp.phq9 as number[])[8], 1);
@@ -174,7 +176,7 @@ test("Site: mapeia respostas, isola preferência de fármaco e lista o que falta
   assert.ok(!("preferencia_medicamento" in respostas));
   assert.equal(bloqueados.preferencia_medicamento, "Mounjaro");
   const faltam = itensFaltantes(TRIAGEM_INICIAL, respostas).map((i) => i.id);
-  assert.ok(faltam.includes("gestante") && faltam.includes("phq9_9"));
+  assert.ok(faltam.includes("gestacao") && faltam.includes("phq9_9"));
   assert.ok(!faltam.includes("peso") && !faltam.includes("altura"));
 });
 
@@ -378,10 +380,11 @@ test("Receita na faixa flexibilizada: pendências verificadas nos dados e teto d
 import { respondido } from "../supabase/functions/_shared/questionarios.ts";
 import { escorePHQ9 } from "../supabase/functions/_shared/engine.ts";
 
-test("Árvore v2: peso máximo sem 'gestação' para homem", () => {
+test("Árvore v2: peso máximo sem 'gestação' para homem (agora no complemento do perfil)", () => {
   const resp: Record<string, unknown> = { sexo: "M", idade: 40 };
-  const iCint = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "cintura");
-  const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iCint, resp)];
+  const Q = QUESTIONARIOS.complemento_perfil;
+  const iCint = Q.itens.findIndex((i) => i.id === "cintura");
+  const prox = Q.itens[proximoItem(Q, iCint, resp)];
   assert.equal(prox.id, "peso_max_m");
   assert.ok(!/gesta/i.test(prox.texto));
 });

@@ -5,12 +5,13 @@ import { mapearRespostasLanding } from "../supabase/functions/_shared/mapa-landi
 import { extrairCodigos, mensagemAvaliacaoRecebida, semCodigos } from "../supabase/functions/_shared/origem.ts";
 import { variantesBR } from "../supabase/functions/_shared/conversa.ts";
 import { rotuloIA } from "../supabase/functions/_shared/experiencia.ts";
-import { TRIAGEM_INICIAL } from "../supabase/functions/_shared/questionarios.ts";
+import { TRIAGEM_INICIAL, COMPLEMENTO_PERFIL } from "../supabase/functions/_shared/questionarios.ts";
 
 test("landing: só preenche no motor o que é inequívoco e usa campos que existem na triagem", () => {
   const { respostas, revisar } = mapearRespostasLanding({ peso_kg: "92,5", altura_cm: "168", gestacao: "nao", pressao_casa: "13 por 8", condicoes: ["diabetes", "pancreatite_vesicula"], medicamentos_em_uso: "losartana 50 mg" });
   assert.deepEqual(respostas, { peso_kg: 92.5, altura_cm: 168, gestante: false, pa_autorrelato: "13 por 8" });
-  const campos = new Set(TRIAGEM_INICIAL.itens.map((i) => i.campo));
+  // campos que a triagem v4 pergunta ou deriva, mais os do complemento do perfil
+  const campos = new Set([...TRIAGEM_INICIAL.itens, ...COMPLEMENTO_PERFIL.itens].flatMap((i) => [i.campo, ...(i.preenche ?? [])]));
   for (const k of Object.keys(respostas)) assert.ok(campos.has(k), `campo ${k} não existe na triagem`);
   assert.equal(respostas.comorbidades, undefined, "condições agrupadas da landing não podem marcar a pergunta como respondida");
   assert.ok(revisar.some((r) => r.grave && /pancreatite/.test(r.valor)), "pancreatite/vesícula vai para o médico como atenção");
