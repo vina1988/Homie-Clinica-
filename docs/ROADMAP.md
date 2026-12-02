@@ -60,8 +60,8 @@ Origem: benchmarks Found, Form, 9am e biblioteca de widgets da Bolt Pharmacy. Fi
 |---|---|---|---|
 | Verificador de reembolso (operadora e plano, relatório por tipo de atendimento, sem pedir reembolso em nome do paciente) | Landing, WhatsApp e fila "Reembolso" no console | v1.3 | Contador; campos de operadora e plano na ficha (base de operadoras da ANS) |
 | Calculadora de custo real (mensalidade − reembolso − dedução no IR) | Landing | v1.3 | Contador (dedução de nutricionista e de valor reembolsado) |
-| Página "Ferramentas": IMC com cintura, proteína, gasto calórico, mais a calculadora de manutenção | Landing | v1.3 | Telas novas no canvas |
-| Verificador de medicamento falsificado (registro na Anvisa) | Landing | v1.3 | Canal de letramento |
+| ✅ Página "Ferramentas" (no ar em 02/12/2026): IMC e cintura, gasto calórico, proteína, passos, glicada e caneta segura, com captação de lead (`lead_ferramenta`) | Landing | feito | — |
+| ✅ Verificador de compra segura de canetas (incluído na página Ferramentas) | Landing | feito | — |
 | Jornada em linha do tempo com a conversa no WhatsApp de cada fase | Landing | v1.3 | Canvas |
 | Objetivos como primeira pergunta da avaliação | Triagem v4 | v1.3 | Versionamento de questionário |
 | Pré-avaliação a partir do verificador de elegibilidade | Landing → WhatsApp | v1.3 | Decisões 1 e 2 do canal único |
