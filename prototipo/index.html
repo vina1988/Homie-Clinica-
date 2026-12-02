@@ -2313,7 +2313,7 @@ async function renderPrescricao(alvo, c) {
   $("#rxPedir").onclick = async () => {
     const semIndicacao = ["nao_elegivel", "bloqueado"].includes(c.etapa);
     if (semIndicacao && !confirm(`${c.nome} está como ${c.etapa === "bloqueado" ? "bloqueado(a)" : "não elegível"} para medicação.\n\nA mensagem diz "Para emitir sua receita, preciso de alguns dados". Enviar mesmo assim?`)) return;
-    try { const r = await api({ acao: "pedir_dados", paciente_id: c.id, confirmar_sem_indicacao: semIndicacao }, URL_P); $("#rxPedir").textContent = `Pedido enviado (${r.via})`; } catch (e) { alert(e.message); }
+    try { const r = await api({ acao: "pedir_dados", paciente_id: c.id, confirmar_sem_indicacao: semIndicacao }, URL_P); $("#rxPedir").textContent = r.duplicado ? "Já enviado há pouco (não repeti)" : r.erro ? "Falhou: " + r.erro : r.via === "template" ? "Pedido enviado (modelo da Meta)" : "Pedido enviado"; } catch (e) { alert(e.message); }
   };
   $("#rReg").onclick = async () => { try { await api({ acao: "receita_registrar", paciente_id: c.id, receita_id: rasc?.id, plataforma: $("#rPlat").value, codigo: $("#rCod").value.trim() || null, link: $("#rLink").value.trim() || null, numero_sncr: $("#rSncr").value.trim() || null,
       apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value) }, URL_P); await carregar(); renderPrescricao(alvo, c); }

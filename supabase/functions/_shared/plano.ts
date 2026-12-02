@@ -68,7 +68,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
 
   s.push({ id: "abertura", titulo: "Seu plano, seu porquê", icone: "✦", cor: "#0f766e", incluir: true, obrigatoria: true, motivo: "Sempre: vincula o plano ao objetivo do paciente",
     conteudo: { intro: `${d.primeiro_nome}, este é o seu plano de cuidado. Ele foi feito pela equipe da ${MARCA.nome} a partir das suas respostas e vai mudar junto com você.`,
-      destaque: d.objetivo ? `O que te move: “${d.objetivo}”` : "Conte para a gente o que mais te motiva: isso guia o seu plano." } });
+      ...(d.objetivo ? { destaque: `O que te move: “${d.objetivo}”` } : {}) } });
 
   const metas: ConteudoSecao["metas"] = [];
   // Meta de perda de peso só com IMC de sobrepeso ou obesidade e fora de gestação e amamentação; nos demais, a meta é de saúde e composição corporal
@@ -230,7 +230,8 @@ export function versaoPaciente(plano: any, extra: { primeiro_nome: string; profi
     primeiro_nome: extra.primeiro_nome, versao: plano.versao, publicado_em: plano.publicado_em, profissional: extra.profissional ?? null,
     personalizacao: plano.personalizacao ?? {}, marcacoes: extra.marcacoes, clinica: { nome: MARCA.nome, descricao: MARCA.descricao },
     // nota interna da curadoria (avisos, motivo, fases, estágios) não vai para o paciente
-    secoes: (plano.secoes as Secao[]).filter((x) => x.incluir).map(({ motivo: _m, incluir: _i, ...resto }) => resto.conteudo?.conteudos
+    // seção de conteúdos sem nenhum item não vai para o paciente (ficaria só a frase de abertura)
+    secoes: (plano.secoes as Secao[]).filter((x) => x.incluir && !(x.id === "aprender" && !(x.conteudo?.conteudos ?? []).length)).map(({ motivo: _m, incluir: _i, ...resto }) => resto.conteudo?.conteudos
       ? { ...resto, conteudo: { ...resto.conteudo, conteudos: resto.conteudo.conteudos.map(({ avisos: _a, motivo_curadoria: _mc, fases: _f, estagios: _e, ...c }) => c) } } : resto),
   };
 }
