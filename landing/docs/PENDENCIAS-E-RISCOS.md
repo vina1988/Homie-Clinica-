@@ -19,4 +19,6 @@
 | E-mail de contato + endereço físico | Rodapé de todas as páginas | Decreto 7.962/2013 art. 2º II |
 | Identificação do encarregado (nome + contato) | Rodapé | LGPD art. 41 §1º |
 
-Placeholders a preencher antes de publicar: [E-MAIL DE CONTATO], [NOME] e [E-MAIL] do encarregado, [ENDEREÇO DA SEDE] (calculadora e páginas legais), CREMERJ nº, CNES nº.
+Placeholders a preencher antes de publicar: [ENDEREÇO DA SEDE] (calculadora e páginas legais), CREMERJ nº, CNES nº.
+
+Preenchidos em 01/12/2026: contato `contato.homie@healthops.com.br`; encarregado de dados Vinicius Moura Vieira, `privacidade.homie@healthops.com.br`. Os dois endereços são regras de encaminhamento do Email Routing da Cloudflare (zona healthops.com.br) para a caixa já verificada do diretor. Pendente: designar o substituto do encarregado (Res. CD/ANPD nº 18/2024).

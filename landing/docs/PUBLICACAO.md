@@ -20,7 +20,7 @@ Depois: projeto `homie-landing` › **Custom domains** › `homiesaude.healthops
 
 ## 3. Itens fixos a trocar no conteúdo
 
-`[Nº]` do CREMERJ e do CNES (CRM 1229109 e CNES 2849232 aparecem em material anterior do projeto: confirmar), `[E-MAIL]` do encarregado de dados, foto e minicurrículo do diretor técnico, endereço da sede (o rodapé ainda mostra a Marquês de São Vicente, que não funciona mais como clínica; atualizar se a sede mudar para SP), minutas legais.
+`[Nº]` do CREMERJ e do CNES (CRM 1229109 e CNES 2849232 aparecem em material anterior do projeto: confirmar), foto e minicurrículo do diretor técnico, endereço da sede (o rodapé ainda mostra a Marquês de São Vicente, que não funciona mais como clínica; atualizar se a sede mudar para SP), minutas legais.
 
 ## 4. Teste de ponta a ponta
 
