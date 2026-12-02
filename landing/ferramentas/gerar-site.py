@@ -16,6 +16,11 @@ PAGES=[
  ('Confirmacao.dc.html','confirmacao','Avaliação recebida — Homie Health','',True),
  ('Pagamento.dc.html','pagamento','Confirmar avaliação — Homie Health','',True),
 ]
+import hashlib
+def versao(caminho):
+    """Hash curto do conteúdo: muda a cada alteração e obriga o navegador a baixar o arquivo novo."""
+    try: return hashlib.sha1(open(OUT+caminho,'rb').read()).hexdigest()[:8]
+    except FileNotFoundError: return '0'
 BASE='https://homiesaude.healthops.com.br/'
 def faq_ld(markup):
     qs=re.findall(r'<summary[^>]*>(.*?)<span class="faq-plus".*?</summary>\s*<p[^>]*>(.*?)</p>',markup,re.S)
@@ -75,7 +80,7 @@ for src,pid,title,desc,noindex in PAGES:
 <template id="dc-template">
 {markup}
 </template>
-{chr(10).join(f'<script src="{x}" defer></script>' for x in scripts)}
+{chr(10).join(f'<script src="{x}?v={versao(x)}" defer></script>' for x in scripts)}
 </body>
 </html>
 '''
