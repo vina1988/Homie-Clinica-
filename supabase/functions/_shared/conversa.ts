@@ -365,6 +365,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const a = ajudaContextual(conv.estado, ctx);
     return enviar(() => wa.botoes(waId, a.texto, a.botoes), a.rotulo);
   }
+  // Contexto de questionário antigo ou corrompido (sem qid válido): recomeça pelo passo seguro, que confere os
+  // consentimentos já dados e retoma a avaliação, em vez de quebrar
+  if (["questionario", "questionario_pausado"].includes(conv.estado) && !(ctx.qid && QUESTIONARIOS[ctx.qid])) {
+    await setEstado("boas_vindas_site", { respostas: {} });
+    conv.estado = "boas_vindas_site";
+  }
   // Botões da ajuda no questionário: repetir, pausar e retomar (respostas ficam salvas)
   if (idInterativo === "q:repetir" && conv.estado === "questionario" && ctx.qid) {
     const item = itemAtual(ctx);

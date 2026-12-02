@@ -83,3 +83,13 @@ test("gestante: mensagem final sem cadastro e sem falar em receita", async () =>
   const ultima = (tabelas.mensagens ?? []).filter((m) => m.conversa_id === conv(de).id && m.direcao === "saida").at(-1);
   assert.doesNotMatch(String(ultima?.conteudo ?? ""), /receita/i);
 });
+
+test("conversa presa num questionário antigo (contexto sem qid) retoma a avaliação sem quebrar", async () => {
+  const de = "5500099000005";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  const c = conv(de); c.estado = "questionario"; c.contexto = {};
+  const out = await txt(de, "oi, ainda estou aqui");
+  validar(out, "contexto antigo");
+  assert.match(corpo(out.at(-1)), /idade/);
+  assert.ok(!out.some((o) => /autorização para o atendimento/.test(corpo(o))), "não pede de novo o consentimento já dado");
+});

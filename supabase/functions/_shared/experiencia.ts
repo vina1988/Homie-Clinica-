@@ -31,7 +31,7 @@ export function prazoEquipe(agora = new Date()): string {
 }
 
 /** Rótulos de saída que podem repetir sem incomodar (o paciente pediu de novo). */
-const REPETICAO_PERMITIDA = /^(exame recebido|menu|agenda|agendar|meu plano|evolução|status|receita|reforço |ack humano|Combinado!|Por nada!)/;
+const REPETICAO_PERMITIDA = /^(exame recebido|menu|agenda|agendar|meu plano|evolução|status|receita|reforço |ack humano|Combinado!|Por nada!|Obrigado! Vamos começar|Vamos lá, de onde paramos|Recebemos sua avaliação do site)/;
 
 /** A resposta que vamos mandar é igual à última que o robô mandou, há pouco, depois de uma nova mensagem do paciente? */
 export function seriaRepeticao(novo: string, ultimaSaida?: { conteudo: string; em: string } | null, agora = new Date()): boolean {
