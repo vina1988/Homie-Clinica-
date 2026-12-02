@@ -169,6 +169,8 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
 .pr-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f2f4f7}.pr-item:first-of-type{border-top:0}
 .cid-sug{position:absolute;z-index:30;background:#fff;border:1px solid var(--line,#e4e7ec);border-radius:8px;box-shadow:0 6px 18px #0002;max-height:260px;overflow:auto;min-width:320px;max-width:560px}
 .cid-sug button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 10px;cursor:pointer;font-size:13px}.cid-sug button:hover{background:#f2f4f7}
+.enc-etapas{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.enc-etapas span{font-size:11.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line,#e4e7ec);color:#667085}
+.enc-etapas span.feito{background:#ecfdf3;border-color:#abefc6;color:#067647}.enc-etapas span.atual{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600}
 </style>
 </head>
 <body>
@@ -1509,24 +1511,83 @@ async function renderParceiros() {
 // ---------- ENCAMINHAMENTOS (ficha) ----------
 async function renderEncaminhamentos(alvo, c) {
   const d = await api({ acao: "enc_listar", paciente_id: c.id }, URL_M), ben = d.beneficios || {};
-  const SIT_E = { proposto: "Proposto (aguardando paciente)", aceito: "Aceito", recusado: "Recusado pelo paciente", em_atendimento: "Em atendimento", concluido: "Concluído", cancelado: "Cancelado" };
+  const ESP = d.especialidades || {}, DEST = d.destinos || {}, URG = d.urgencias || {};
+  const ETAPAS = [["rascunho", "Rascunho"], ["emitido", "Assinado"], ["enviado", "Enviado ao paciente"], ["agendado", "Agendado"], ["atendido", "Atendido"], ["contra_referencia", "Contra-referência"]];
+  const ANTIGOS = { proposto: "Proposto (aguardando paciente)", aceito: "Aceito", recusado: "Recusado pelo paciente", em_atendimento: "Em atendimento", concluido: "Concluído", cancelado: "Cancelado" };
+  const medicoAqui = ME?.prototipo || ["medico", "diretor_tecnico"].includes(ME?.profissional?.papel);
+  const nomeEsp = (e) => e.area === "outra" && e.especialidade_outra ? e.especialidade_outra : ESP[e.area] || AREAS_P[e.area] || e.area;
   const sel = (k) => `<select data-ben="${k}"><option value="" ${ben[k] == null ? "selected" : ""}>não informado</option><option value="true" ${ben[k] === true ? "selected" : ""}>sim</option><option value="false" ${ben[k] === false ? "selected" : ""}>não</option></select>`;
-  alvo.innerHTML = `<div class="duas"><div class="card"><h2 style="margin-top:0">Encaminhar a profissional parceiro</h2>
-      <p class="refs">Para quando a jornada exige atendimento profissional (cardápio individual, treino periodizado, psicoterapia). Ao enviar, o paciente recebe a proposta no WhatsApp e só com o aceite dele os dados são compartilhados (consentimento registrado).</p>
-      <div class="row2"><select id="enArea">${Object.entries(AREAS_P).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><select id="enPar"><option value="">Parceiro a definir</option>${(d.parceiros || []).map((p) => `<option value="${p.id}" data-areas="${p.areas.join(",")}">${esc(p.nome)}${p.situacao !== "ativo" ? " (em negociação)" : ""}</option>`).join("")}</select></div>
-      <textarea id="enMot" rows="3" style="width:100%;margin-top:6px" placeholder="Motivo clínico do encaminhamento (vai para o parceiro, só o necessário)"></textarea>
-      <label style="display:block;margin:6px 0"><input type="checkbox" id="enEnv" checked> Enviar a proposta ao paciente pelo WhatsApp agora</label>
-      <button class="btn w" id="enCriar">Criar encaminhamento</button><div class="erro" id="enRes"></div></div>
-    <div class="card"><h2 style="margin-top:0">Benefícios do paciente</h2><p class="refs">Quem já tem benefício usa o que já paga.</p>
+  const linha = (e) => { const k = ETAPAS.findIndex(([x]) => x === e.status);
+    return k < 0 ? `<span class="chip">${esc(ANTIGOS[e.status] || e.status)}</span>` : `<div class="enc-etapas">${ETAPAS.map(([x, r], n) => `<span class="${n < k ? "feito" : n === k ? "atual" : ""}">${r}</span>`).join("")}</div>`; };
+  const cartao = (e) => {
+    const rasc = e.status === "rascunho";
+    return `<div class="card enc" data-enc="${e.id}" style="margin-top:10px">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline"><div><b style="font-size:15px">${esc(nomeEsp(e))}</b> <span class="muted">· ${esc(DEST[e.destino_tipo] || "")}${e.destino_nome ? " · " + esc(e.destino_nome) : e.parceiros?.nome ? " · " + esc(e.parceiros.nome) : ""} · ${esc(URG[e.urgencia] || e.urgencia || "")}</span></div>
+        <span class="muted" style="font-size:12px">${dataBR(e.created_at)}${e.criador?.nome ? " · " + esc(e.criador.nome) : ""}</span></div>
+      ${linha(e)}
+      <div style="margin-top:6px"><b>Motivo:</b> ${esc(e.motivo)}${e.pergunta ? `<br><b>Pergunta ao especialista:</b> ${esc(e.pergunta)}` : ""}${(e.cid10 || []).length ? `<br><b>CID-10:</b> ${esc(e.cid10.join(", "))}` : ""}</div>
+      ${rasc ? `<label style="margin-top:8px;display:block">Carta de encaminhamento ${e.carta_ia ? '<span class="chip">rascunho da IA: revise antes de assinar</span>' : ""}</label>
+        <textarea data-carta rows="12" style="width:100%">${esc(e.carta || "")}</textarea>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="btn sec sm" data-acao="salvar">Salvar texto</button><button class="btn sec sm" data-acao="ia">Refazer com IA</button>
+        ${medicoAqui ? '<button class="btn sm" data-acao="emitir">Assinar e emitir PDF</button>' : '<span class="muted">A assinatura é do médico.</span>'}<button class="btn sec sm" data-acao="cancelar">Cancelar</button></div>`
+      : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        ${e.pdf_caminho ? `<button class="btn sec sm" data-acao="pdf">Ver PDF${e.assinatura?.tipo === "icp" ? " (ICP-Brasil)" : ""}</button>` : ""}
+        ${e.pdf_caminho ? `<button class="btn sm" data-acao="enviar">${e.enviado_paciente_em ? "Reenviar" : "Enviar"} ao paciente (WhatsApp)</button>` : ""}
+        ${e.destino_tipo === "parceiro" ? '<button class="btn sec sm" data-acao="compartilhar">Pedir consentimento para o parceiro</button>' : ""}
+        <label class="muted" style="margin:0">Consulta marcada para <input type="date" data-agendado value="${esc(e.agendado_para || "")}"></label>
+        <select data-st>${[...ETAPAS.slice(1), ["cancelado", "Cancelado"]].map(([x, r]) => `<option value="${x}" ${e.status === x ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+        <label style="margin-top:8px;display:block">Contra-referência (o que o especialista concluiu)</label>
+        <textarea data-ret rows="3" style="width:100%" placeholder="Resumo do retorno do especialista para o prontuário">${esc(e.retorno || "")}</textarea>
+        <button class="btn sec sm" data-acao="atualizar">Salvar acompanhamento</button>`}
+      <div class="erro" data-msg></div></div>`;
+  };
+  alvo.innerHTML = `<div class="duas" style="align-items:start"><div class="card"><h2 style="margin-top:0">Novo encaminhamento</h2>
+      <p class="refs">Para especialista ou profissional parceiro. A IA redige a carta com os dados do prontuário; o médico revisa, assina e envia ao paciente pelo WhatsApp. Depois, acompanhe até a contra-referência.</p>
+      <div class="row2"><select id="enArea">${Object.entries(ESP).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+        <select id="enUrg">${Object.entries(URG).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
+      <input id="enOutra" placeholder="Qual especialidade?" style="width:100%;margin-top:6px;display:none">
+      <div class="row2" style="margin-top:6px"><select id="enDest">${Object.entries(DEST).map(([k, v]) => `<option value="${k}" ${k === "rede_paciente" ? "selected" : ""}>${esc(v)}</option>`).join("")}</select>
+        <select id="enPar" style="display:none"><option value="">Parceiro a definir</option>${(d.parceiros || []).map((p) => `<option value="${p.id}">${esc(p.nome)}${p.situacao !== "ativo" ? " (em negociação)" : ""}</option>`).join("")}</select>
+        <input id="enDestNome" placeholder="Profissional ou serviço (opcional)"></div>
+      <textarea id="enMot" rows="3" style="width:100%;margin-top:6px" placeholder="Motivo do encaminhamento (ex.: lactante com IMC normal, deseja reavaliar indicação de medicação com exame recente)"></textarea>
+      <textarea id="enPerg" rows="2" style="width:100%;margin-top:6px" placeholder="Pergunta ao especialista (opcional, mas ajuda muito)"></textarea>
+      <div style="position:relative;margin-top:6px"><input id="enCid" style="width:100%" placeholder="CID-10 (digite código ou nome; opcional)"></div>
+      <button class="btn w" id="enCriar" style="margin-top:8px">Criar e redigir a carta</button><div class="erro" id="enRes"></div></div>
+    <div class="card"><h2 style="margin-top:0">Benefícios do paciente</h2><p class="refs">Ajuda a escolher o destino: quem tem plano ou benefício usa o que já paga.</p>
       <table class="lista"><tr style="cursor:default"><td>Wellhub</td><td>${sel("wellhub")}</td></tr><tr style="cursor:default"><td>TotalPass</td><td>${sel("totalpass")}</td></tr><tr style="cursor:default"><td>Plano de saúde com terapia</td><td>${sel("plano_terapia")}</td></tr><tr style="cursor:default"><td>Plano de saúde com nutricionista</td><td>${sel("plano_nutricao")}</td></tr></table>
-      <input id="benOutro" placeholder="Outro benefício" value="${esc(ben.outro || "")}" style="width:100%;margin-top:6px"><button class="btn sec w" id="benSalvar">Salvar benefícios</button><div id="benRes" class="muted"></div></div></div>
-    <div class="card" style="margin-top:12px"><h2 style="margin-top:0">Histórico</h2>${(d.encaminhamentos || []).map((e) => `<div class="flag" data-enc="${e.id}" style="margin:8px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${AREAS_P[e.area]}</b>${e.parceiros?.nome ? " · " + esc(e.parceiros.nome) : ""} <span class="muted">${dataBR(e.created_at)}${e.criador?.nome ? " · " + esc(e.criador.nome) : ""}</span></div>
-        <select data-st>${Object.entries(SIT_E).map(([k, v]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${v}</option>`).join("")}</select></div>
-        <div>${esc(e.motivo)}</div><textarea data-ret rows="2" style="width:100%;margin-top:6px" placeholder="Retorno do parceiro (resumo para o prontuário)">${esc(e.retorno || "")}</textarea><button class="btn sec sm" data-salv>Salvar</button></div>`).join("") || '<div class="vazio">Nenhum encaminhamento.</div>'}</div>`;
-  $("#enCriar").onclick = async () => { try { const r = await api({ acao: "enc_criar", paciente_id: c.id, area: $("#enArea").value, parceiro_id: $("#enPar").value || null, motivo: $("#enMot").value, enviar: $("#enEnv").checked }, URL_M); if (r.aviso) alert(r.aviso); if (r.erro_envio) alert("WhatsApp recusou: " + r.erro_envio); renderEncaminhamentos(alvo, c); } catch (e) { $("#enRes").textContent = e.message; } };
+      <input id="benOutro" placeholder="Outro benefício ou plano de saúde" value="${esc(ben.outro || "")}" style="width:100%;margin-top:6px"><button class="btn sec w" id="benSalvar">Salvar benefícios</button><div id="benRes" class="muted"></div></div></div>
+    <h2 style="margin:16px 0 0">Encaminhamentos</h2>${(d.encaminhamentos || []).map(cartao).join("") || '<div class="vazio card" style="margin-top:10px">Nenhum encaminhamento ainda.</div>'}`;
+  const ajusta = () => { $("#enOutra").style.display = $("#enArea").value === "outra" ? "" : "none"; const par = $("#enDest").value === "parceiro"; $("#enPar").style.display = par ? "" : "none"; $("#enDestNome").style.display = par ? "none" : ""; };
+  $("#enArea").onchange = ajusta; $("#enDest").onchange = ajusta; ajusta();
+  cidPicker($("#enCid"), { multi: true });
+  $("#enCriar").onclick = async () => { const bt = $("#enCriar"); bt.disabled = true; bt.textContent = "Redigindo a carta…";
+    try { await api({ acao: "enc_criar", paciente_id: c.id, area: $("#enArea").value, especialidade_outra: $("#enOutra").value, urgencia: $("#enUrg").value, destino_tipo: $("#enDest").value,
+      parceiro_id: $("#enDest").value === "parceiro" ? $("#enPar").value || null : null, destino_nome: $("#enDest").value === "parceiro" ? ($("#enPar").selectedOptions[0]?.value ? $("#enPar").selectedOptions[0].textContent : null) : $("#enDestNome").value,
+      motivo: $("#enMot").value, pergunta: $("#enPerg").value, cid10: $("#enCid").value }, URL_M); renderEncaminhamentos(alvo, c); }
+    catch (e) { $("#enRes").textContent = e.message; bt.disabled = false; bt.textContent = "Criar e redigir a carta"; } };
   $("#benSalvar").onclick = async () => { const v = (k) => { const x = alvo.querySelector(`[data-ben="${k}"]`).value; return x === "" ? null : x === "true"; };
     try { await api({ acao: "benef_salvar", paciente_id: c.id, wellhub: v("wellhub"), totalpass: v("totalpass"), plano_terapia: v("plano_terapia"), plano_nutricao: v("plano_nutricao"), outro: $("#benOutro").value || null }, URL_M); $("#benRes").textContent = "Salvo."; } catch (e) { $("#benRes").textContent = e.message; } };
-  $$("[data-enc]").forEach((div) => (div.querySelector("[data-salv]").onclick = async () => { try { await api({ acao: "enc_atualizar", id: div.dataset.enc, status: div.querySelector("[data-st]").value, retorno: div.querySelector("[data-ret]").value }, URL_M); renderEncaminhamentos(alvo, c); } catch (e) { alert(e.message); } }));
+  $$("[data-enc]").forEach((div) => { const id = div.dataset.enc, msg = div.querySelector("[data-msg]"), e = d.encaminhamentos.find((x) => x.id === id);
+    const q = (s) => div.querySelector(s), re = () => renderEncaminhamentos(alvo, c);
+    div.querySelectorAll("[data-acao]").forEach((b) => (b.onclick = async () => { msg.textContent = ""; const a = b.dataset.acao;
+      try {
+        if (a === "salvar") { await api({ acao: "enc_salvar", id, carta: q("[data-carta]").value }, URL_M); msg.textContent = ""; b.textContent = "Salvo ✓"; return; }
+        if (a === "ia") { if (!confirm("Refazer a carta com a IA? O texto atual será substituído.")) return; b.disabled = true; b.textContent = "Redigindo…"; await api({ acao: "enc_carta_ia", id }, URL_M); return re(); }
+        if (a === "cancelar") { if (!confirm("Cancelar este encaminhamento?")) return; await api({ acao: "enc_atualizar", id, status: "cancelado" }, URL_M); return re(); }
+        if (a === "emitir") {
+          await api({ acao: "enc_salvar", id, carta: q("[data-carta]").value }, URL_M);
+          let cert = null; try { cert = (await api({ acao: "status" }, URL_CT)).certificado; } catch {}
+          let senha = null;
+          if (cert) { senha = await pedirSenhaCertificado(cert); if (senha == null) return; }
+          else if (!confirm("Você ainda não cadastrou o seu certificado digital. A carta será emitida com assinatura eletrônica simples (sem ICP-Brasil). Continuar?")) return;
+          await api({ acao: "enc_emitir", id, cert_senha: senha || undefined }, URL_M); senha = null; return re();
+        }
+        if (a === "pdf") return abrirBlob(apiBin({ acao: "enc_pdf", id }, URL_M));
+        if (a === "enviar") { if (!confirm(`Enviar o PDF do encaminhamento para ${c.nome} pelo WhatsApp?`)) return; await api({ acao: "enc_enviar", id }, URL_M); return re(); }
+        if (a === "compartilhar") { const r = await api({ acao: "enc_compartilhar", id }, URL_M); msg.textContent = r.erro_envio ? "WhatsApp recusou: " + r.erro_envio : "Pedido de consentimento enviado."; return; }
+        if (a === "atualizar") { await api({ acao: "enc_atualizar", id, status: q("[data-st]").value, agendado_para: q("[data-agendado]").value || null, retorno: q("[data-ret]").value }, URL_M); return re(); }
+      } catch (er) { msg.textContent = er.message; b.disabled = false; }
+    })); });
 }
 const TITULOS = { conteudos: "Conteúdos do plano (curadoria)", excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {

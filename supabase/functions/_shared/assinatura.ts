@@ -60,6 +60,9 @@ export interface DadosRegistro {
   inicio?: string | null; fim: string; agendado_para?: string | null; tecnologia?: string | null; modalidade: string;
   campos: { rotulo: string; texto?: string | null }[];
   id: string;
+  titulo?: string;          // padrão: registro de atendimento
+  cabecalho?: string[];     // substitui as linhas de modalidade e horário (ex.: carta de encaminhamento)
+  rodape_assinatura?: string;
 }
 // Helvetica padrão usa WinAnsi: troca o que ele não desenha
 const limpar = (t: string) => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[≥]/g, ">=").replace(/[≤]/g, "<=").replace(/[^\x09\x0A\x0D\x20-\x7E -ÿ–—•€]/g, "");
@@ -67,7 +70,7 @@ const dataHora = (iso?: string | null) => iso ? new Date(iso).toLocaleString("pt
 
 export async function gerarPdfRegistro(d: DadosRegistro): Promise<PDFDocument> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Registro de atendimento ${d.id.slice(0, 8)}`); pdf.setAuthor(d.profissional.nome); pdf.setCreator(d.clinica); pdf.setProducer(d.clinica);
+  pdf.setTitle(`${d.titulo ?? "Registro de atendimento"} ${d.id.slice(0, 8)}`); pdf.setAuthor(d.profissional.nome); pdf.setCreator(d.clinica); pdf.setProducer(d.clinica);
   const f = await pdf.embedFont(StandardFonts.Helvetica), fb = await pdf.embedFont(StandardFonts.HelveticaBold);
   const NAVY = rgb(0, 0.18, 0.31), CINZA = rgb(0.37, 0.42, 0.47), M = 50, W = 595 - 2 * M;
   let page: PDFPage = pdf.addPage([595, 842]), y = 842 - 50;
@@ -91,12 +94,14 @@ export async function gerarPdfRegistro(d: DadosRegistro): Promise<PDFDocument> {
   page.drawText(limpar(d.clinica), { x: M, y: 842 - 40, size: 18, font: fb, color: rgb(1, 1, 1) });
   page.drawText("CLÍNICA DIGITAL", { x: M + fb.widthOfTextAtSize(limpar(d.clinica), 18) + 8, y: 842 - 39, size: 8.5, font: fb, color: rgb(0.84, 0.71, 0.15) });
   y = 842 - 92;
-  escrever("Registro de atendimento por telemedicina", { font: fb, size: 14, cor: NAVY, gap: 8 });
+  escrever(d.titulo ?? "Registro de atendimento por telemedicina", { font: fb, size: 14, cor: NAVY, gap: 8 });
   const prof = `${d.profissional.nome}${d.profissional.registro ? ` — ${d.profissional.conselho ?? "CRM"} ${d.profissional.registro}${d.profissional.uf ? "-" + d.profissional.uf : ""}` : ""}`;
   escrever(`Paciente: ${d.paciente.nome}${d.paciente.nascimento ? ` · nascimento ${new Date(d.paciente.nascimento + "T12:00:00").toLocaleDateString("pt-BR")}` : ""}${d.paciente.cpf_mascarado ? ` · CPF ${d.paciente.cpf_mascarado}` : ""}`, { gap: 1 });
   escrever(`Profissional: ${prof}`, { gap: 1 });
-  escrever(`Modalidade: ${d.modalidade === "video" ? "teleconsulta por vídeo" : d.modalidade}${d.tecnologia ? ` · tecnologia: ${d.tecnologia}` : ""}`, { gap: 1 });
+  if (d.cabecalho) { for (const l of d.cabecalho) escrever(l, { gap: 1 }); y -= 8; } else {
+    escrever(`Modalidade: ${d.modalidade === "video" ? "teleconsulta por vídeo" : d.modalidade}${d.tecnologia ? ` · tecnologia: ${d.tecnologia}` : ""}`, { gap: 1 });
   escrever(`Agendado para: ${dataHora(d.agendado_para)} · início: ${dataHora(d.inicio)} · fim: ${dataHora(d.fim)} (horário de Brasília)`, { gap: 10, cor: CINZA, size: 9.5 });
+  }
   for (const c of d.campos) {
     if (!c.texto || !String(c.texto).trim()) continue;
     if (y < 110) nova();
@@ -106,6 +111,7 @@ export async function gerarPdfRegistro(d: DadosRegistro): Promise<PDFDocument> {
   if (y < 120) nova();
   y -= 6;
   page.drawLine({ start: { x: M, y }, end: { x: 595 - M, y }, thickness: 0.6, color: rgb(0.85, 0.87, 0.9) }); y -= 16;
+  if (d.rodape_assinatura) escrever(d.rodape_assinatura, { size: 8.5, cor: CINZA }); else
   escrever(`Documento assinado digitalmente por ${prof}, com certificado ICP-Brasil (MP 2.200-2/2001; Res. CFM 2.299/2021 e 2.314/2022). Verifique a assinatura em validar.iti.gov.br. Registro ${d.id}.`, { size: 8.5, cor: CINZA, gap: 2 });
   escrever(`${d.clinica}${d.endereco ? " · " + d.endereco : ""}`, { size: 8.5, cor: CINZA });
   // Rodapé com página

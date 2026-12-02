@@ -29,6 +29,18 @@ async function enviar(body: Record<string, unknown>): Promise<Envio> {
 
 const corta = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
+/** Envia um PDF como documento: sobe a mídia na Meta (sem link público) e manda pelo id. */
+export async function documento(to: string, bytes: Uint8Array, nomeArquivo: string, legenda: string): Promise<Envio> {
+  const body = { to, type: "document", document: { filename: nomeArquivo, caption: corta(legenda, 1024) } };
+  if (MODO_SIMULACAO || to.startsWith("55000")) { caixaSaida.push(body); return { id: `sim-${crypto.randomUUID()}`, body }; }
+  const fd = new FormData();
+  fd.append("messaging_product", "whatsapp"); fd.append("type", "application/pdf");
+  fd.append("file", new Blob([new Uint8Array(bytes)], { type: "application/pdf" }), nomeArquivo);
+  const up = await fetch(`https://graph.facebook.com/${VERSAO}/${PHONE_ID}/media`, { method: "POST", headers: { Authorization: `Bearer ${TOKEN}` }, body: fd });
+  const ju = await up.json();
+  if (!up.ok || !ju.id) { console.error("WA mídia", ju); return { erro: JSON.stringify(ju.error ?? ju), body }; }
+  return enviar({ to, type: "document", document: { id: ju.id, filename: nomeArquivo, caption: corta(legenda, 1024) } });
+}
 export const texto = (to: string, body: string) => enviar({ to, type: "text", text: { body: corta(body, 4096), preview_url: true } });
 
 export function botoes(to: string, body: string, opcoes: { id: string; titulo: string }[]) {
