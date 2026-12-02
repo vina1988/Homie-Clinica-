@@ -27,3 +27,10 @@ export const cors = {
 };
 export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+/**
+ * Entrega um arquivo do prontuário direto pela função, já autenticada e auditada, sem gerar link assinado:
+ * nada de URL que funcione fora do console (histórico do navegador, print, encaminhamento).
+ */
+export const binario = (dados: ArrayBuffer, mime: string) =>
+  new Response(dados, { status: 200, headers: { ...cors, "Content-Type": mime || "application/octet-stream", "Content-Disposition": "inline", "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff" } });

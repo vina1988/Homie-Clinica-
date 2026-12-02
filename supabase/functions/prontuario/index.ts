@@ -4,6 +4,7 @@
  *  ficha        { paciente_id }                                   → histórico, exames, arquivos (links de 10 min), atendimentos
  *  historico_salvar { id?, paciente_id, tipo, descricao, codigo?, status? }
  *  upload_url   { paciente_id, tipo, mime }                       → link assinado para enviar o arquivo direto ao armazenamento
+ *  arquivo_conteudo { id } → o próprio arquivo (sem link assinado), com auditoria ARQUIVO_ABERTO
  *  arquivo_registrar { paciente_id, tipo, caminho, mime, bytes?, angulo? } → registra; exame → extração por IA; balança → leitura
  *  exame_salvar { id?, paciente_id, codigo?, exame, valor, unidade?, referencia?, data_coleta?, status? } → lança ou confere (recalcula alerta)
  *  exame_extrair { arquivo_id }                                   → roda de novo a extração por IA
@@ -20,7 +21,7 @@
  *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
  */
 import { duplicadoRecente } from "../_shared/experiencia.ts";
-import { db, json, cors } from "../_shared/db.ts";
+import { db, json, cors, binario } from "../_shared/db.ts";
 import { exigir } from "../_shared/acesso.ts";
 import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
 import { LLM_ATIVO } from "../_shared/llm.ts";
@@ -68,9 +69,18 @@ Deno.serve(async (req) => {
         s.from("ia_saidas").select("id, agente, versao_agente, categoria, modelo, entrada, proposta, final, status, motivo_recusa, validado_em, enviado_em, created_at, profissionais:validado_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(200),
         s.from("consentimentos").select("tipo, aceito, versao_termo, created_at").eq("paciente_id", pid).eq("tipo", "uso_ia").order("created_at", { ascending: false }).limit(1),
       ]);
-      const arquivos = await Promise.all((a.data ?? []).map(async (x) => ({ ...x, url: (await s.storage.from(BUCKET).createSignedUrl(x.caminho, 600)).data?.signedUrl ?? null })));
+      // Sem link assinado na listagem: cada arquivo é aberto sob demanda por "arquivo_conteudo" (autenticado e auditado)
+      const arquivos = (a.data ?? []).map((x) => ({ ...x, url: null }));
       await audit("PRONTUARIO_ACESSO", pid, { arquivos: arquivos.length });   // acesso a dado sensível fica registrado
       return json({ historico: h.data, exames: e.data, arquivos, atendimentos: at.data, apoio_ia: ia.data ?? [], consentimento_ia: cons.data?.[0] ?? null, catalogo: Object.fromEntries(Object.entries(EXAMES_REF).map(([k, v]) => [k, { nome: v.nome, unidade: v.unidade, min: v.min, max: v.max }])), ia_ativa: LLM_ATIVO });
+    }
+    if (b.acao === "arquivo_conteudo") {
+      const { data: arq } = await s.from("arquivos").select("id, paciente_id, caminho, mime, tipo").eq("id", b.id).is("excluido_em", null).maybeSingle();
+      if (!arq) return json({ erro: "arquivo não encontrado" }, 404);
+      const { data: blob, error } = await s.storage.from(BUCKET).download(arq.caminho);
+      if (error || !blob) return json({ erro: "não foi possível abrir o arquivo" }, 500);
+      await audit("ARQUIVO_ABERTO", arq.paciente_id, { arquivo: arq.id, tipo: arq.tipo });
+      return binario(await blob.arrayBuffer(), arq.mime);
     }
     if (b.acao === "historico_salvar") {
       if (!b.descricao || !b.tipo) return json({ erro: "tipo e descrição são obrigatórios" }, 400);

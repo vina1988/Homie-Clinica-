@@ -21,7 +21,7 @@
  *  falta { id }                            paciente não compareceu → tarefa para oferecer novo horário
  *  config / config_salvar                  regras gerais (antecedência, janela, lembretes)
  */
-import { db, json, cors } from "../_shared/db.ts";
+import { db, json, cors, binario } from "../_shared/db.ts";
 import { exigir, pode, eMedico } from "../_shared/acesso.ts";
 import * as wa from "../_shared/whatsapp.ts";
 import { horariosLivres, opcoesParaPaciente, reservar, cancelar, entrarNaSala, textoConfirmacao, emailConsulta, linkSala, configAgenda, identProf } from "../_shared/teleconsulta.ts";
@@ -255,9 +255,10 @@ Deno.serve(async (req) => {
       if (!ag.atendimento_id) return json({ erro: "Sem registro." }, 404);
       const { data: at } = await s.from("atendimentos").select("pdf_caminho").eq("id", ag.atendimento_id).single();
       if (!at?.pdf_caminho) return json({ erro: "Este registro não tem PDF assinado com certificado." }, 404);
-      const { data: u } = await s.storage.from("prontuario").createSignedUrl(at.pdf_caminho, 600);
+      const { data: blob, error: eb } = await s.storage.from("prontuario").download(at.pdf_caminho);
+      if (eb || !blob) return json({ erro: "não foi possível abrir o PDF" }, 500);
       await audit("PDF_REGISTRO_ACESSADO", ag.id);
-      return json({ url: u?.signedUrl });
+      return binario(await blob.arrayBuffer(), "application/pdf");
     }
     if (b.acao === "falta") {
       if (!["marcado", "confirmado", "em_andamento"].includes(ag.status)) return json({ erro: `Consulta ${ag.status}.` }, 409);

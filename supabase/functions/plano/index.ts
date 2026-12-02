@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       if (!LLM_ATIVO) return json({ erro: "IA desligada nesta instalação (ANTHROPIC_API_KEY)" }, 400);
       const d = await dadosDoPaciente(s, pl.paciente_id);
       const { system, user } = promptPersonalizacao(d);
-      const { dados, bruto } = await gerarJSON<{ abertura?: string; micro_habitos?: { texto: string; pilar: string }[]; estrategias?: string[]; obstaculos?: { obstaculo: string; plano: string }[] }>(system, user, 1500);
+      const { dados, bruto } = await gerarJSON<{ abertura?: string; micro_habitos?: { texto: string; pilar: string }[]; estrategias?: string[]; obstaculos?: { obstaculo: string; plano: string }[] }>(system, user, 3000);
       await s.from("interacoes_ia").insert({ finalidade: "personalizar_plano", modelo: MODELO_CLINICO, entrada: user.slice(0, 1500), saida: dados ?? { bruto } });
       if (!dados) return json({ erro: "A IA não respondeu no formato esperado. Tente de novo ou siga sem ela." }, 502);
       const secoes = (pl.secoes as Secao[]).map((x) => {

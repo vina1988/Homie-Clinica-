@@ -477,6 +477,34 @@ async function api(body, url = URL_FN) {
   return j;
 }
 
+// Arquivos do prontuário: buscados pela função com o login do profissional e abertos como blob local.
+// Não existe link assinado: a aba mostra um endereço blob: que só vale nesta sessão do navegador.
+async function apiBin(body, url) {
+  const headers = { "Content-Type": "application/json" };
+  const venc = sessaoVencida(); if (venc) { await encerrarPorTempo(venc); throw new Error(venc); }
+  const t = await tokenValido();
+  if (t) Object.assign(headers, { Authorization: "Bearer " + t, apikey: ANON });
+  else if (TOKEN) headers["x-prototipo-token"] = TOKEN;
+  else { mostrarLogin(); throw new Error("Entre com o seu e-mail para continuar."); }
+  const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.erro || r.status); }
+  return URL.createObjectURL(await r.blob());
+}
+async function abrirBlob(promessa) {
+  const w = window.open("", "_blank"); // abre já no clique (evita bloqueio de pop-up) e carrega depois
+  try { const u = await promessa; if (w) w.location.href = u; else window.location.assign(u); setTimeout(() => URL.revokeObjectURL(u), 120000); }
+  catch (e) { if (w) w.close(); alert(e.message); }
+}
+const CACHE_MINI = new Map();
+function carregarMiniaturas(raiz = document) {
+  raiz.querySelectorAll("img[data-arq]:not([src])").forEach(async (img) => {
+    const id = img.dataset.arq;
+    try { if (!CACHE_MINI.has(id)) CACHE_MINI.set(id, apiBin({ acao: "arquivo_conteudo", id }, URL_P)); img.src = await CACHE_MINI.get(id); } catch { img.alt = "não carregou"; }
+  });
+}
+new MutationObserver(() => carregarMiniaturas()).observe(document.body, { childList: true, subtree: true });
+document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-abrir]"); if (!a) return; e.preventDefault(); abrirBlob(apiBin({ acao: "arquivo_conteudo", id: a.dataset.abrir }, URL_P)); });
+
 // Menus por módulo: some o que o profissional não pode ver
 const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
@@ -1025,7 +1053,7 @@ async function abrirConsulta(id) {
       <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">${assinado ? `<span class="ok">Assinado em ${dataBR(a.assinado_em)}${at.assinatura?.tipo === "icp" ? " com certificado ICP-Brasil" : " (assinatura eletrônica simples)"}</span>${at.assinatura?.tipo === "icp" ? ` <button class="btn sec sm" id="csPdf">Baixar PDF assinado</button>` : ""}` : `<button class="btn" id="csFinal">Finalizar e assinar</button><button class="btn sec" id="csFalta">Paciente não compareceu</button><span id="csMsg" class="muted" style="align-self:center"></span>`}</div>
       <p class="muted" style="font-size:11px;margin-top:10px">O registro é salvo sozinho enquanto você escreve. Ao assinar, fica imutável (correções por adendo). Res. CFM 2.314/2022.</p>
     </div></div>`;
-  if (assinado) { const bp = $("#csPdf"); if (bp) bp.onclick = async () => { try { const r = await api({ acao: "pdf", id }, URL_AG); window.open(r.url, "_blank", "noopener"); } catch (e) { alert(e.message); } }; return; }
+  if (assinado) { const bp = $("#csPdf"); if (bp) bp.onclick = async () => { abrirBlob(apiBin({ acao: "pdf", id }, URL_AG)); }; return; }
   let pend = null;
   const coletar = () => { const b = { acao: "registro_salvar", id }; $$("[data-cs]").forEach((x) => (b[x.dataset.cs] = x.value)); b.dados_informados = {}; $$("[data-di]").forEach((x) => { if (x.value) b.dados_informados[x.dataset.di] = x.value; }); return b; };
   const salvar = async () => { try { await api(coletar(), URL_AG); $("#csMsg").textContent = "Salvo " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); } catch (e) { $("#csMsg").textContent = e.message; } };
@@ -1048,7 +1076,7 @@ async function abrirConsulta(id) {
 
 
 // ---------- CERTIFICADO DIGITAL ----------
-document.addEventListener("click", async (e) => { const a = e.target.closest?.("[data-pdfag]"); if (!a) return; e.preventDefault(); try { const r = await api({ acao: "pdf", id: a.dataset.pdfag }, URL_AG); window.open(r.url, "_blank", "noopener"); } catch (x) { alert(x.message); } });
+document.addEventListener("click", async (e) => { const a = e.target.closest?.("[data-pdfag]"); if (!a) return; e.preventDefault(); abrirBlob(apiBin({ acao: "pdf", id: a.dataset.pdfag }, URL_AG)); });
 function pedirSenhaCertificado(cert) {
   return new Promise((ok) => {
     let m = $("#mSenhaCert"); if (!m) { m = document.createElement("div"); m.id = "mSenhaCert"; m.className = "modal"; document.body.appendChild(m); }
@@ -1876,7 +1904,7 @@ async function renderProntuario(alvo, c) {
     <div class="duas" style="margin-top:14px">
       <div class="card"><h2>Atendimentos assinados</h2>${at.map((a) => `<div class="flag"><b>${dataBR(a.assinado_em || a.created_at)}</b> · ${esc(a.modalidade)} · ${esc(a.profissionais?.nome || "")}<div>${esc(a.conduta || "")}</div>${a.cid10?.length ? `<div class="muted">CID: ${esc(a.cid10.join(", "))}</div>` : ""}${a.assinatura?.tipo === "icp" && a.agendamento_id ? `<div><a href="javascript:void 0" data-pdfag="${a.agendamento_id}">PDF assinado (ICP-Brasil)</a></div>` : a.assinado_em ? '<div class="muted">assinatura eletrônica simples</div>' : ""}</div>`).join("") || '<div class="muted">Nenhum atendimento.</div>'}
         <p class="refs">Atendimentos assinados não podem ser alterados nem excluídos; correções são feitas por novo registro.</p></div>
-      <div class="card"><h2>Arquivos</h2>${Object.entries(TIPOS_ARQ).map(([t, rot]) => { const l = arq.filter((a) => a.tipo === t); return l.length ? `<h3>${rot} (${l.length})</h3><div class="thumbs">${l.slice(0, 12).map((a) => `<a href="${a.url}" target="_blank" rel="noopener">${a.mime === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img src="${a.url}" alt="">`}${dataBR(a.created_at)}${a.metadados?.angulo ? " · " + esc(a.metadados.angulo) : ""}${a.metadados?.verificacao ? " · " + esc(a.metadados.verificacao.status) : ""}</a>`).join("")}</div>` : ""; }).join("") || '<div class="muted">Nenhum arquivo.</div>'}
+      <div class="card"><h2>Arquivos</h2>${Object.entries(TIPOS_ARQ).map(([t, rot]) => { const l = arq.filter((a) => a.tipo === t); return l.length ? `<h3>${rot} (${l.length})</h3><div class="thumbs">${l.slice(0, 12).map((a) => `<a href="#" data-abrir="${a.id}">${a.mime === "application/pdf" ? '<div class="pdf">PDF</div>' : `<img data-arq="${a.id}" alt="">`}${dataBR(a.created_at)}${a.metadados?.angulo ? " · " + esc(a.metadados.angulo) : ""}${a.metadados?.verificacao ? " · " + esc(a.metadados.verificacao.status) : ""}</a>`).join("")}</div>` : ""; }).join("") || '<div class="muted">Nenhum arquivo.</div>'}
         <button class="btn sec w" id="arqUp">Anexar documento</button>
         <h3 style="margin-top:18px">Pedido do titular (LGPD)</h3><p class="refs">O prontuário é conservado por no mínimo 20 anos (Lei 13.787/2018) e não pode ser apagado; a pedido do titular, o tratamento é encerrado, as mensagens param e o consentimento de comunicação é revogado (LGPD art. 16, I e art. 18).</p>
         <button class="btn sec w" id="lgpd">Registrar pedido de exclusão / oposição</button></div>
@@ -1903,14 +1931,14 @@ async function renderFotos(alvo, c) {
   const fotos = (j.arquivos || []).filter((a) => a.tipo === "foto_progresso"), bal = (j.arquivos || []).filter((a) => a.tipo === "foto_balanca");
   const pesoEm = (t) => { const p = (sr.pesos || []).reduce((m, x) => (Math.abs(new Date(x.t) - new Date(t)) < Math.abs(new Date(m?.t || 0) - new Date(t)) ? x : m), null); return p && Math.abs(new Date(p.t) - new Date(t)) < 10 * 864e5 ? `${p.v} kg` : "peso —"; };
   const par = (ang) => { const l = fotos.filter((f) => (f.metadados?.angulo || "frente") === ang).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)); if (!l.length) return `<div class="vazio">Sem foto ${ang === "lado" ? "de lado" : "de " + ang}</div>`;
-    const fig = (f, rot) => `<figure><img src="${f.url}" alt=""><figcaption>${rot} · ${dataBR(f.created_at)} · ${pesoEm(f.created_at)}</figcaption></figure>`;
+    const fig = (f, rot) => `<figure><img data-arq="${f.id}" alt=""><figcaption>${rot} · ${dataBR(f.created_at)} · ${pesoEm(f.created_at)}</figcaption></figure>`;
     return `<div class="foto-par">${fig(l[0], "Primeira")}${l.length > 1 ? fig(l.at(-1), "Mais recente") : '<figure><div class="vazio" style="height:260px">aguardando a próxima</div></figure>'}</div>`; };
   alvo.innerHTML = `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Fotos de progresso</h2>
       <span>${cons ? (cons.aceito ? `<span class="okmsg" style="display:inline">Consentimento específico ✓ (${dataBR(cons.created_at)})</span>` : '<span class="erro" style="display:inline">Paciente não autorizou fotos</span>') : '<span class="muted">Consentimento ainda não pedido (o paciente autoriza pelo WhatsApp)</span>'}</span></div>
     <p class="refs">Uso exclusivo no cuidado. Não usar em divulgação. Acesso registrado na auditoria.</p>
     ${cons?.aceito ? `<div class="fotos-grid">${["frente", "lado", "costas"].map((a) => `<div><h3 style="margin-top:0">${a === "lado" ? "De lado" : "De " + a}</h3>${par(a)}</div>`).join("")}</div>` : ""}
     ${cons?.aceito ? `<div style="margin-top:10px"><select id="fAng"><option value="frente">Frente</option><option value="lado">Lado</option><option value="costas">Costas</option></select> <button class="btn sec sm" id="fUp">Anexar foto (consulta presencial)</button></div>` : ""}</div>
-    <div class="card" style="margin-top:12px"><h2>Fotos da balança (verificação do peso)</h2>${bal.length ? `<div class="thumbs">${bal.map((a) => { const v = a.metadados?.verificacao || {}; return `<a href="${a.url}" target="_blank" rel="noopener"><img src="${a.url}" alt="">${dataBR(a.created_at)} · <b style="color:${v.status === "confere" ? "#067647" : v.status === "diverge" ? "#c0261b" : "#667085"}">${esc(v.status || "—")}</b>${v.lido_kg ? ` · lido ${v.lido_kg} kg` : ""}${v.informado_kg ? ` · informado ${v.informado_kg} kg` : ""}</a>`; }).join("")}</div>` : '<div class="muted">Nenhuma foto da balança. O paciente pode enviar após o check-in.</div>'}</div>`;
+    <div class="card" style="margin-top:12px"><h2>Fotos da balança (verificação do peso)</h2>${bal.length ? `<div class="thumbs">${bal.map((a) => { const v = a.metadados?.verificacao || {}; return `<a href="#" data-abrir="${a.id}"><img data-arq="${a.id}" alt="">${dataBR(a.created_at)} · <b style="color:${v.status === "confere" ? "#067647" : v.status === "diverge" ? "#c0261b" : "#667085"}">${esc(v.status || "—")}</b>${v.lido_kg ? ` · lido ${v.lido_kg} kg` : ""}${v.informado_kg ? ` · informado ${v.informado_kg} kg` : ""}</a>`; }).join("")}</div>` : '<div class="muted">Nenhuma foto da balança. O paciente pode enviar após o check-in.</div>'}</div>`;
   if ($("#fUp")) $("#fUp").onclick = () => seletorArquivo(async (file) => { try { const a = await enviarArquivo(file, c.id, "foto_progresso"); await api({ acao: "arquivo_registrar", paciente_id: c.id, tipo: "foto_progresso", angulo: $("#fAng").value, ...a }, URL_P); } catch (e) { alert(e.message); } renderFotos(alvo, c); }, "image/jpeg,image/png,image/webp");
 }
 

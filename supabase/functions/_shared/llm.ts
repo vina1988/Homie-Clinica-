@@ -37,8 +37,12 @@ async function chamar(system: string, user: string, maxTokens = 400): Promise<st
 
 function json<T>(s: string | null): T | null {
   if (!s) return null;
-  const m = s.match(/\{[\s\S]*\}/); if (!m) return null;
-  try { return JSON.parse(m[0]) as T; } catch { return null; }
+  const limpo = s.replace(/```(?:json)?/gi, "").trim();
+  const ini = limpo.indexOf("{"), fim = limpo.lastIndexOf("}");
+  if (ini < 0 || fim <= ini) return null;
+  const trecho = limpo.slice(ini, fim + 1);
+  try { return JSON.parse(trecho) as T; } catch { /* tenta sem vírgulas sobrando */ }
+  try { return JSON.parse(trecho.replace(/,\s*([}\]])/g, "$1")) as T; } catch { return null; }
 }
 
 /** Extrai o valor estruturado de uma resposta livre. Retorna {valor} ou null. */
@@ -165,6 +169,9 @@ export async function gerarJSON<T>(system: string, user: string, maxTokens = 150
     body: JSON.stringify({ model: modelo, max_tokens: Math.max(maxTokens, 1024), system, messages: [{ role: "user", content: user }] }),
   }).catch(() => null);
   if (!r?.ok) { console.error("LLM erro", r ? await r.text() : "sem resposta"); return { dados: null, bruto: null }; }
-  const t = textoDe(await r.json());
-  return { dados: json<T>(t), bruto: t };
+  const j = await r.json();
+  const t = textoDe(j);
+  const dados = json<T>(t);
+  if (!dados) console.error("LLM JSON inválido", j?.stop_reason, String(t ?? "").slice(0, 300));
+  return { dados, bruto: t };
 }
