@@ -7,6 +7,9 @@
  *  arquivo_conteudo { id } → o próprio arquivo (sem link assinado), com auditoria ARQUIVO_ABERTO
  *  arquivo_registrar { paciente_id, tipo, caminho, mime, bytes?, angulo? } → registra; exame → extração por IA; balança → leitura
  *  exame_salvar { id?, paciente_id, codigo?, exame, valor, unidade?, referencia?, data_coleta?, status? } → lança ou confere (recalcula alerta)
+ *  exames_confirmar_lote { paciente_id, ids }                   → confirma de uma vez os valores conferidos
+ *  exames_interpretar { paciente_id }                             → IA interpreta o conjunto para a jornada (fica pendente do médico)
+ *  exames_interpretacao_validar { id, status, nota? }             → médico valida ou recusa
  *  exame_extrair { arquivo_id }                                   → roda de novo a extração por IA
  *  bloquear     { paciente_id, motivo }                           → pedido do titular (LGPD art. 18): para o tratamento, conserva o prontuário
  *  prescricao   { paciente_id }                                   → dados da receita, pendências, sugestão (parecer/decisão), receitas, catálogo
@@ -22,9 +25,9 @@
  */
 import { duplicadoRecente } from "../_shared/experiencia.ts";
 import { db, json, cors, binario } from "../_shared/db.ts";
-import { exigir } from "../_shared/acesso.ts";
-import { BUCKET, extrairExames, verificarBalanca, avaliarExame, EXAMES_REF } from "../_shared/prontuario.ts";
-import { LLM_ATIVO } from "../_shared/llm.ts";
+import { exigir, eMedico } from "../_shared/acesso.ts";
+import { BUCKET, extrairExames, verificarBalanca, classificarExame, EXAMES_REF, SISTEMA_INTERPRETACAO } from "../_shared/prontuario.ts";
+import { gerarJSON, MODELO_CLINICO, LLM_ATIVO } from "../_shared/llm.ts";
 import { faltantes, validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, APRESENTACOES, POLITICA_PADRAO, montarItem, pacote, apresentacaoPara, validarSNCR } from "../_shared/receita.ts";
 import * as wa from "../_shared/whatsapp.ts";
 import { pendenciasReceita, checarDoseFlex, SALVAGUARDA_TEXTO, TCLE_FORA_DA_BULA, type Salvaguarda } from "../_shared/politica.ts";
@@ -60,7 +63,7 @@ Deno.serve(async (req) => {
   try {
     if (b.acao === "ficha") {
       const pid = b.paciente_id;
-      const [h, e, a, at, ia, cons] = await Promise.all([
+      const [h, e, a, at, ia, cons, interp] = await Promise.all([
         s.from("historico").select("*").eq("paciente_id", pid).order("tipo").order("created_at"),
         s.from("exames").select("*").eq("paciente_id", pid).order("data_coleta", { ascending: false, nullsFirst: true }).order("created_at", { ascending: false }),
         s.from("arquivos").select("*").eq("paciente_id", pid).is("excluido_em", null).order("created_at", { ascending: false }),
@@ -68,11 +71,12 @@ Deno.serve(async (req) => {
         // Apoio de IA registrado no prontuário (Res. CFM 2.454/2026): o que a IA propôs, quem validou e o que foi enviado
         s.from("ia_saidas").select("id, agente, versao_agente, categoria, modelo, entrada, proposta, final, status, motivo_recusa, validado_em, enviado_em, created_at, profissionais:validado_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(200),
         s.from("consentimentos").select("tipo, aceito, versao_termo, created_at").eq("paciente_id", pid).eq("tipo", "uso_ia").order("created_at", { ascending: false }).limit(1),
+        s.from("exames_interpretacoes").select("id, proposta, status, nota_medico, modelo, created_at, validado_em, exames_ids, validador:validado_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(3),
       ]);
       // Sem link assinado na listagem: cada arquivo é aberto sob demanda por "arquivo_conteudo" (autenticado e auditado)
       const arquivos = (a.data ?? []).map((x) => ({ ...x, url: null }));
       await audit("PRONTUARIO_ACESSO", pid, { arquivos: arquivos.length });   // acesso a dado sensível fica registrado
-      return json({ historico: h.data, exames: e.data, arquivos, atendimentos: at.data, apoio_ia: ia.data ?? [], consentimento_ia: cons.data?.[0] ?? null, catalogo: Object.fromEntries(Object.entries(EXAMES_REF).map(([k, v]) => [k, { nome: v.nome, unidade: v.unidade, min: v.min, max: v.max }])), ia_ativa: LLM_ATIVO });
+      return json({ historico: h.data, exames: e.data, arquivos, atendimentos: at.data, apoio_ia: ia.data ?? [], consentimento_ia: cons.data?.[0] ?? null, interpretacoes: interp.data ?? [], ia_ativa_interp: LLM_ATIVO, catalogo: Object.fromEntries(Object.entries(EXAMES_REF).map(([k, v]) => [k, { nome: v.nome, unidade: v.unidade, min: v.min, max: v.max }])), ia_ativa: LLM_ATIVO });
     }
     if (b.acao === "arquivo_conteudo") {
       const { data: arq } = await s.from("arquivos").select("id, paciente_id, caminho, mime, tipo").eq("id", b.id).is("excluido_em", null).maybeSingle();
@@ -106,15 +110,71 @@ Deno.serve(async (req) => {
     }
     if (b.acao === "exame_salvar") {
       const valor = b.valor === "" || b.valor == null ? null : Number(String(b.valor).replace(",", "."));
-      const av = avaliarExame(b.codigo || null, valor);
+      const n = (x: unknown) => (x == null || x === "" || Number.isNaN(Number(x)) ? null : Number(x));
+      const av = classificarExame(b.codigo || null, valor, n(b.ref_min), n(b.ref_max), b.sinal_laudo ?? null);
       const reg = { paciente_id: b.paciente_id, exame: b.exame || (b.codigo ? EXAMES_REF[b.codigo]?.nome : null), codigo: b.codigo || null, valor, unidade: b.unidade || (b.codigo ? EXAMES_REF[b.codigo]?.unidade : null),
-        referencia: b.referencia ?? null, data_coleta: b.data_coleta || null, status: b.status ?? "confirmado", fora_faixa: av.fora_faixa, alerta: av.alerta, revisado_por: prof.id, revisado_em: new Date().toISOString() };
+        referencia: b.referencia ?? null, ref_min: n(b.ref_min), ref_max: n(b.ref_max), data_coleta: b.data_coleta || null, status: b.status ?? "confirmado", fora_faixa: av.fora_faixa, alerta: av.alerta, nivel: av.nivel, revisado_por: prof.id, revisado_em: new Date().toISOString() };
       if (!reg.exame) return json({ erro: "informe o exame" }, 400);
       const r = b.id ? await s.from("exames").update(reg).eq("id", b.id).select().single() : await s.from("exames").insert({ ...reg, origem: "manual" }).select().single();
       if (r.error) return json({ erro: r.error.message }, 400);
-      if (av.alerta && reg.status === "confirmado") await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "retorno", prioridade: /pancreatite|gravidez|hipoglicemia/i.test(av.alerta) ? "urgente" : "alta", sla_ate: new Date(Date.now() + 12 * 3600e3).toISOString(), descricao: `Exame com alerta: ${reg.exame} = ${valor} ${reg.unidade ?? ""} — ${av.alerta}` });
+      if (av.alerta && reg.status === "confirmado") await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "retorno", prioridade: av.nivel === "critico" ? "urgente" : "alta", sla_ate: new Date(Date.now() + 12 * 3600e3).toISOString(), descricao: `Exame com alerta: ${reg.exame} = ${valor} ${reg.unidade ?? ""} — ${av.alerta}` });
       await audit("EXAME_SALVO", b.paciente_id, { id: r.data.id, status: reg.status });
       return json({ ok: true, exame: r.data });
+    }
+    if (b.acao === "exames_confirmar_lote") {
+      // Confirma de uma vez os valores extraídos que a equipe conferiu (ids explícitos; nunca "todos" implícito)
+      const ids: string[] = Array.isArray(b.ids) ? b.ids.slice(0, 200) : [];
+      if (!ids.length) return json({ erro: "nenhum exame selecionado" }, 400);
+      const { data: ls } = await s.from("exames").select("id, exame, valor, unidade, alerta, nivel").in("id", ids).eq("paciente_id", b.paciente_id).eq("status", "pendente_revisao");
+      await s.from("exames").update({ status: "confirmado", revisado_por: prof.id, revisado_em: new Date().toISOString() }).in("id", (ls ?? []).map((x) => x.id));
+      const graves = (ls ?? []).filter((x) => x.nivel === "critico" || x.alerta);
+      for (const x of graves) await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "retorno", prioridade: x.nivel === "critico" ? "urgente" : "alta", sla_ate: new Date(Date.now() + 12 * 3600e3).toISOString(), descricao: `Exame com alerta: ${x.exame} = ${x.valor} ${x.unidade ?? ""}${x.alerta ? " — " + x.alerta : ""}` });
+      await audit("EXAMES_CONFIRMADOS_LOTE", b.paciente_id, { n: ls?.length ?? 0 });
+      return json({ ok: true, confirmados: ls?.length ?? 0 });
+    }
+    if (b.acao === "exames_interpretar") {
+      if (!LLM_ATIVO) return json({ erro: "IA desligada" }, 400);
+      const pid = b.paciente_id;
+      const [{ data: ex }, { data: pac }, { data: hist }, { data: rx }, { data: av }, { data: pesos }, { data: cons }] = await Promise.all([
+        s.from("exames").select("id, exame, codigo, valor, valor_texto, unidade, referencia, data_coleta, nivel, alerta, created_at").eq("paciente_id", pid).eq("status", "confirmado").order("data_coleta", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).limit(300),
+        s.from("pacientes").select("sexo, data_nascimento, etapa").eq("id", pid).single(),
+        s.from("historico").select("tipo, descricao").eq("paciente_id", pid).eq("status", "ativo"),
+        s.from("receitas").select("farmaco, esquema, status").eq("paciente_id", pid).neq("status", "cancelada").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        s.from("avaliacoes").select("imc").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        s.from("medidas").select("valor, medido_em").eq("paciente_id", pid).eq("tipo", "peso").order("medido_em", { ascending: true }).limit(500),
+        s.from("consentimentos").select("aceito").eq("paciente_id", pid).eq("tipo", "uso_ia").order("created_at", { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      if (cons && cons.aceito === false) return json({ erro: "o paciente recusou o uso de IA no cuidado" }, 403);
+      if (!ex?.length) return json({ erro: "nenhum exame conferido para interpretar" }, 400);
+      // mais recente de cada exame + o valor anterior (tendência); só dados clínicos, sem nome nem documentos
+      const porExame = new Map<string, typeof ex>();
+      for (const x of ex) { const k = x.codigo || x.exame.toLowerCase(); const l = porExame.get(k) ?? []; if (l.length < 2) l.push(x); porExame.set(k, l); }
+      const atuais = [...porExame.values()].map(([a, ant]) => ({ exame: a.exame, valor: a.valor ?? a.valor_texto, unidade: a.unidade, referencia: a.referencia, data: a.data_coleta, nivel: a.nivel, alerta: a.alerta, anterior: ant ? { valor: ant.valor ?? ant.valor_texto, data: ant.data_coleta } : null, id: a.id }));
+      const idade = pac?.data_nascimento ? Math.floor((Date.now() - new Date(pac.data_nascimento).getTime()) / 31557600000) : null;
+      const contexto = {
+        idade, sexo: pac?.sexo ?? null, etapa: pac?.etapa ?? null, imc_inicial: av?.imc ?? null,
+        peso: pesos?.length ? { primeiro: Number(pesos[0].valor), atual: Number(pesos.at(-1)!.valor), desde: String(pesos[0].medido_em).slice(0, 10) } : null,
+        medicamento_obesidade: rx ? { farmaco: rx.farmaco, status: rx.status, dose_atual_mg: (rx.esquema as Record<string, unknown>)?.dose_atual_mg ?? (rx.esquema as Record<string, unknown>)?.dose_inicial_mg ?? null } : null,
+        problemas: (hist ?? []).filter((x) => x.tipo === "problema").map((x) => x.descricao), medicamentos: (hist ?? []).filter((x) => x.tipo === "medicamento").map((x) => x.descricao),
+        alergias: (hist ?? []).filter((x) => x.tipo === "alergia").map((x) => x.descricao),
+      };
+      const entrada = JSON.stringify({ contexto, exames: atuais.map(({ id: _i, ...r }) => r) });
+      const { dados, bruto } = await gerarJSON<Record<string, unknown>>(SISTEMA_INTERPRETACAO, entrada, 4000, MODELO_CLINICO);
+      await s.from("interacoes_ia").insert({ finalidade: "interpretar_exames", modelo: MODELO_CLINICO, entrada: entrada.slice(0, 20000), saida: dados ?? { erro: "json inválido", bruto: String(bruto ?? "").slice(0, 2000) } });
+      if (!dados) return json({ erro: "a IA não devolveu uma análise válida; tente de novo" }, 502);
+      const r = await s.from("exames_interpretacoes").insert({ paciente_id: pid, modelo: MODELO_CLINICO, exames_ids: atuais.map((x) => x.id), contexto, proposta: dados, solicitado_por: prof.id }).select().single();
+      if (r.error) return json({ erro: r.error.message }, 400);
+      await audit("EXAMES_INTERPRETADOS_IA", pid, { id: r.data.id, exames: atuais.length });
+      return json({ ok: true, interpretacao: r.data });
+    }
+    if (b.acao === "exames_interpretacao_validar") {
+      if (!eMedico(prof)) return json({ erro: "só médico ou diretor técnico valida a interpretação" }, 403);
+      if (!["validada", "recusada"].includes(b.status)) return json({ erro: "status inválido" }, 400);
+      if (b.status === "recusada" && String(b.nota ?? "").trim().length < 5) return json({ erro: "diga por que recusou (vai para o registro)" }, 400);
+      const { data: it } = await s.from("exames_interpretacoes").update({ status: b.status, nota_medico: String(b.nota ?? "").trim() || null, validado_por: prof.id, validado_em: new Date().toISOString() }).eq("id", b.id).eq("status", "pendente").select("paciente_id").maybeSingle();
+      if (!it) return json({ erro: "interpretação não encontrada ou já validada" }, 404);
+      await audit("EXAMES_INTERPRETACAO_" + (b.status === "validada" ? "VALIDADA" : "RECUSADA"), it.paciente_id, { id: b.id });
+      return json({ ok: true });
     }
     if (b.acao === "exame_extrair") {
       const { data: arq } = await s.from("arquivos").select("*").eq("id", b.arquivo_id).single();

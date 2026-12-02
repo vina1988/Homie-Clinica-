@@ -161,6 +161,23 @@ export async function lerArquivo<T>(base64: string, mime: string, instrucao: str
   return json<T>(textoDe(await r.json()));
 }
 
+/** Igual a lerArquivo, mas devolve o motivo da falha (para mostrar à equipe e registrar no log). */
+export async function lerArquivoDetalhado<T>(base64: string, mime: string, instrucao: string, maxTokens = 1500): Promise<{ dados: T | null; erro: string | null }> {
+  if (!LLM_ATIVO) return { dados: null, erro: "IA desligada" };
+  const bloco = mime === "application/pdf"
+    ? { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 } }
+    : { type: "image", source: { type: "base64", media_type: mime, data: base64 } };
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST", headers: { "x-api-key": KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+    body: JSON.stringify({ model: MODELO_CLINICO, max_tokens: Math.max(maxTokens, 1024), messages: [{ role: "user", content: [bloco, { type: "text", text: instrucao }] }] }),
+  }).catch((e) => { console.error("LLM arquivo: sem resposta", e); return null; });
+  if (!r) return { dados: null, erro: "serviço de IA indisponível" };
+  if (!r.ok) { const corpo = await r.text().catch(() => ""); console.error("LLM arquivo erro", r.status, corpo.slice(0, 400)); return { dados: null, erro: `serviço de IA respondeu ${r.status}${/too large|exceeds|maximum/i.test(corpo) ? " (arquivo grande demais)" : ""}` }; }
+  const j = await r.json(); const txt = textoDe(j); const dados = json<T>(txt);
+  if (!dados) { console.error("LLM arquivo JSON inválido", j?.stop_reason, String(txt ?? "").slice(0, 300)); return { dados: null, erro: j?.stop_reason === "max_tokens" ? "laudo longo demais para uma leitura (resposta cortada)" : "resposta da IA em formato inválido" }; }
+  return { dados, erro: null };
+}
+
 /** JSON livre com o modelo clínico (uso: sugestões revisadas por profissional antes de chegar ao paciente). */
 export async function gerarJSON<T>(system: string, user: string, maxTokens = 1500, modelo = MODELO_CLINICO): Promise<{ dados: T | null; bruto: string | null }> {
   if (!LLM_ATIVO) return { dados: null, bruto: null };

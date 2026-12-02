@@ -73,7 +73,7 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
   },
   prontuario: {
     ficha: ["ficha", "ver"], item: ["ficha", "ver"], desvios: ["ficha", "ver"], historico_salvar: ["ficha", "editar"],
-    upload_url: ["ficha", "editar"], arquivo_conteudo: ["ficha", "ver"], arquivo_registrar: ["ficha", "editar"], exame_salvar: ["ficha", "editar"], exame_extrair: ["ficha", "editar"],
+    upload_url: ["ficha", "editar"], arquivo_conteudo: ["ficha", "ver"], arquivo_registrar: ["ficha", "editar"], exame_salvar: ["ficha", "editar"], exame_extrair: ["ficha", "editar"], exames_confirmar_lote: ["ficha", "editar"], exames_interpretar: ["ficha", "editar"], exames_interpretacao_validar: ["ficha", "editar"],
     bloquear: ["ficha", "decidir"], cep: ["ficha", "editar"], dados_salvar: ["ficha", "editar"], pedir_dados: ["conversa", "editar"],
     prescricao: ["prescricao", "ver"], salvaguarda_marcar: ["prescricao", "decidir"], tcle_enviar: ["prescricao", "decidir"],
     receita_registrar: ["prescricao", "decidir"], receita_enviar: ["prescricao", "decidir"],
