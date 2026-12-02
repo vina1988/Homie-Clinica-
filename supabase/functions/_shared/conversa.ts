@@ -536,6 +536,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
   // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço, tabagismo)
   if (idInterativo === "dados:iniciar" || conv.estado === "coleta_dados" || /^dados$/i.test(textoLivre.trim())) {
+    // Sem indicação de medicação não há receita: não coleta dados "para a receita" (o pedido pode ter saído por engano)
+    const modoAtual = conv.estado === "coleta_dados" ? (ctx.modo ?? "receita") : "receita";
+    if (modoAtual === "receita" && ["nao_elegivel", "bloqueado"].includes(String(pac.etapa))) {
+      await setEstado("aguardando_medico", {});
+      await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(12),
+        descricao: `Paciente ${pac.etapa === "bloqueado" ? "bloqueado" : "não elegível"} entrou no fluxo de dados da receita (pedido de dados enviado, sem receita). Coleta interrompida; esclarecer com o paciente. Mensagem: ${(textoLivre || idInterativo || "").slice(0, 120)}` });
+      const t = `Encaminhei sua mensagem para a equipe clínica, que responde por aqui ${prazoEquipe()}. Se for algo urgente (dor forte, vômitos que não param, desmaio), procure o pronto-socorro ou ligue 192.`;
+      return enviar(() => wa.texto(waId, t), "dados sem receita: equipe");
+    }
     const r = await coletarDados(idInterativo === "dados:iniciar" || /^dados$/i.test(textoLivre.trim()));
     if (r !== NAO_TRATADO) return r;
   }

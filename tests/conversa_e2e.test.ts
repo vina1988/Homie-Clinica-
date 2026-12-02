@@ -108,3 +108,15 @@ test("consentimento: texto solto repete a pergunta (não vira recusa); 'não' é
   await txt(de2, "Oi"); await txt(de2, "não");
   assert.equal(conv(de2).estado, "sem_consentimento");
 });
+
+test("não elegível que toca 'Enviar meus dados' não entra na coleta da receita: vai para a equipe", async () => {
+  const de = "5500099000091";
+  await txt(de, "Oi");
+  const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
+  p.etapa = "nao_elegivel";
+  const out = await manda(de, { type: "interactive", interactive: { type: "button_reply", button_reply: { id: "dados:iniciar", title: "Enviar meus dados" } } });
+  validar(out, "dados sem receita");
+  assert.equal(conv(de).estado, "aguardando_medico");
+  assert.ok(!JSON.stringify(out).includes("CPF"));
+  assert.ok(tabelas.tarefas.some((t) => t.paciente_id === p.id && t.tipo === "escalonamento_conversa"));
+});
