@@ -107,7 +107,7 @@ class Component extends DCLogic {
     const cf = s.cf, l = s.lead;
     const setF = (k) => (e) => { const v = e && e.target ? e.target.value : e; this.setState({ cf: Object.assign({}, this.state.cf, { [k]: v }) }); };
     const setL = (k, chk) => (e) => { const v = e && e.target ? (chk ? e.target.checked : e.target.value) : e; this.setState({ lead: Object.assign({}, this.state.lead, { [k]: v }) }); };
-    const seg = (sel) => 'font-family: Jost, sans-serif; font-size: 15px; min-height: 44px; padding: 0 16px; border-radius: 12px; cursor: pointer; ' + (sel ? 'background: #003153; color: #FFFFFF; border: 2px solid #003153;' : 'background: #FFFFFF; color: #17222E; border: 1px solid #C9C1AC;');
+    const seg = (sel) => 'flex: 1 1 0; min-width: 0; font-family: Jost, sans-serif; font-size: 15px; min-height: 44px; padding: 0 8px; border-radius: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (sel ? 'background: #003153; color: #FFFFFF; border: 2px solid #003153;' : 'background: #FFFFFF; color: #17222E; border: 1px solid #C9C1AC;');
     return Object.assign({
       fDur: cf.dur, fAge: cf.age, fHt: cf.ht, fW0: cf.w0, fWn: cf.wn, fW3: cf.w3,
       onDur: setF('dur'), onAge: setF('age'), onHt: setF('ht'), onW0: setF('w0'), onWn: setF('wn'), onW3: setF('w3'),
