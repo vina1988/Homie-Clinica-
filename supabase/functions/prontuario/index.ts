@@ -243,7 +243,10 @@ Deno.serve(async (req) => {
     }
     if (b.acao === "cep") return json({ endereco: await buscarCEP(b.cep) });
     if (b.acao === "pedir_dados") {
-      const { data: p } = await s.from("pacientes").select("id, wa_id").eq("id", b.paciente_id).single();
+      const { data: p } = await s.from("pacientes").select("id, wa_id, etapa").eq("id", b.paciente_id).single();
+      // Sem indicação de medicação, pedir dados "para emitir sua receita" confunde o paciente: só com confirmação explícita
+      if (["nao_elegivel", "bloqueado"].includes(String(p?.etapa)) && !b.confirmar_sem_indicacao)
+        return json({ erro: `Este paciente está como ${p!.etapa === "bloqueado" ? "bloqueado" : "não elegível"} para medicação. O pedido diz "para emitir sua receita". Envie só se houver uma receita de fato.`, exige_confirmacao: true }, 409);
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
       const texto = "Para emitir sua receita, preciso de alguns dados: CPF, data de nascimento e endereço. Leva 1 minuto.";
       if (await duplicadoRecente(s, conv!.id, texto)) return json({ ok: true, duplicado: true });
