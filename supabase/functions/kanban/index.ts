@@ -75,13 +75,17 @@ Deno.serve(async (req) => {
         s.from("agendador_config").select("*").limit(1).maybeSingle(),
       ]);
       const agora = new Date().toISOString();
+      // filas: só pacientes reais (os de teste ficam fora, como no restante do console)
+      const { data: pTeste } = await s.from("pacientes").select("id").eq("teste", true);
+      const idsTeste = (pTeste ?? []).map((p) => p.id);
+      const semTeste = (q: any) => idsTeste.length ? q.not("paciente_id", "in", `(${idsTeste.join(",")})`) : q;
       const [faqAp, faqTot, bibAp, bibTot, contAp, contTot, exPend, slaEst, urg] = await Promise.all([
         conta("respostas_prontas", (q) => q.eq("tipo", "faq").eq("status", "aprovado")), conta("respostas_prontas", (q) => q.eq("tipo", "faq").neq("status", "arquivado")),
         conta("biblioteca", (q) => q.eq("status", "aprovado")), conta("biblioteca", (q) => q.neq("status", "arquivado")),
         conta("conteudos_educativos", (q) => q.eq("status", "aprovado")), conta("conteudos_educativos", (q) => q.neq("status", "arquivado")),
-        conta("exames", (q) => q.eq("status", "pendente_revisao")),
-        conta("tarefas", (q) => q.in("status", ["aberta", "em_andamento"]).lt("sla_ate", agora)),
-        conta("tarefas", (q) => q.in("status", ["aberta", "em_andamento"]).eq("tipo", "urgencia")),
+        conta("exames", (q) => semTeste(q.eq("status", "pendente_revisao"))),
+        conta("tarefas", (q) => semTeste(q.in("status", ["aberta", "em_andamento"]).lt("sla_ate", agora))),
+        conta("tarefas", (q) => semTeste(q.in("status", ["aberta", "em_andamento"]).eq("tipo", "urgencia"))),
       ]);
       const ativos = (profs.data ?? []).filter((p) => p.ativo);
       const simulacao = ativos.filter((p) => /simula|prot[oó]tipo/i.test(p.nome));
