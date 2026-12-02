@@ -80,7 +80,8 @@ Deno.serve(async (req) => {
     if (just.length < 5) return json({ erro: "informe o motivo do ajuste" }, 400);
     const msg = b.mensagem ? String(b.mensagem).trim() : null;
     if (msg && (msg.length < 10 || msg.length > 1000)) return json({ erro: "mensagem entre 10 e 1000 caracteres" }, 400);
-    await s.from("regua_paciente").upsert({ paciente_id: b.paciente_id, regra_id: b.regra_id, ativo: b.ativo === false ? false : null, parametros: b.parametros ?? null, mensagem: msg, justificativa: just, definido_por: ses.prof.id, definido_em: new Date().toISOString() });
+    const up = await s.from("regua_paciente").upsert({ paciente_id: b.paciente_id, regra_id: b.regra_id, ativo: b.ativo === false ? false : null, parametros: b.parametros ?? null, mensagem: msg, justificativa: just, definido_por: ses.prof.id, definido_em: new Date().toISOString() });
+    if (up.error) return json({ erro: "não foi possível salvar: " + up.error.message }, 400);
     await audit("REGUA_PACIENTE", { paciente_id: b.paciente_id, regra_id: b.regra_id, ativo: b.ativo, parametros: b.parametros ?? null, mensagem_propria: !!msg });
     return json({ ok: true });
   }

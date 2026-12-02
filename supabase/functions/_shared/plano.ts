@@ -9,8 +9,15 @@
 import { DEGRAUS, NOME_FARMACO, type Farmaco } from "./seguimento.ts";
 import { MARCA } from "./marca.ts";
 
-export type Pilar = "alimentacao" | "atividade_fisica" | "sono" | "estresse_saude_mental" | "substancias" | "relacoes" | "tratamento" | "obesidade";
-export interface Conteudo { id: string; titulo: string; fonte: string; tipo: string; url: string; descricao?: string | null; parceiro?: boolean; pilar: Pilar }
+export type Pilar = "alimentacao" | "atividade_fisica" | "sono" | "estresse_saude_mental" | "substancias" | "relacoes" | "tratamento" | "obesidade" | "habitos";
+export interface Conteudo {
+  id: string; titulo: string; fonte: string; tipo: string; url: string; descricao?: string | null; parceiro?: boolean; pilar: Pilar;
+  formato?: "curto" | "medio" | "longo" | null; duracao_min?: number | null; fases?: string[]; estagios?: string[];
+  objetivo?: "aprender" | "praticar" | "inspirar" | null; idioma?: string | null; onde_acessar?: string | null; gratuito?: boolean | null;
+  video_id?: string | null; avisos?: string | null; motivo_curadoria?: string | null;
+  /** Preenchido na seleção: por que este conteúdo foi escolhido para este paciente (frase para o paciente). */
+  por_que?: string; ocasiao?: "hoje" | "semana" | "inspirar";
+}
 export interface ItemCheck { id: string; texto: string; pilar?: Pilar }
 export interface ConteudoSecao {
   intro?: string; itens?: string[]; destaque?: string; metas?: { rotulo: string; valor: string; detalhe?: string }[];
@@ -45,6 +52,8 @@ export interface DadosPlano {
   estagio_alimentacao?: Estagio | null; estagio_atividade?: Estagio | null;
   exames_pendentes?: boolean;
   proximos?: { tipo: string; quando: string }[];
+  /** Fase da jornada para a curadoria: avaliacao | tratamento | manutencao | sem_medicacao */
+  fase?: string | null;
   conteudos: Conteudo[];
 }
 
@@ -55,7 +64,6 @@ const pesoMeta = (peso: number, pct: number) => fmt(peso * (1 - pct / 100));
 export function montarSecoes(d: DadosPlano): Secao[] {
   const s: Secao[] = [];
   const temRx = !!d.farmaco;
-  const conteudosDe = (...p: Pilar[]) => d.conteudos.filter((c) => p.includes(c.pilar));
 
   s.push({ id: "abertura", titulo: "Seu plano, seu porquê", icone: "✦", cor: "#0f766e", incluir: true, obrigatoria: true, motivo: "Sempre: vincula o plano ao objetivo do paciente",
     conteudo: { intro: `${d.primeiro_nome}, este é o seu plano de cuidado. Ele foi feito pela equipe da ${MARCA.nome} a partir das suas respostas e vai mudar junto com você.`,
@@ -90,7 +98,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
   if (temRx) protItens.push("Com o remédio, a fome diminui: coma devagar, em porções menores, e pare quando estiver satisfeito.");
   s.push({ id: "alimentacao", titulo: "Alimentação", icone: "◐", cor: "#16a34a", pilar: "alimentacao", incluir: true, motivo: `Sempre: pilar da medicina do estilo de vida (ABESO R1–R2)${d.estagio_alimentacao ? ` · estágio: ${ESTAGIO[d.estagio_alimentacao].nome}` : ""}`,
     conteudo: { intro: [d.estagio_alimentacao ? ESTAGIO[d.estagio_alimentacao].paciente : "", (d.proteina_refeicoes ?? 3) <= 1 ? "Hoje a proteína aparece pouco nas suas refeições. Esse é o primeiro ajuste." : "Você já tem uma boa base. Vamos fortalecer o que funciona."].filter(Boolean).join(" "),
-      itens: precoce(d.estagio_alimentacao) ? protItens.slice(0, 2) : protItens, conteudos: conteudosDe("alimentacao") } });
+      itens: precoce(d.estagio_alimentacao) ? protItens.slice(0, 2) : protItens } });
 
   const min = d.atividade_min ?? 0;
   const prox = min >= 150 ? "Manter e variar" : `Subir para ${Math.min(150, Math.max(min + 30, 60))} min por semana nas próximas 4 semanas`;
@@ -102,7 +110,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
         (d.resistido_vezes ?? 0) === 0 ? "Comece a força com 2 treinos curtos por semana (agachamento na cadeira, flexão na parede, elástico)." : "Mantenha a força 2 a 3 vezes por semana, aumentando a carga aos poucos.",
         "Menos tempo sentado: levante a cada hora por 2 a 3 minutos.",
         ...(d.sarcf_positivo ? ["Seu teste de força pediu atenção: o educador físico vai montar um plano específico."] : []),
-      ], conteudos: conteudosDe("atividade_fisica") } });
+      ] } });
 
   s.push({ id: "sono", titulo: "Sono", icone: "☾", cor: "#4f46e5", pilar: "sono", incluir: true, motivo: d.stopbang_alto ? "Ronco/apneia sinalizados no rastreio" : "Padrão: pilar do estilo de vida",
     conteudo: { itens: [
@@ -110,7 +118,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
       "Desligue as telas 1 hora antes de deitar.",
       "Evite café depois das 16h e refeições pesadas à noite.",
       ...(d.stopbang_alto ? ["Você contou que ronca ou para de respirar dormindo: vamos investigar apneia do sono com o médico."] : []),
-    ], conteudos: conteudosDe("sono") } });
+    ] } });
 
   const phq = d.phq ?? 0;
   s.push({ id: "mente", titulo: "Mente e emoções", icone: "❖", cor: "#db2777", pilar: "estresse_saude_mental", incluir: phq >= 5, motivo: phq >= 5 ? `Rastreio de humor pediu atenção (PHQ ${phq})` : "Opcional: rastreio de humor sem alteração",
@@ -119,7 +127,7 @@ export function montarSecoes(d: DadosPlano): Secao[] {
       "Reserve 5 minutos por dia para algo que te acalma (respiração, oração, música, caminhada).",
       "Recaídas fazem parte. Um dia ruim não apaga a sua evolução.",
       ...(phq >= 10 ? ["A psicologia da equipe vai conversar com você sobre o que apareceu no questionário."] : []),
-    ], conteudos: conteudosDe("estresse_saude_mental") } });
+    ] } });
 
   const subs: string[] = [];
   if ((d.auditc_total ?? 0) > 0) subs.push("Álcool: quanto menos, melhor. Com o remédio, ele pode piorar enjoo e aumentar o risco de pancreatite.");
@@ -183,9 +191,10 @@ export function montarSecoes(d: DadosPlano): Secao[] {
   ];
   s.push({ id: "compromissos", titulo: "Meus compromissos", icone: "☑", cor: "#16a34a", incluir: true, motivo: "Padrão: marcar o que cumpriu reforça o hábito", conteudo: { checklist: chk, intro: "Marque o que você cumpriu. A equipe acompanha e comemora com você." } });
 
-  const todos = d.conteudos;
-  s.push({ id: "aprender", titulo: "Para assistir e aprender", icone: "▶", cor: "#9333ea", incluir: todos.length > 0, motivo: todos.length ? "Conteúdos aprovados pela direção técnica" : "Sem conteúdos aprovados ainda",
-    conteudo: { conteudos: todos, intro: "Selecionamos conteúdos de fontes confiáveis. Parceiros comerciais aparecem identificados." } });
+  const escolhidos = selecionarConteudos(d);
+  s.push({ id: "aprender", titulo: "Para assistir, ler e se inspirar", icone: "▶", cor: "#9333ea", incluir: escolhidos.length > 0,
+    motivo: escolhidos.length ? `Curadoria: ${escolhidos.length} de ${d.conteudos.length} aprovados, escolhidos pelos pilares, fase e estágio do paciente` : "Sem conteúdos aprovados que combinem com este paciente",
+    conteudo: { conteudos: escolhidos, intro: "Escolhemos para você: algo curto para hoje, algo maior para o fim de semana e uma leitura ou filme para inspirar. Tudo é opcional." } });
 
   return s;
 }
@@ -211,8 +220,73 @@ export function versaoPaciente(plano: any, extra: { primeiro_nome: string; profi
   return {
     primeiro_nome: extra.primeiro_nome, versao: plano.versao, publicado_em: plano.publicado_em, profissional: extra.profissional ?? null,
     personalizacao: plano.personalizacao ?? {}, marcacoes: extra.marcacoes, clinica: { nome: MARCA.nome, descricao: MARCA.descricao },
-    secoes: (plano.secoes as Secao[]).filter((x) => x.incluir).map(({ motivo: _m, incluir: _i, ...resto }) => resto),
+    // nota interna da curadoria (avisos, motivo, fases, estágios) não vai para o paciente
+    secoes: (plano.secoes as Secao[]).filter((x) => x.incluir).map(({ motivo: _m, incluir: _i, ...resto }) => resto.conteudo?.conteudos
+      ? { ...resto, conteudo: { ...resto.conteudo, conteudos: resto.conteudo.conteudos.map(({ avisos: _a, motivo_curadoria: _mc, fases: _f, estagios: _e, ...c }) => c) } } : resto),
   };
 }
 
 export const novoToken = () => [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+// ---------- Curadoria: escolhe poucos conteúdos que façam sentido para ESTE paciente ----------
+const POR_QUE: Record<Pilar, string> = {
+  alimentacao: "Para entender melhor o que vai no prato, sem dieta da moda.",
+  atividade_fisica: "Para dar o próximo passo no movimento, no seu ritmo.",
+  sono: "Dormir bem ajuda a controlar a fome e a disposição.",
+  estresse_saude_mental: "Para lidar com estresse, culpa e fome emocional com mais gentileza.",
+  substancias: "Para pensar no álcool e no cigarro sem julgamento.",
+  relacoes: "Inspiração de estilo de vida: movimento, comida simples, propósito e vínculos.",
+  tratamento: "Para entender o seu tratamento.",
+  obesidade: "Obesidade é biologia, não falta de força de vontade.",
+  habitos: "Mudança que dura é feita de hábitos pequenos e repetidos.",
+};
+
+/** Peso de cada pilar para o paciente (dados do prontuário e do questionário). */
+export function pesosPilar(d: DadosPlano): Record<Pilar, number> {
+  const phq = d.phq ?? 0, min = d.atividade_min ?? 0;
+  return {
+    alimentacao: 2 + (precoce(d.estagio_alimentacao) ? 1 : 0) + ((d.proteina_refeicoes ?? 3) <= 1 ? 1 : 0),
+    atividade_fisica: 2 + (min < 150 ? 1 : 0) + ((d.resistido_vezes ?? 0) === 0 ? 1 : 0) + (d.sarcf_positivo ? 1 : 0),
+    sono: 1 + (d.stopbang_alto ? 2 : 0),
+    estresse_saude_mental: 1 + (phq >= 5 ? 2 : 0) + (phq >= 10 ? 1 : 0),
+    habitos: 2 + (d.reganho ? 1 : 0) + ((d.tentativas ?? []).length >= 2 ? 1 : 0),
+    obesidade: d.fase === "avaliacao" || d.fase === "tratamento" ? 2 : 1,
+    relacoes: d.fase === "manutencao" || d.fase === "sem_medicacao" ? 2 : 1,
+    substancias: (d.auditc_total ?? 0) > 0 || (d.tabagismo && d.tabagismo !== "nunca") ? 2 : 0,
+    tratamento: 1,
+  };
+}
+
+function estagioDo(d: DadosPlano, p: Pilar): Estagio | null {
+  if (p === "alimentacao") return d.estagio_alimentacao ?? null;
+  if (p === "atividade_fisica") return d.estagio_atividade ?? null;
+  return null;
+}
+
+/**
+ * Regras: só aprovados; respeita fase e estágio quando o conteúdo os define; até 6 itens, no máximo 2 por pilar,
+ * até 2 de inspiração, até 1 livro e até 2 longos; começa por um curto (o que dá para ver hoje).
+ */
+export function selecionarConteudos(d: DadosPlano, max = 6): Conteudo[] {
+  const peso = pesosPilar(d);
+  const cand = d.conteudos.filter((c) => {
+    if (c.fases?.length && d.fase && !c.fases.includes(d.fase)) return false;
+    const e = estagioDo(d, c.pilar);
+    if (c.estagios?.length && e && !c.estagios.includes(e)) return false;
+    return (peso[c.pilar] ?? 0) > 0;
+  });
+  const nota = (c: Conteudo) => (peso[c.pilar] ?? 0) * 10 + (c.formato === "curto" ? 3 : c.formato === "medio" ? 2 : 1) + (c.idioma === "pt-BR" ? 2 : 0) + (c.gratuito ? 1 : 0);
+  const ord = [...cand].sort((a, b) => nota(b) - nota(a) || a.id.localeCompare(b.id));
+  const out: Conteudo[] = [], porPilar: Record<string, number> = {};
+  let insp = 0, livros = 0, longos = 0;
+  const cabe = (c: Conteudo) => (porPilar[c.pilar] ?? 0) < 2 && (c.objetivo !== "inspirar" || insp < 2) && (c.tipo !== "livro" || livros < 1) && (c.formato !== "longo" || longos < 2);
+  const add = (c: Conteudo) => {
+    porPilar[c.pilar] = (porPilar[c.pilar] ?? 0) + 1; if (c.objetivo === "inspirar") insp++; if (c.tipo === "livro") livros++; if (c.formato === "longo") longos++;
+    const ocasiao = c.formato === "curto" ? "hoje" : c.objetivo === "inspirar" || c.tipo === "livro" ? "inspirar" : "semana";
+    out.push({ ...c, por_que: POR_QUE[c.pilar], ocasiao });
+  };
+  const curto = ord.find((c) => c.formato === "curto"); if (curto) add(curto);
+  for (const c of ord) { if (out.length >= max) break; if (out.some((o) => o.id === c.id) || !cabe(c)) continue; add(c); }
+  const ordem = { hoje: 0, semana: 1, inspirar: 2 } as const;
+  return out.sort((a, b) => ordem[a.ocasiao!] - ordem[b.ocasiao!]);
+}

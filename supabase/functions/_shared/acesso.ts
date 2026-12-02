@@ -81,7 +81,7 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
   seguimento: { gerar: ["seguimento", "editar"], ultimo: ["seguimento", "ver"], decidir: ["seguimento", "decidir"] },
   plano: {
     ultimo: ["seguimento", "ver"], rascunho: ["seguimento", "editar"], personalizar: ["seguimento", "editar"], salvar: ["seguimento", "editar"],
-    publicar: ["seguimento", "decidir"], revogar: ["seguimento", "decidir"], conteudos: ["protocolo", "ver"], conteudo_status: ["protocolo", "administrar"],
+    publicar: ["seguimento", "decidir"], revogar: ["seguimento", "decidir"], conteudos: ["protocolo", "ver"], conteudo_verificar: ["protocolo", "editar"], conteudo_salvar: ["protocolo", "editar"], conteudo_status: ["protocolo", "administrar"],
   },
   // Modelo híbrido: biblioteca, agentes, parceiros, encaminhamentos, copiloto da enfermagem e indicadores
   modelo: {

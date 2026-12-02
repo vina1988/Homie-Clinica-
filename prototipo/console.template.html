@@ -751,11 +751,12 @@ async function renderContatosPaciente(alvo, c) {
   alvo.innerHTML = `<div class="duas" style="align-items:start">
     <div><div class="card"><h2 style="margin-top:0">Regras para este paciente</h2>
       <p class="muted" style="font-size:13px">Parte da régua padrão. Desligue, mude o dia ou escreva um texto próprio só para este paciente. ${cfg.templates_ativos ? "" : "Sem modelos na Meta: contatos fora da janela de 24 h aguardam o paciente escrever."}</p>
+      ${ed ? '<label for="cpJust">Motivo do ajuste (obrigatório; vai para a auditoria)</label><input id="cpJust" style="width:100%;margin-bottom:8px" placeholder="Ex.: paciente prefere menos mensagens; aplica no domingo">' : ""}
       <div class="scroll"><table class="lista">${d.regras.map((r) => { const a = aj[r.id]; const off = a?.ativo === false; return `<tr style="cursor:default"><td><b>${esc(r.nome)}</b> ${r.status !== "aprovada" ? '<span class="chip">régua: ' + esc(r.status) + "</span>" : ""}${r.essencial ? ' <span class="chip">essencial</span>' : ""}<br><span class="muted" style="font-size:12px">${esc(r.descricao)}</span>${a ? `<br><span class="muted" style="font-size:12px">Ajuste: ${esc(a.justificativa)}</span>` : ""}
         <details><summary class="muted" style="font-size:12px">Texto ${a?.mensagem ? "(próprio)" : "(padrão)"}</summary><textarea data-cpm="${esc(r.id)}" rows="3" style="width:100%" ${ed ? "" : "disabled"}>${esc(a?.mensagem || r.mensagem)}</textarea></details></td>
         <td style="white-space:nowrap">${paramEdit(r)}<br><label style="display:inline"><input type="checkbox" data-cpa="${esc(r.id)}" ${off ? "" : "checked"} ${ed ? "" : "disabled"}> ligada</label></td>
-        <td>${ed ? `<button class="btn sec sm" data-cps="${esc(r.id)}">Salvar</button>${a ? ` <button class="btn sec sm" data-cpl="${esc(r.id)}">Padrão</button>` : ""}` : ""}</td></tr>`; }).join("")}</table></div>
-      ${ed ? '<label>Motivo do ajuste (vai para a auditoria)</label><input id="cpJust" style="width:100%" placeholder="Ex.: paciente prefere menos mensagens; aplica no domingo">' : ""}<div id="cpMsg" class="erro"></div></div></div>
+        <td>${ed ? `<button class="btn sec sm" data-cps="${esc(r.id)}">Salvar</button>${a ? ` <button class="btn sec sm" data-cpl="${esc(r.id)}">Padrão</button>` : ""}<div data-cpok="${esc(r.id)}" style="font-size:12px;margin-top:4px;max-width:160px"></div>` : ""}</td></tr>`; }).join("")}</table></div>
+      <div id="cpMsg" class="erro"></div></div></div>
     <div><div class="card"><h2 style="margin-top:0">Limites e preferências</h2>
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
         <label>Por dia<br><input id="cpDia" type="number" min="0" max="5" placeholder="${esc(cfg.max_dia)}" value="${p.regua_max_dia ?? ""}" style="width:70px" ${ed ? "" : "disabled"}></label>
@@ -772,10 +773,21 @@ async function renderContatosPaciente(alvo, c) {
   const msg = (t) => ($("#cpMsg").textContent = t);
   $$("[data-cps]").forEach((b) => (b.onclick = async () => {
     const id = b.dataset.cps, r = d.regras.find((x) => x.id === id), dias = $(`[data-cpd="${id}"]`), txt = $(`[data-cpm="${id}"]`).value.trim();
-    try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: id, ativo: $(`[data-cpa="${id}"]`).checked ? null : false, parametros: dias && Number(dias.value) !== Number(r.parametros.dias) ? { dias: Number(dias.value) } : null, mensagem: txt !== r.mensagem ? txt : null, justificativa: $("#cpJust").value }, URL_RG); renderContatosPaciente(alvo, c); }
-    catch (e) { msg(e.message); }
+    const aviso = (t, ok) => { const el = $(`[data-cpok="${id}"]`); el.textContent = t; el.style.color = ok ? "#067647" : "#c0261b"; };
+    const ativo = $(`[data-cpa="${id}"]`).checked ? null : false;
+    const parametros = dias && Number(dias.value) !== Number(r.parametros.dias) ? { dias: Number(dias.value) } : null;
+    const mensagem = txt !== r.mensagem ? txt : null;
+    const atual = aj[id];
+    const igualAtual = atual ? (atual.ativo === false) === (ativo === false) && JSON.stringify(atual.parametros || null) === JSON.stringify(parametros) && (atual.mensagem || null) === mensagem : ativo === null && !parametros && !mensagem;
+    if (igualAtual) return aviso("Nada mudou nesta regra.", false);
+    if (mensagem !== null && (mensagem.length < 10 || mensagem.length > 1000)) return aviso("Texto entre 10 e 1000 caracteres.", false);
+    const just = $("#cpJust").value.trim();
+    if (just.length < 5) { aviso("Escreva o motivo do ajuste no topo do quadro.", false); $("#cpJust").focus(); $("#cpJust").scrollIntoView({ block: "center", behavior: "smooth" }); return; }
+    b.disabled = true; b.textContent = "Salvando…";
+    try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: id, ativo, parametros, mensagem, justificativa: just }, URL_RG); aviso("Salvo ✓", true); setTimeout(() => renderContatosPaciente(alvo, c), 900); }
+    catch (e) { b.disabled = false; b.textContent = "Salvar"; aviso(e.message, false); }
   }));
-  $$("[data-cpl]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: b.dataset.cpl, limpar: true }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { msg(e.message); } }));
+  $$("[data-cpl]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "paciente_regra", paciente_id: c.id, regra_id: b.dataset.cpl, limpar: true }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { const el = $(`[data-cpok="${b.dataset.cpl}"]`); if (el) { el.textContent = e.message; el.style.color = "#c0261b"; } else msg(e.message); } }));
   if ($("#cpLim")) $("#cpLim").onclick = async () => { try { await api({ acao: "paciente_limites", paciente_id: c.id, max_dia: $("#cpDia").value, max_semana: $("#cpSem").value, optout: $("#cpOpt").checked }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } };
   if ($("#cpAdd")) $("#cpAdd").onclick = async () => { try { await api({ acao: "personalizado_salvar", paciente_id: c.id, mensagem: $("#cpTxt").value, enviar_em: $("#cpQuando").value ? new Date($("#cpQuando").value).toISOString() : "", recorrencia_dias: $("#cpRec").value || null, fim_em: $("#cpFim").value || null }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } };
   $$("[data-cpr]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "personalizado_remover", paciente_id: c.id, id: b.dataset.cpr }, URL_RG); renderContatosPaciente(alvo, c); } catch (e) { alert(e.message); } }));
@@ -795,6 +807,10 @@ async function renderPlano(alvo, c) {
   const P = rasc.personalizacao || {};
   const secHTML = rasc.secoes.map((x, i) => {
     const ct = x.conteudo || {};
+    if (x.id === "aprender") return `<div class="card pl-sec" style="margin-top:8px;border-left:4px solid ${esc(x.cor)}"><label style="display:flex;gap:8px;align-items:center;margin:0">
+      <input type="checkbox" data-inc="${i}" ${x.incluir ? "checked" : ""}> <b>${esc(x.icone)} ${esc(x.titulo)}</b> <span class="muted" style="font-size:12px">· ${esc(x.motivo)}</span></label>
+      <div id="plCt" data-sec="${i}" style="margin-top:6px">${(ct.conteudos || []).map((v) => `<label style="display:flex;gap:6px;align-items:start;margin:4px 0"><input type="checkbox" data-cti="${esc(v.id)}" checked><span><b>${esc(v.titulo)}</b> <span class="muted" style="font-size:12px">${esc(v.fonte)}${v.ocasiao ? " · " + ({ hoje: "para hoje", semana: "para a semana", inspirar: "inspiração" }[v.ocasiao]) : ""}</span></span></label>`).join("") || '<span class="muted">Nenhum conteúdo selecionado.</span>'}</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><select id="plCtAdd" style="flex:1"><option value="">Acrescentar da curadoria aprovada…</option></select><button class="btn sec sm" id="plCtBtn">Acrescentar</button></div></div>`;
     const editavel = ct.itens ? `<label>Itens (um por linha)</label><textarea data-it="${i}" rows="${Math.min(8, ct.itens.length + 1)}" style="width:100%">${esc(ct.itens.join("\n"))}</textarea>` : ct.checklist ? `<label>Compromissos (um por linha)</label><textarea data-ck="${i}" rows="${ct.checklist.length + 1}" style="width:100%">${esc(ct.checklist.map((k) => k.texto).join("\n"))}</textarea>` : "";
     return `<div class="card pl-sec" style="margin-top:8px;border-left:4px solid ${esc(x.cor)}"><label style="display:flex;gap:8px;align-items:center;margin:0">
       <input type="checkbox" data-inc="${i}" ${x.incluir ? "checked" : ""} ${x.obrigatoria ? "disabled" : ""}> <b>${esc(x.icone)} ${esc(x.titulo)}</b> <span class="muted" style="font-size:12px">· ${esc(x.motivo)}${x.obrigatoria ? " · obrigatória" : ""}</span></label>
@@ -811,11 +827,21 @@ async function renderPlano(alvo, c) {
       ${posso("protocolo", "ver") ? '<div class="card" style="margin-top:10px" id="plBib"></div>' : ""}</div>
     <div><div class="muted" style="margin:0 0 4px">Etapas do material (marque o que entra para o paciente)</div>${secHTML}</div></div>`;
   ligaTopo(); renderBiblioteca();
+  // Curadoria no plano: a seleção automática pode ser ajustada pela equipe
+  const extras = [];
+  if ($("#plCtAdd")) api({ acao: "conteudos" }, URL_PL).then(({ conteudos }) => {
+    const ja = new Set(($$("[data-cti]")).map((x) => x.dataset.cti));
+    const apr = conteudos.filter((k) => k.status === "aprovado" && !ja.has(k.id));
+    $("#plCtAdd").insertAdjacentHTML("beforeend", apr.map((k) => `<option value="${esc(k.id)}">${esc(k.titulo)} · ${esc(k.fonte)}</option>`).join(""));
+    $("#plCtBtn").onclick = () => { const k = apr.find((z) => z.id === $("#plCtAdd").value); if (!k) return; const oc = k.formato === "curto" ? "hoje" : k.objetivo === "inspirar" || k.tipo === "livro" ? "inspirar" : "semana";
+      extras.push({ ...k, ocasiao: oc, por_que: k.descricao || "" }); $("#plCt").insertAdjacentHTML("beforeend", `<label style="display:flex;gap:6px;margin:4px 0"><input type="checkbox" data-cti="${esc(k.id)}" checked><span><b>${esc(k.titulo)}</b> <span class="muted" style="font-size:12px">acrescentado</span></span></label>`); $("#plCtAdd").selectedOptions[0].remove(); };
+  }).catch(() => {});
   const coletar = () => {
     const secoes = rasc.secoes.map((x, i) => {
       const y = JSON.parse(JSON.stringify(x)); const inc = $(`[data-inc="${i}"]`); y.incluir = x.obrigatoria ? true : !!inc?.checked;
       const it = $(`[data-it="${i}"]`), ck = $(`[data-ck="${i}"]`), intr = $(`[data-in="${i}"]`);
       if (it) y.conteudo.itens = linhas(it.value);
+      if (x.id === "aprender") { const marcados = new Set($$("[data-cti]").filter((c) => c.checked).map((c) => c.dataset.cti)); y.conteudo.conteudos = [...(x.conteudo.conteudos || []), ...extras].filter((v, k, arr) => marcados.has(v.id) && arr.findIndex((w) => w.id === v.id) === k); }
       if (intr) y.conteudo.intro = intr.value.trim();
       if (ck) { const ant = x.conteudo.checklist || []; y.conteudo.checklist = linhas(ck.value).map((t, k) => ({ id: ant.find((a) => a.texto === t)?.id || "c" + (k + 1) + "_" + t.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 12), texto: t.slice(0, 80) })); }
       return y;
@@ -846,10 +872,50 @@ async function renderPlano(alvo, c) {
   async function renderBiblioteca() {
     const box = $("#plBib"); if (!box) return;
     try {
-      const { conteudos } = await api({ acao: "conteudos" }, URL_PL); const adm = posso("protocolo", "administrar");
-      const PIL = { alimentacao: "Alimentação", atividade_fisica: "Movimento", sono: "Sono", estresse_saude_mental: "Mente", substancias: "Substâncias", relacoes: "Rede de apoio", tratamento: "Tratamento", obesidade: "Obesidade" };
-      box.innerHTML = `<h2 style="margin-top:0">Biblioteca de vídeos e materiais</h2><p class="muted" style="font-size:13px">Só os aprovados aparecem para o paciente. Confira cada link antes de aprovar.</p><div class="scroll"><table class="lista">${conteudos.map((k) => `<tr style="cursor:default"><td><a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer">${esc(k.titulo)}</a><br><span class="muted" style="font-size:12px">${esc(k.fonte)} · ${esc(PIL[k.pilar] || k.pilar)}${k.parceiro ? " · parceiro" : ""}${k.observacao ? " · " + esc(k.observacao) : ""}</span></td><td class="st-${k.status}">${esc(k.status)}</td><td>${adm ? (k.status === "aprovado" ? `<button class="btn sec sm" data-cst="${esc(k.id)}" data-v="arquivado">Arquivar</button>` : `<button class="btn sm" data-cst="${esc(k.id)}" data-v="aprovado">Aprovar</button>`) : ""}</td></tr>`).join("")}</table></div>`;
+      const { conteudos } = await api({ acao: "conteudos" }, URL_PL); const adm = posso("protocolo", "administrar"), edt = posso("protocolo", "editar");
+      const PIL = { alimentacao: "Alimentação", atividade_fisica: "Movimento", sono: "Sono", estresse_saude_mental: "Mente", substancias: "Álcool e cigarro", relacoes: "Estilo de vida e vínculos", tratamento: "Tratamento", obesidade: "Obesidade", habitos: "Hábitos" };
+      const TIP = { video: "Vídeo", playlist: "Série de vídeos", palestra: "Palestra", documentario: "Documentário", filme: "Filme", serie: "Série", livro: "Livro", artigo: "Texto", podcast: "Podcast", canal: "Canal", material: "Material", parceiro: "Parceiro" };
+      const FMT = { curto: "curto (até 10 min)", medio: "médio (10 a 30 min)", longo: "longo" }, OBJ = { aprender: "aprender", praticar: "praticar", inspirar: "inspirar" };
+      const FASES = { avaliacao: "Avaliação", tratamento: "Tratamento", manutencao: "Manutenção", sem_medicacao: "Sem medicação" };
+      const EST = { pre_contemplacao: "Pré-contemplação", contemplacao: "Contemplação", preparacao: "Preparação", acao: "Ação", manutencao: "Manutenção" };
+      const linha = (k) => `<div class="flag" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div style="min-width:0;flex:1">
+          <a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(k.titulo)}</b></a> <span class="chip">${esc(TIP[k.tipo] || k.tipo)}</span>${k.formato ? ` <span class="chip">${esc(FMT[k.formato])}${k.duracao_min ? " · " + k.duracao_min + " min" : ""}</span>` : ""} <span class="chip">${esc(PIL[k.pilar] || k.pilar)}</span>${k.objetivo ? ` <span class="chip">${esc(OBJ[k.objetivo])}</span>` : ""}
+          <div class="muted" style="font-size:12px">${esc(k.fonte)}${k.onde_acessar ? " · " + esc(k.onde_acessar) : ""}${k.idioma ? " · " + esc(k.idioma) : ""}${k.fases?.length ? " · fases: " + k.fases.map((x) => FASES[x] || x).join(", ") : ""}${k.estagios?.length ? " · estágios: " + k.estagios.map((x) => EST[x] || x).join(", ") : ""}${k.verificado_em ? " · link conferido em " + dataBR(k.verificado_em) : " · link não conferido"}</div>
+          ${k.motivo_curadoria ? `<div style="font-size:13px;margin-top:3px"><b>Por que:</b> ${esc(k.motivo_curadoria)}</div>` : ""}${k.avisos ? `<div style="font-size:13px;color:#b54708;margin-top:3px"><b>Atenção:</b> ${esc(k.avisos)}</div>` : ""}${k.observacao ? `<div class="muted" style="font-size:12px">${esc(k.observacao)}</div>` : ""}</div>
+          <div style="display:flex;gap:6px;align-items:start">${adm && k.status !== "aprovado" ? `<button class="btn sm" data-cst="${esc(k.id)}" data-v="aprovado">Aprovar</button>` : ""}${adm && k.status !== "arquivado" ? `<button class="btn sec sm" data-cst="${esc(k.id)}" data-v="arquivado">Arquivar</button>` : ""}${edt ? `<button class="btn sec sm" data-ced="${esc(k.id)}">Editar</button>` : ""}</div></div></div>`;
+      const grupo = (st, rot) => { const l = conteudos.filter((k) => k.status === st); return l.length ? `<h3>${rot} (${l.length})</h3>${l.map(linha).join("")}` : ""; };
+      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Curadoria de conteúdos</h2>${edt ? '<button class="btn sm" id="cNovo">Adicionar conteúdo</button>' : ""}</div>
+        <p class="muted" style="font-size:13px">Vídeos curtos, médios e longos, livros, filmes e séries. O plano escolhe até 6 por paciente, pelos pilares, fase e estágio. Só os aprovados entram; qualquer edição volta para rascunho. Página inicial de site não é conteúdo.</p>
+        <div id="cForm"></div>${grupo("rascunho", "Para aprovar")}${grupo("aprovado", "Aprovados")}<details><summary class="muted">Arquivados</summary>${grupo("arquivado", "Arquivados")}</details>`;
       $$("[data-cst]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "conteudo_status", id: b.dataset.cst, status: b.dataset.v }, URL_PL); renderBiblioteca(); } catch (e) { alert(e.message); } }));
+      const form = (k) => {
+        const chk = (nome, mapa, sel) => Object.entries(mapa).map(([v, r]) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" data-${nome}="${v}" ${(sel || []).includes(v) ? "checked" : ""}>${r}</label>`).join("");
+        const opt = (mapa, sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : "") + Object.entries(mapa).map(([v, r]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${r}</option>`).join("");
+        $("#cForm").innerHTML = `<div class="card" style="margin:10px 0;background:#fafafa"><h3 style="margin-top:0">${k ? "Editar conteúdo" : "Novo conteúdo"}</h3>
+          <label>Link (https)</label><div style="display:flex;gap:6px"><input id="cfUrl" style="flex:1" value="${esc(k?.url || "")}" placeholder="https://www.youtube.com/watch?v=..."><button class="btn sec sm" id="cfVer">Verificar link</button></div><div id="cfVerMsg" style="font-size:12px;margin-top:4px"></div>
+          <div class="row2" style="margin-top:6px"><div><label>Título</label><input id="cfTit" style="width:100%" value="${esc(k?.titulo || "")}"></div><div><label>Fonte (canal, autor, editora)</label><input id="cfFon" style="width:100%" value="${esc(k?.fonte || "")}"></div></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><label>Tipo<br><select id="cfTip">${opt(TIP, k?.tipo || "video")}</select></label><label>Pilar<br><select id="cfPil">${opt(PIL, k?.pilar || "habitos")}</select></label><label>Formato<br><select id="cfFmt">${opt(FMT, k?.formato || "", "—")}</select></label><label>Duração (min)<br><input id="cfDur" type="number" min="1" style="width:80px" value="${esc(k?.duracao_min ?? "")}"></label><label>Objetivo<br><select id="cfObj">${opt(OBJ, k?.objetivo || "", "—")}</select></label><label>Idioma<br><select id="cfIdi">${opt({ "pt-BR": "português", legendado: "legendado em português", en: "inglês" }, k?.idioma || "pt-BR")}</select></label></div>
+          <div style="margin-top:6px"><span class="muted" style="font-size:12px">Fases da jornada (vazio = todas):</span><br>${chk("cff", FASES, k?.fases)}</div>
+          <div style="margin-top:4px"><span class="muted" style="font-size:12px">Estágios de mudança do pilar (vazio = todos):</span><br>${chk("cfe", EST, k?.estagios)}</div>
+          <div class="row2" style="margin-top:6px"><div><label>Onde acessar</label><input id="cfOnde" style="width:100%" value="${esc(k?.onde_acessar || "")}" placeholder="YouTube (grátis), Netflix, livrarias..."></div><div><label style="display:inline-flex;gap:6px;margin-top:22px"><input type="checkbox" id="cfGra" ${k?.gratuito ? "checked" : ""}> gratuito</label> <label style="display:inline-flex;gap:6px"><input type="checkbox" id="cfPar" ${k?.parceiro ? "checked" : ""}> parceiro comercial</label></div></div>
+          <label>Descrição curta (o que é)</label><input id="cfDes" style="width:100%" value="${esc(k?.descricao || "")}">
+          <label>Por que este conteúdo ajuda o paciente (obrigatório)</label><input id="cfMot" style="width:100%" value="${esc(k?.motivo_curadoria || "")}">
+          <label>Atenção para quem aprova (vieses, estigma, informação contestada)</label><input id="cfAvi" style="width:100%" value="${esc(k?.avisos || "")}">
+          <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="cfSalvar">Salvar como rascunho</button><button class="btn sec sm" id="cfCanc">Cancelar</button><span id="cfMsg" class="erro"></span></div></div>`;
+        let verificado = false;
+        $("#cfCanc").onclick = () => ($("#cForm").innerHTML = "");
+        $("#cfUrl").oninput = () => { verificado = false; };
+        $("#cfVer").onclick = async () => { const m = $("#cfVerMsg"); m.textContent = "Verificando…"; m.style.color = "";
+          try { const r = await api({ acao: "conteudo_verificar", url: $("#cfUrl").value }, URL_PL); verificado = !!r.ok;
+            if (r.ok) { m.style.color = "#067647"; m.textContent = "Link funcionando" + (r.titulo ? `: ${r.titulo}` : "") + (r.fonte ? ` (${r.fonte})` : ""); if (r.url) $("#cfUrl").value = r.url; if (!$("#cfTit").value && r.titulo) $("#cfTit").value = r.titulo; if (!$("#cfFon").value && r.fonte) $("#cfFon").value = r.fonte; if (r.tipo === "video") $("#cfTip").value = "video"; }
+            else { m.style.color = "#c0261b"; m.textContent = "Não confirmado: " + (r.motivo || "verifique o link"); } } catch (e) { m.style.color = "#c0261b"; m.textContent = e.message; } };
+        $("#cfSalvar").onclick = async () => { try {
+          const conteudo = { id: k?.id, url: $("#cfUrl").value, titulo: $("#cfTit").value, fonte: $("#cfFon").value, tipo: $("#cfTip").value, pilar: $("#cfPil").value, formato: $("#cfFmt").value || null, duracao_min: $("#cfDur").value || null, objetivo: $("#cfObj").value || null, idioma: $("#cfIdi").value,
+            fases: $$("[data-cff]").filter((x) => x.checked).map((x) => x.dataset.cff), estagios: $$("[data-cfe]").filter((x) => x.checked).map((x) => x.dataset.cfe), onde_acessar: $("#cfOnde").value, gratuito: $("#cfGra").checked, parceiro: $("#cfPar").checked, descricao: $("#cfDes").value, motivo_curadoria: $("#cfMot").value, avisos: $("#cfAvi").value };
+          await api({ acao: "conteudo_salvar", conteudo, verificado }, URL_PL); renderBiblioteca(); } catch (e) { $("#cfMsg").textContent = e.message; } };
+      };
+      if ($("#cNovo")) $("#cNovo").onclick = () => form(null);
+      $$("[data-ced]").forEach((b) => (b.onclick = () => { form(conteudos.find((k) => k.id === b.dataset.ced)); $("#cForm").scrollIntoView({ block: "start", behavior: "smooth" }); }));
     } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
   }
 }

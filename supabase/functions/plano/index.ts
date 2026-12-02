@@ -8,6 +8,8 @@
  *  revogar         { plano_id }                        → invalida o link
  *  ultimo          { paciente_id }                     → plano vigente e rascunho mais recente
  *  conteudos       {}                                  → biblioteca de vídeos e materiais
+ *  conteudo_verificar { url }                         → confere o link (YouTube: oEmbed com título e canal)
+ *  conteudo_salvar { conteudo, verificado? }          → cria/edita item da curadoria (sempre volta a rascunho)
  *  conteudo_status { id, status }                      → aprovar/arquivar conteúdo (diretor técnico)
  * Paciente (sem login; link com token aleatório, revogável e com validade):
  *  ver    { token }                 → plano publicado (só seções incluídas, só o primeiro nome)
@@ -24,20 +26,21 @@ const corsPublico = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-
 const resp = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsPublico, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const URL_PLANO = Deno.env.get("PLANO_URL_BASE") ?? "https://clinica.healthops.com.br/plano.html";
 const VALIDADE_DIAS = 180;
+const faseCuradoria = (etapa: string | null) => etapa === "manutencao" ? "manutencao" : etapa === "em_tratamento" ? "tratamento" : etapa === "pausado" || etapa === "encerrado" ? "sem_medicacao" : "avaliacao";
 
 // deno-lint-ignore no-explicit-any
 type S = any;
 
 async function dadosDoPaciente(s: S, pid: string): Promise<DadosPlano> {
   const [{ data: p }, { data: av }, { data: rq }, { data: rx }, { data: peso }, { count: nEx }, { data: seg }, { data: cont }] = await Promise.all([
-    s.from("pacientes").select("nome, sexo, data_nascimento").eq("id", pid).single(),
+    s.from("pacientes").select("nome, sexo, data_nascimento, etapa").eq("id", pid).single(),
     s.from("avaliacoes").select("imc, escores, cenarios, plano_multidisciplinar, salvaguardas_bloqueantes").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(1).maybeSingle(),
     s.from("respostas_questionario").select("respostas").eq("paciente_id", pid).eq("questionario_id", "triagem_inicial").order("iniciado_em", { ascending: false }).limit(1).maybeSingle(),
     s.from("receitas").select("farmaco, esquema, status").eq("paciente_id", pid).neq("status", "cancelada").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     s.from("medidas").select("valor").eq("paciente_id", pid).eq("tipo", "peso").order("medido_em", { ascending: false }).limit(1).maybeSingle(),
     s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("tipo", "exame"),
     s.from("seguimentos").select("tipo, agendado_para").eq("paciente_id", pid).eq("status", "agendado").order("agendado_para").limit(3),
-    s.from("conteudos_educativos").select("id, titulo, fonte, tipo, url, descricao, parceiro, pilar").eq("status", "aprovado"),
+    s.from("conteudos_educativos").select("id, titulo, fonte, tipo, url, descricao, parceiro, pilar, formato, duracao_min, fases, estagios, objetivo, idioma, onde_acessar, gratuito, video_id, avisos, motivo_curadoria").eq("status", "aprovado"),
   ]);
   const r = (rq?.respostas ?? {}) as Record<string, unknown>;
   const estilo = (r.estilo ?? {}) as Record<string, number | string>;
@@ -60,6 +63,7 @@ async function dadosDoPaciente(s: S, pid: string): Promise<DadosPlano> {
     estagio_alimentacao: ((r.prochaska as Record<string, string>)?.alimentacao as never) ?? null, estagio_atividade: ((r.prochaska as Record<string, string>)?.atividade as never) ?? null,
     exames_pendentes: ((av?.salvaguardas_bloqueantes ?? []) as string[]).includes("exames_antes_da_receita") && !nEx,
     proximos: (seg ?? []).map((x: { tipo: string; agendado_para: string }) => ({ tipo: x.tipo.replace(/_/g, " "), quando: new Date(x.agendado_para).toLocaleDateString("pt-BR") })),
+    fase: faseCuradoria(p?.etapa ?? null),
     conteudos: (cont ?? []) as Conteudo[],
   };
 }
@@ -183,6 +187,51 @@ Deno.serve(async (req) => {
     if (acao === "conteudos") {
       const { data } = await s.from("conteudos_educativos").select("*").order("pilar");
       return json({ conteudos: data ?? [] });
+    }
+    if (acao === "conteudo_verificar") {
+      // Confere se o link existe; para YouTube usa o oEmbed oficial (título, canal, miniatura), sem chave de API
+      const url = String(b.url ?? "").trim();
+      if (!/^https:\/\//.test(url)) return json({ erro: "use um link https" }, 400);
+      const yt = url.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/)([\w-]{11})/);
+      try {
+        if (yt) {
+          const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent("https://www.youtube.com/watch?v=" + yt[1])}`);
+          if (!r.ok) return json({ ok: false, motivo: r.status === 404 || r.status === 401 ? "vídeo inexistente, privado ou com incorporação bloqueada" : `YouTube respondeu ${r.status}` });
+          const o = await r.json();
+          return json({ ok: true, tipo: "video", video_id: yt[1], titulo: o.title ?? null, fonte: o.author_name ?? null, url: "https://www.youtube.com/watch?v=" + yt[1] });
+        }
+        const r = await fetch(url, { method: "GET", redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (curadoria Homie)" } });
+        const html = r.ok ? (await r.text()).slice(0, 200000) : "";
+        const tit = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)/i)?.[1] ?? html.match(/<title[^>]*>([^<]{3,200})<\/title>/i)?.[1] ?? null;
+        return json({ ok: r.ok, status: r.status, titulo: tit ? tit.trim() : null, motivo: r.ok ? null : `o site respondeu ${r.status}` });
+      } catch (e) { return json({ ok: false, motivo: "não foi possível acessar o link: " + (e as Error).message }); }
+    }
+    if (acao === "conteudo_salvar") {
+      const c = b.conteudo ?? {};
+      const TIPOS = ["video", "playlist", "canal", "material", "podcast", "parceiro", "palestra", "documentario", "filme", "serie", "livro", "artigo"];
+      const PILARES = ["alimentacao", "atividade_fisica", "sono", "estresse_saude_mental", "substancias", "relacoes", "tratamento", "obesidade", "habitos"];
+      const txt = (v: unknown, n = 300) => (v == null || String(v).trim() === "" ? null : String(v).trim().slice(0, n));
+      const lista = (v: unknown, ok: string[]) => (Array.isArray(v) ? v.filter((x) => ok.includes(String(x))) : []);
+      if (!txt(c.titulo) || !txt(c.url, 600) || !/^https:\/\//.test(String(c.url))) return json({ erro: "título e link (https) são obrigatórios" }, 400);
+      if (!TIPOS.includes(c.tipo) || !PILARES.includes(c.pilar)) return json({ erro: "tipo ou pilar inválido" }, 400);
+      if (c.formato && !["curto", "medio", "longo"].includes(c.formato)) return json({ erro: "formato inválido" }, 400);
+      if (!txt(c.motivo_curadoria, 400)) return json({ erro: "explique por que este conteúdo ajuda o paciente (motivo da curadoria)" }, 400);
+      const yt = String(c.url).match(/(?:[?&]v=|youtu\.be\/|\/shorts\/|\/embed\/)([\w-]{11})/);
+      const reg = {
+        titulo: txt(c.titulo, 200), fonte: txt(c.fonte, 200) ?? "", tipo: c.tipo, url: txt(c.url, 600), descricao: txt(c.descricao, 400), pilar: c.pilar, parceiro: !!c.parceiro,
+        formato: c.formato || null, duracao_min: c.duracao_min ? Math.max(1, Math.min(3000, Math.round(Number(c.duracao_min)))) : null,
+        fases: lista(c.fases, ["avaliacao", "tratamento", "manutencao", "sem_medicacao"]), estagios: lista(c.estagios, ["pre_contemplacao", "contemplacao", "preparacao", "acao", "manutencao"]),
+        objetivo: ["aprender", "praticar", "inspirar"].includes(c.objetivo) ? c.objetivo : null, idioma: ["pt-BR", "legendado", "en"].includes(c.idioma) ? c.idioma : null,
+        onde_acessar: txt(c.onde_acessar, 200), gratuito: typeof c.gratuito === "boolean" ? c.gratuito : null, video_id: yt ? yt[1] : null,
+        avisos: txt(c.avisos, 400), motivo_curadoria: txt(c.motivo_curadoria, 400), curado_por: prof.id,
+        // qualquer edição volta para rascunho: só o médico/diretor técnico aprova o que o paciente vê
+        status: "rascunho", aprovado_por: null, aprovado_em: null, verificado_em: b.verificado ? new Date().toISOString().slice(0, 10) : null,
+      };
+      const id = txt(c.id, 80) ?? (c.tipo + "-" + String(c.titulo).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) + "-" + crypto.randomUUID().slice(0, 4));
+      const r = await s.from("conteudos_educativos").upsert({ id, ...reg }).select("id").single();
+      if (r.error) return json({ erro: r.error.message }, 400);
+      await s.from("auditoria").insert({ acao: "CONTEUDO_SALVO", tabela: "conteudos_educativos", dados: { id, profissional: prof.id } });
+      return json({ ok: true, id });
     }
     if (acao === "conteudo_status") {
       if (!["aprovado", "arquivado", "rascunho"].includes(b.status)) return json({ erro: "status inválido" }, 400);

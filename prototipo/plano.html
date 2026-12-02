@@ -86,7 +86,13 @@ ul.lista li::before{content:"";position:absolute;left:4px;top:15px;width:10px;he
 .thumb{aspect-ratio:16/9;background:var(--leaf2) center/cover no-repeat;position:relative;display:grid;place-items:center}
 .thumb::after{content:"▶";width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center;font-size:18px}
 .thumb.mat::after{content:"↗"}
-.video div.t{padding:10px 12px}.video b{display:block;line-height:1.25}.video small{color:var(--mut)}
+.video div.t{padding:10px 12px;display:flex;flex-direction:column;gap:4px}.video b{display:block;line-height:1.25}.video small{color:var(--mut)}
+button.thumb{border:0;padding:0;cursor:pointer;width:100%}iframe.thumb{border:0;width:100%;height:auto}iframe.thumb::after{display:none}
+.thumb.mat{text-decoration:none}.thumb.mat::after{display:none}.ico-tipo{font-size:42px}
+.thumb.tipo-livro{background:#fef3c7}.thumb.tipo-filme,.thumb.tipo-serie,.thumb.tipo-documentario{background:#e0e7ff}.thumb.tipo-palestra{background:#fee2e2}
+.chips-c{display:flex;flex-wrap:wrap;gap:4px}.chips-c .chip{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--leaf2);color:var(--ink);border:1px solid var(--line);white-space:nowrap}
+.porque{margin:2px 0 0;font-size:13.5px;color:var(--ink)}.onde{font-size:12px}.abrir{font-weight:700;color:var(--c,#0e7a3e);text-decoration:none;margin-top:2px}
+h3.ocasiao{font-size:14px;margin:14px 0 8px;color:var(--mut);font-weight:700}
 .parc{display:inline-block;font-size:12px;border:1px solid var(--tan);color:var(--tan);border-radius:6px;padding:0 6px;margin-left:6px}
 .alerta{border:2px solid var(--red)}
 .passos .p{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
@@ -116,6 +122,35 @@ const hash = location.hash.slice(1);
 let dados = null, token = /^[a-f0-9]{48}$/.test(hash) ? hash : null;
 
 function ytThumb(url) { const m = String(url).match(/[?&]v=([\w-]{11})/) || String(url).match(/youtu\.be\/([\w-]{11})/); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; }
+
+const TIPO_ROT = { video: "Vídeo", playlist: "Série de vídeos", canal: "Canal", palestra: "Palestra", documentario: "Documentário", filme: "Filme", serie: "Série", livro: "Livro", artigo: "Texto", material: "Material", podcast: "Podcast", parceiro: "Parceiro" };
+const TIPO_ICO = { livro: "📖", filme: "🎬", serie: "📺", documentario: "🎞", podcast: "🎧", artigo: "📄", material: "📄", palestra: "🎤" };
+const OCASIAO = { hoje: "Para hoje, em poucos minutos", semana: "Para quando tiver um tempinho", inspirar: "Para ler, assistir e se inspirar" };
+function ytId(v) { if (v.video_id) return v.video_id; const m = String(v.url).match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{11})/); return m ? m[1] : null; }
+function cardConteudo(v) {
+  const id = ytId(v), dur = v.duracao_min ? (v.duracao_min >= 60 ? `${Math.floor(v.duracao_min / 60)}h${String(v.duracao_min % 60).padStart(2, "0")}` : `${v.duracao_min} min`) : v.formato === "curto" ? "até 10 min" : "";
+  const chips = [TIPO_ROT[v.tipo] || "Conteúdo", dur, v.idioma === "legendado" ? "legendado" : v.idioma === "en" ? "em inglês" : "", v.gratuito ? "grátis" : ""].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join("");
+  const capa = id ? `<button class="thumb" type="button" data-yt="${esc(id)}" aria-label="Assistir aqui: ${esc(v.titulo)}" style="background-image:url('https://i.ytimg.com/vi/${esc(id)}/hqdefault.jpg')"></button>`
+    : `<a class="thumb mat tipo-${esc(v.tipo)}" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir: ${esc(v.titulo)}"><span class="ico-tipo">${TIPO_ICO[v.tipo] || "↗"}</span></a>`;
+  return `<div class="video">${capa}<div class="t">${chips ? `<div class="chips-c">${chips}</div>` : ""}<b>${esc(v.titulo)}</b><small>${esc(v.fonte)}${v.parceiro ? '<span class="parc">parceiro</span>' : ""}</small>
+    ${v.por_que ? `<p class="porque">${esc(v.por_que)}</p>` : v.descricao ? `<p class="porque">${esc(v.descricao)}</p>` : ""}
+    ${v.onde_acessar ? `<small class="onde">Onde: ${esc(v.onde_acessar)}</small>` : ""}
+    ${id ? "" : `<a class="abrir" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">${v.tipo === "livro" ? "Ver o livro" : "Abrir"} ↗</a>`}</div></div>`;
+}
+function cardsConteudo(lista) {
+  const grupos = {}; for (const v of lista) (grupos[v.ocasiao || "semana"] ??= []).push(v);
+  const ordem = ["hoje", "semana", "inspirar"].filter((k) => grupos[k]);
+  if (ordem.length <= 1) return `<div class="videos">${lista.map(cardConteudo).join("")}</div>`;
+  return ordem.map((k) => `<h3 class="ocasiao">${OCASIAO[k]}</h3><div class="videos">${grupos[k].map(cardConteudo).join("")}</div>`).join("");
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-yt]"); if (!b) return;
+  // Modo de privacidade do YouTube (sem cookies até o play); toca dentro do plano
+  const f = document.createElement("iframe");
+  f.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(b.dataset.yt)}?autoplay=1&rel=0&cc_load_policy=1&cc_lang_pref=pt&hl=pt-BR`;
+  f.title = b.getAttribute("aria-label") || "Vídeo"; f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen"; f.allowFullscreen = true; f.className = "thumb";
+  f.referrerPolicy = "strict-origin-when-cross-origin"; b.replaceWith(f);
+});
 
 function roda(secoes, feitos, total) {
   const ids = new Set(secoes.map((s) => s.id)); const n = PILARES.length, cx = 150, cy = 150, R = 104, r = 70;
@@ -147,7 +182,7 @@ function secHTML(s) {
   if (c.itens) corpo += `<ul class="lista">${c.itens.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`;
   if (c.semana) { const hoje = DIAS[new Date().getDay()]; corpo += `<div class="semana">${c.semana.map((d) => `<div class="dia ${d.dia === hoje ? "hoje" : ""}"><b>${esc(d.dia)}${d.dia === hoje ? " · hoje" : ""}</b><div>${d.itens.map(esc).join("<br>")}</div></div>`).join("")}</div>`; }
   if (c.checklist) corpo += `<div class="prog"><i id="progBar" style="width:0"></i></div>` + c.checklist.map((k) => `<label class="check ${dados.marcacoes?.[k.id] ? "on" : ""}"><input type="checkbox" data-k="${esc(k.id)}" ${dados.marcacoes?.[k.id] ? "checked" : ""}><span>${esc(k.texto)}</span></label>`).join("");
-  if (c.conteudos && c.conteudos.length) corpo += `<div class="videos">${c.conteudos.map((v) => { const th = ytThumb(v.url); return `<a class="video" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer"><div class="thumb ${th ? "" : "mat"}" ${th ? `style="background-image:url('${esc(th)}')"` : ""}></div><div class="t"><b>${esc(v.titulo)}</b><small>${esc(v.fonte)}${v.parceiro ? '<span class="parc">parceiro</span>' : ""}</small></div></a>`; }).join("")}</div>`;
+  if (c.conteudos && c.conteudos.length) corpo += cardsConteudo(c.conteudos);
   const larga = ["semana", "aprender", "tratamento", "compromissos"].includes(s.id) ? " larga" : "";
   return `<section class="sec${larga}${s.id === "alerta" ? " alerta" : ""}" id="s-${esc(s.id)}" style="--c:${esc(cor)}"><h2><span class="ico">${esc(s.icone || "•")}</span>${esc(s.titulo)}</h2>${corpo}</section>`;
 }
