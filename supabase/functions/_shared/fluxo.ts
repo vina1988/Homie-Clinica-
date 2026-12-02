@@ -32,6 +32,9 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
   // Nova avaliação substitui a anterior ainda aberta: a fila mostra uma revisão por paciente.
   await s.from("tarefas").update({ status: "cancelada", concluida_em: new Date().toISOString(), resolucao: { motivo: "substituida por nova avaliacao", avaliacao_id: av.id } })
     .eq("paciente_id", pacienteId).in("status", ["aberta", "em_andamento"]).like("descricao", "Avaliação inicial:%");
+  // Alerta de ideação aberto no meio do questionário vira parte desta tarefa (uma urgência por paciente na fila)
+  if (r.rota === "urgencia") await s.from("tarefas").update({ status: "cancelada", concluida_em: new Date().toISOString(), resolucao: { motivo: "consolidada na avaliação inicial", avaliacao_id: av.id } })
+    .eq("paciente_id", pacienteId).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).like("descricao", "PHQ-9 item 9%");
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
     descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}${r.desvios.length ? `. Desvios do padrão ouro: ${r.desvios.map((d) => d.codigo).join(", ")}` : ""}${r.salvaguardas_bloqueantes.length ? `. Antes da receita: ${r.salvaguardas_bloqueantes.join(", ")}` : ""}`,
@@ -47,6 +50,6 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     ? "Obrigado! Pelas suas respostas, o próximo passo é uma consulta por vídeo com um médico da equipe. Vamos te enviar opções de horário por aqui em até 24 horas."
     : r.rota === "urgencia"
     ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
-    : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui, em geral em até 24 horas.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui." : ""}`;
+    : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui em até 48 horas, em geral antes.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 12 meses, pode mandar foto ou PDF aqui." : ""}`;
   return { resultado: r, avaliacaoId: av.id as string, msg };
 }

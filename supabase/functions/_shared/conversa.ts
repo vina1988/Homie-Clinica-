@@ -45,8 +45,12 @@ const PRAZO_ANALISE_H = 48;
 /** Pergunta atual do questionário, localizada pelo id (posição só como reserva de contextos antigos da mesma versão). */
 function itemAtual(ctx: Ctx) {
   const q = ctx.qid ? QUESTIONARIOS[ctx.qid] : null; if (!q) return null;
-  if (ctx.item_id) return q.itens.find((i) => i.id === ctx.item_id) ?? null;
-  return q.versao >= 4 && ctx.qid === "triagem_inicial" ? null : q.itens[ctx.idx ?? -1] ?? null;
+  const achado = ctx.item_id ? q.itens.find((i) => i.id === ctx.item_id) : null;
+  if (achado) return achado;
+  // contexto antigo (posição de outra versão) ou item que deixou de existir: a próxima pergunta ainda não respondida
+  if (!ctx.item_id && !(q.versao >= 4 && ctx.qid === "triagem_inicial") && q.itens[ctx.idx ?? -1]) return q.itens[ctx.idx!];
+  const p = proximoItem(q, -1, ctx.respostas ?? {});
+  return p >= 0 ? q.itens[p] : null;
 }
 
 /**
@@ -213,7 +217,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (inicio) {
       const l = pend();
       if (!l.length) { await setEstado("acompanhamento", {}); return enviar(() => wa.texto(waId, "Seus dados para a receita já estão completos. Obrigado!"), "dados completos"); }
-      return perguntar(l[0], "Vamos lá! Seus dados ficam protegidos e são usados só para emitir sua receita.\n\n");
+      return perguntar(l[0], modo === "cadastro"
+        ? "Vamos lá! Seus dados ficam protegidos e são usados no seu cadastro de paciente, como em qualquer clínica.\n\n"
+        : "Vamos lá! Seus dados ficam protegidos e são usados só para emitir a receita que o médico indicou.\n\n");
     }
     const campo = String(ctx.campo ?? ""); const v = idInterativo === "dados:parar" ? "depois" : textoLivre.trim();
     if (idInterativo === "dados:repetir") return perguntar(campo);
@@ -378,7 +384,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await setEstado("consent_canal", ctx.respostas ? ctx : { respostas: {} });
     return enviar(() => wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), "consentimento (repetido)");
   }
-  if (idInterativo === "q:pausar" && conv.estado === "questionario") {
+  if (conv.estado === "questionario" && (idInterativo === "q:pausar" || /^(pausar|pausa|depois|continuo depois|termino depois|mais tarde|agora n[aã]o( posso)?|parar( agora)?|sair)\.?$/i.test(textoLivre.trim()))) {
     await setEstado("questionario_pausado", ctx);
     const t = "Combinado! Suas respostas ficaram salvas. Quando quiser continuar, toque no botão ou escreva *continuar*.";
     return enviar(() => wa.botoes(waId, t, [{ id: "q:continuar", titulo: "Continuar agora" }]), "questionário pausado");
@@ -392,11 +398,17 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return enviar(() => wa.perguntar(waId, item, ""), item.texto);
   }
 
+  // Questionário pausado: se a pessoa digitar uma resposta válida para a pergunta pendente, retoma sem cerimônia
+  if (conv.estado === "questionario_pausado" && ctx.qid && textoLivre && !/^(menu|in[ií]cio|ajuda|op[cç][oõ]es|equipe|humano|atendente|status|andamento)$/i.test(textoLivre.trim())) {
+    const pend = itemAtual(ctx);
+    if (pend && interpretar(pend, textoLivre) !== undefined) { await setEstado("questionario", { ...ctx, item_id: pend.id, idx: QUESTIONARIOS[ctx.qid].itens.indexOf(pend) }); conv.estado = "questionario"; ctx.item_id = pend.id; }
+  }
   // 3) Menu do app: disponível depois que a jornada começou (fora de questionário e de consentimento)
   const emFluxoFechado = ["questionario", "consent_canal"].includes(conv.estado);
   if (idInterativo === "menu" || /^(menu|in[ií]cio|ajuda|op[cç][oõ]es)$/i.test(textoLivre.trim())) {
     if (!emFluxoFechado || /^menu$/i.test(textoLivre.trim()) || idInterativo === "menu") {
-      if (conv.estado === "questionario") await setEstado("acompanhamento", {}); // pausa o questionário; retoma pelo menu
+      // pausa o questionário sem perder o ponto: "continuar", "Começar avaliação" ou uma resposta válida retomam
+      if (conv.estado === "questionario") await setEstado("questionario_pausado", ctx);
       return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", menuDaFase(pac.etapa)), "menu");
     }
   }
@@ -695,6 +707,12 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
     const respostas = { ...(ctx.respostas ?? {}) };
     registrarResposta(item, respostas, valor);
+    if (item.campo === "phq9.8" && typeof valor === "number" && valor >= 1) {
+      const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
+      if (!ja) await criarTarefa({ tipo: "urgencia", prioridade: "urgente", sla_ate: horasDepois(1), descricao: `PHQ-9 item 9 = ${valor} na avaliação inicial (pensamentos de se ferir): contato humano imediato.` });
+      const apoio = "Obrigado por contar isso. Você não está sozinho(a): alguém da equipe vai falar com você ainda hoje. Se sentir que pode se machucar agora, ligue 188 (CVV, 24 horas, gratuito) ou 192 (SAMU), ou vá a um pronto-socorro.";
+      await enviar(() => wa.texto(waId, apoio), apoio);
+    }
     await s.from("respostas_questionario").update({ respostas }).eq("id", ctx.resposta_id);
     const prox = proximoItem(q, ctx.idx!, respostas);
     if (prox >= 0) {
@@ -715,6 +733,11 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const exames = respostas.exames_recentes as string | undefined;
       const { data: pAtual } = await s.from("pacientes").select("*").eq("id", pac.id).single();
       const faltaCad = !pAtual?.cidade || faltantes(pAtual).some((f) => ["nome", "data_nascimento"].includes(f.campo));
+      // Urgência (ex.: ideação) e bloqueio absoluto: a mensagem sai já, sem pedir cadastro nem exames antes
+      if (["urgencia", "bloqueado", "nao_elegivel"].includes(reg.resultado.rota)) {
+        await setEstado("aguardando_medico", {});
+        return enviar(() => wa.texto(waId, reg.msg), reg.msg);
+      }
       if (faltaCad) {
         const t = "Obrigado! Para concluir, preciso de 3 dados de cadastro.";
         await enviar(() => wa.texto(waId, t), t);

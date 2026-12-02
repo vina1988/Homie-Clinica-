@@ -111,3 +111,20 @@ test("complemento junta comorbidades sem apagar as da triagem", () => {
   assert.deepEqual((resp.comorbidades as string[]).sort(), ["dm2", "drge", "has"]);
   setCampo(resp, "x", 1);
 });
+
+import { itensFaltantes } from "../supabase/functions/_shared/questionarios.ts";
+import { mapearSite } from "../supabase/functions/_shared/mapa-site.ts";
+test("site que já mandou remédios psiquiátricos ainda recebe a pergunta de estabilidade; diabetes 2 recebe retinopatia", () => {
+  const r = { idade: 40, sexo: "M", peso_kg: 100, altura_cm: 175, ca_medular_tireoide_ou_nem2: false, hipersensibilidade_glp1: false,
+    comorbidades: ["dm2"], dm1: false, pancreatite_previa: false, colelitiase_sintomatica: false, gastroparesia: false, hepatopatia_grave: false, drc_avancada: false, bariatrica_ha_meses: 0,
+    usa_insulina_ou_sulfonilureia: false, usa_med_janela_estreita: false, meds_ganho_peso: ["antidepressivo"] };
+  const faltam = itensFaltantes(TRIAGEM_INICIAL, r).map((i) => i.id);
+  assert.ok(faltam.includes("psiq") && faltam.includes("retino"), faltam.join(","));
+  assert.ok(!faltam.includes("doencas") && !faltam.includes("usa_remedios"), faltam.join(","));
+});
+test("site com o mínimo (Bolt): pede o que falta sem repetir peso e altura", () => {
+  const { respostas } = mapearSite({ idade: "42", sexo: "Feminino", peso: "98,5", altura: "1,65", comorbidades: "has" });
+  const faltam = itensFaltantes(TRIAGEM_INICIAL, respostas).map((i) => i.id);
+  assert.ok(!faltam.includes("peso") && !faltam.includes("altura") && !faltam.includes("idade"));
+  assert.ok(faltam.includes("doencas") && faltam.includes("gestacao") && faltam.includes("cmt"));
+});

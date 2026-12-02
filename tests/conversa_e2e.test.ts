@@ -1,0 +1,85 @@
+// Ponta a ponta do WhatsApp com o código de produção: banco em memória (simulador do PostgREST) e WhatsApp simulado.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { instalar, tabelas } from "./simulador/banco.ts";
+Deno.env.set("TRIAGEM_WHATSAPP", "true");
+Deno.env.set("DIRETOR_TECNICO_APRESENTACAO", "Diretor técnico: Dr. Teste, CRM-SP 000");
+Deno.env.set("LINK_TERMOS", "https://exemplo.test/termos");
+instalar();
+const wa = await import("../supabase/functions/_shared/whatsapp.ts");
+const { processar } = await import("../supabase/functions/_shared/conversa.ts");
+const { QUESTIONARIOS } = await import("../supabase/functions/_shared/questionarios.ts");
+
+let n = 0;
+async function manda(de: string, x: Record<string, unknown>) { wa.caixaSaida.length = 0; await processar({ from: de, id: `e2e${++n}`, timestamp: "0", ...x }, { profile: { name: "Teste" } }); return [...wa.caixaSaida] as any[]; }
+const txt = (de: string, b: string) => manda(de, { type: "text", text: { body: b } });
+const toque = (de: string, id: string, lista = false) => manda(de, { type: "interactive", interactive: lista ? { type: "list_reply", list_reply: { id, title: id } } : { type: "button_reply", button_reply: { id, title: id } } });
+const conv = (de: string) => tabelas.conversas.find((c) => c.paciente_id === tabelas.pacientes.find((p) => p.wa_id === de)?.id)!;
+const corpo = (o: any) => o.text?.body ?? o.interactive?.body?.text ?? "";
+function validar(out: any[], onde: string) {
+  assert.ok(out.length > 0, `${onde}: sem resposta`);
+  for (const o of out) {
+    assert.doesNotMatch(corpo(o), /undefined|\[configurar|NaN|\[object/, `${onde}: texto com defeito`);
+    for (const b of o.interactive?.action?.buttons ?? []) assert.ok(b.reply.title.length <= 20, `${onde}: botão longo ${b.reply.title}`);
+    for (const r of o.interactive?.action?.sections?.flatMap((s: any) => s.rows) ?? []) assert.ok(r.title.length <= 24, `${onde}: linha longa ${r.title}`);
+  }
+}
+async function responder(de: string, por: Record<string, unknown>, ate?: string) {
+  let guarda = 0;
+  while (conv(de).estado === "questionario" && guarda++ < 80) {
+    const c = conv(de).contexto as any, it = QUESTIONARIOS[c.qid].itens.find((i: any) => i.id === c.item_id)!;
+    if (it.id === ate) break;
+    const v = it.id in por ? por[it.id] : it.tipo === "sim_nao" ? false : it.tipo === "multipla" ? [] : it.tipo === "texto" ? "não sei" : it.tipo === "numero" ? (it.opcional ? "não sei" : 0) : it.opcoes![0].valor;
+    let out;
+    if (it.tipo === "numero" || it.tipo === "texto") out = await txt(de, String(v));
+    else if (it.tipo === "multipla") out = await txt(de, (v as unknown[]).map((x) => it.opcoes!.find((o: any) => o.valor === x)!.id).join(", ") || "0");
+    else { const op = it.opcoes!.find((o: any) => o.valor === v)!; const botao = it.opcoes!.length <= 3 && it.opcoes!.every((o: any) => o.titulo.length <= 20); out = await toque(de, `q:${it.id}:${op.id}`, !botao); }
+    validar(out, it.id);
+  }
+  return guarda;
+}
+
+test("paciente típica: consentimento, 21 perguntas, avaliação registrada e tarefa na fila", async () => {
+  const de = "5500099000001";
+  validar(await txt(de, "Oi"), "oi"); validar(await toque(de, "canal:s"), "consentimento");
+  const n = await responder(de, { idade: 30, sexo: "F", peso: 85, altura: 162, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
+  assert.ok(n <= 22, `${n} perguntas`);
+  const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
+  assert.equal(pac.etapa, "aguardando_medico");
+  assert.ok(tabelas.avaliacoes.some((a) => a.paciente_id === pac.id && a.rota === "revisao_assincrona"));
+  assert.ok(tabelas.tarefas.some((t) => t.paciente_id === pac.id && t.status === "aberta" && String(t.descricao).startsWith("Avaliação inicial")));
+});
+
+test("ideação (PHQ-9 item 9): acolhimento com CVV na hora e mensagem de urgência sem pedir cadastro", async () => {
+  const de = "5500099000002";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  const por = { idade: 35, sexo: "F", peso: 95, altura: 165, gestacao: "nenhuma", glp_uso: "nao", phq9_1: 2, phq9_2: 2, phq9_9: 2 };
+  await responder(de, por, "phq9_9");
+  const out = await toque(de, "q:phq9_9:2", true);
+  const apoio = out.some((o) => /188/.test(corpo(o)));
+  await responder(de, por);
+  assert.ok(apoio, "sem acolhimento imediato após o item 9");
+  assert.equal(conv(de).estado, "aguardando_medico");
+  const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
+  assert.equal(tabelas.tarefas.filter((t) => t.paciente_id === pac.id && t.tipo === "urgencia" && t.status === "aberta").length, 1, "uma urgência aberta por paciente");
+});
+
+test("menu no meio da avaliação pausa; resposta válida retoma; 'pausar' e 'continuar' funcionam", async () => {
+  const de = "5500099000003";
+  await txt(de, "Oi"); await toque(de, "canal:s"); await txt(de, "38"); await toque(de, "q:sexo:M");
+  await txt(de, "menu");
+  assert.equal(conv(de).estado, "questionario_pausado");
+  const r = await txt(de, "92");
+  assert.equal(conv(de).estado, "questionario"); assert.match(corpo(r.at(-1)), /altura/);
+  await txt(de, "pausar"); assert.equal(conv(de).estado, "questionario_pausado");
+  const c = await txt(de, "continuar"); assert.match(corpo(c.at(-1)), /altura/);
+});
+
+test("gestante: mensagem final sem cadastro e sem falar em receita", async () => {
+  const de = "5500099000004";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  await responder(de, { idade: 29, sexo: "F", peso: 90, altura: 160, gestacao: "gravida", glp_uso: "nao" });
+  assert.equal(conv(de).estado, "aguardando_medico");
+  const ultima = (tabelas.mensagens ?? []).filter((m) => m.conversa_id === conv(de).id && m.direcao === "saida").at(-1);
+  assert.doesNotMatch(String(ultima?.conteudo ?? ""), /receita/i);
+});

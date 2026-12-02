@@ -247,7 +247,7 @@ export const TRIAGEM_INICIAL: Questionario = {
       { id: "1", titulo: "Tipo 1", valor: "1" }, { id: "2", titulo: "Tipo 2", valor: "2" }, { id: "ns", titulo: "Não sei", valor: "nao_sei" },
     ], condicao: [{ campo: "doencas_v4", op: "in", valor: "dm" }], bloco: "B2",
       deriva: (v, r) => { r.dm1 = v === "1"; const c = ((r.comorbidades as string[]) ?? []).filter((x) => x !== "dm2"); r.comorbidades = v === "1" ? c : [...c, "dm2"]; } },
-    { id: "retino", campo: "retinopatia_diabetica", texto: "Algum médico já disse que o diabetes afetou o fundo do seu olho (retinopatia)?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "doencas_v4", op: "in", valor: "dm" }], bloco: "B2" },
+    { id: "retino", campo: "retinopatia_diabetica", texto: "Algum médico já disse que o diabetes afetou o fundo do seu olho (retinopatia)?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "comorbidades", op: "in", valor: "dm2" }], bloco: "B2" },
     { id: "bari", campo: "bariatrica_ha_meses", texto: "Há quanto tempo você fez a cirurgia bariátrica?", tipo: "escolha", opcoes: [
       { id: "lt12", titulo: "Menos de 1 ano", valor: 6 }, { id: "12a24", titulo: "De 1 a 2 anos", valor: 18 }, { id: "gt24", titulo: "Mais de 2 anos", valor: 36 },
     ], condicao: [{ campo: "doencas_v4", op: "in", valor: "bariatrica" }], bloco: "B2" },
@@ -272,7 +272,7 @@ export const TRIAGEM_INICIAL: Questionario = {
         if (!tem(v, "antidepressivo") && !tem(v, "antipsicotico_estabilizador") && r.psiquiatrico_instavel === undefined) r.psiquiatrico_instavel = false;
       } },
     { id: "assist_dm", campo: "tem_medico_assistente_diabetes", texto: "Algum médico acompanha o seu diabetes hoje?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "usa_insulina_ou_sulfonilureia", op: "eq", valor: true }], bloco: "B2" },
-    { id: "psiq", campo: "psiquiatrico_instavel", texto: "Nos últimos 6 meses, você foi internado(a) ou mudou de remédio psiquiátrico?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "remedios_v4", op: "algumde", valor: ["antidepressivo", "antipsicotico_estabilizador"] }], bloco: "B3" },
+    { id: "psiq", campo: "psiquiatrico_instavel", texto: "Nos últimos 6 meses, você foi internado(a) ou mudou de remédio psiquiátrico?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "meds_ganho_peso", op: "algumde", valor: ["antidepressivo", "antipsicotico_estabilizador"] }], bloco: "B3" },
 
     // 6. Tratamento atual para o peso
     { id: "glp_uso", campo: "glp1.uso", texto: "Você usa hoje, ou usou nos últimos 3 meses, alguma caneta ou comprimido para emagrecer (como Wegovy, Ozempic, Mounjaro, Saxenda, Rybelsus ou manipulado)?", tipo: "escolha", opcoes: [
