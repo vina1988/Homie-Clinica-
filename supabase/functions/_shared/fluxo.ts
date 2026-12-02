@@ -50,6 +50,6 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     ? "Obrigado! Pelas suas respostas, o próximo passo é uma consulta por vídeo com um médico da equipe. Vamos te enviar opções de horário por aqui em até 24 horas."
     : r.rota === "urgencia"
     ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
-    : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui em até 48 horas, em geral antes.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 6 meses, pode mandar foto ou PDF aqui." : ""}`;
+    : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui em até 48 horas.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 6 meses, pode mandar foto ou PDF aqui." : ""}`;
   return { resultado: r, avaliacaoId: av.id as string, msg };
 }

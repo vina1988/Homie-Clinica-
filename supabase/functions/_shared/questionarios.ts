@@ -48,14 +48,14 @@ const AUDQ3: Opcao[] = [
 ];
 const phqTxt = [
   "Pouco interesse ou pouco prazer em fazer as coisas",
-  "Se sentir para baixo, deprimido(a) ou sem perspectiva",
+  "Se sentiu para baixo, deprimido(a) ou sem perspectiva",
   "Dificuldade para pegar no sono, permanecer dormindo ou dormir mais do que de costume",
-  "Se sentir cansado(a) ou com pouca energia",
+  "Se sentiu cansado(a) ou com pouca energia",
   "Falta de apetite ou comendo demais",
-  "Se sentir mal consigo mesmo(a), ou achar que é um fracasso",
+  "Se sentiu mal consigo mesmo(a), ou achou que é um fracasso",
   "Dificuldade para se concentrar nas coisas",
   "Lentidão para se movimentar ou falar, ou agitação acima do normal",
-  "Pensar em se ferir de alguma maneira ou que seria melhor estar morto(a)",
+  "Pensou em se ferir de alguma maneira ou que seria melhor estar morto(a)",
 ];
 const sarcTxt = [
   "Quanta dificuldade você tem para levantar e carregar 5 kg?",

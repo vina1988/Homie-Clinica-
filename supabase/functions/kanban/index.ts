@@ -159,7 +159,9 @@ Deno.serve(async (req) => {
     }
 
     if (b.acao === "tarefas") {
-      let q = s.from("v_tarefas").select("*").limit(1000);
+      // abertas sempre; concluídas e canceladas só dos últimos 7 dias (o volume cresce e o limite não pode cortar as abertas)
+      const desde = new Date(Date.now() - 7 * 86400000).toISOString();
+      let q = s.from("v_tarefas").select("*").or(`status.in.(aberta,em_andamento),concluida_em.gte.${desde},created_at.gte.${desde}`).order("created_at", { ascending: false }).limit(2000);
       if (!b.incluir_teste) q = q.eq("teste", false);
       if (b.canal) q = q.eq("canal", b.canal);
       const { data, error } = await q;
