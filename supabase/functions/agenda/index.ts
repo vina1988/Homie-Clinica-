@@ -21,6 +21,7 @@
  *  falta { id }                            paciente não compareceu → tarefa para oferecer novo horário
  *  config / config_salvar                  regras gerais (antecedência, janela, lembretes)
  */
+import { normalizarCid } from "../_shared/cid10.ts";
 import { db, json, cors, binario } from "../_shared/db.ts";
 import { tarefaUnica } from "../_shared/tarefas.ts";
 import { exigir, pode, eMedico } from "../_shared/acesso.ts";
@@ -198,7 +199,13 @@ Deno.serve(async (req) => {
       if (!ag.atendimento_id) return json({ erro: "Entre na consulta para abrir o registro." }, 409);
       const upd: Record<string, unknown> = {};
       for (const k of CAMPOS) if (b[k] !== undefined) upd[k] = b[k] === "" ? null : b[k];
-      if (typeof upd.cid10 === "string") upd.cid10 = String(upd.cid10).split(/[,;\s]+/).map((x) => x.trim().toUpperCase()).filter(Boolean);
+      if (typeof upd.cid10 === "string") upd.cid10 = String(upd.cid10).split(/[;\s]+|,(?!\d)/).map((x) => x.trim()).filter(Boolean);
+      if (Array.isArray(upd.cid10)) {
+        const ok = (upd.cid10 as string[]).map((x) => ({ x, c: normalizarCid(x) }));
+        const ruins = ok.filter((y) => !y.c).map((y) => y.x);
+        if (ruins.length) return json({ erro: `CID-10 inexistente na tabela oficial: ${ruins.join(", ")}` }, 400);
+        upd.cid10 = [...new Set(ok.map((y) => y.c))];
+      }
       const { error } = await s.from("atendimentos").update(upd).eq("id", ag.atendimento_id);
       return error ? json({ erro: error.message.includes("assinado") ? "Registro já assinado: use um adendo." : error.message }, 400) : json({ ok: true, salvo_em: agora.toISOString() });
     }

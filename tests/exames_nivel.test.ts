@@ -26,3 +26,14 @@ test("resultado em texto depende da marcação do laudo", () => {
   assert.equal(classificarExame(null, null, null, null, null).nivel, "sem_referencia");
   assert.equal(classificarExame(null, null, null, null, "*").nivel, "alterado");
 });
+
+test("CID-10 oficial: normaliza formatos, rejeita código inexistente e busca sem acento", async () => {
+  const { normalizarCid, buscarCid } = await import("../supabase/functions/_shared/cid10.ts");
+  assert.equal(normalizarCid("e660"), "E66.0");
+  assert.equal(normalizarCid("E66,9"), "E66.9");
+  assert.equal(normalizarCid("E03"), "E03");
+  assert.equal(normalizarCid("J45.7"), null);
+  assert.equal(normalizarCid("Puran T4"), null);
+  assert.ok(buscarCid("hipotireoidismo").some((c) => c.codigo.startsWith("E03")));
+  assert.equal(buscarCid("E66")[0].codigo, "E66");
+});

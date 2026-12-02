@@ -27,6 +27,7 @@
  *  salvaguarda_marcar { avaliacao_id, salvaguarda, observacao? }  → médico confirma salvaguarda (justificativa: mín. 40 caracteres)
  *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
  */
+import { buscarCid, normalizarCid, acharCid, FONTE_CID } from "../_shared/cid10.ts";
 import { duplicadoRecente } from "../_shared/experiencia.ts";
 import { db, json, cors, binario } from "../_shared/db.ts";
 import { exigir, eMedico } from "../_shared/acesso.ts";
@@ -114,9 +115,17 @@ Deno.serve(async (req) => {
       await audit("ARQUIVO_ABERTO", arq.paciente_id, { arquivo: arq.id, tipo: arq.tipo });
       return binario(await blob.arrayBuffer(), arq.mime);
     }
+    if (b.acao === "cid_buscar") return json({ itens: buscarCid(String(b.q ?? ""), 20), fonte: FONTE_CID });
     if (b.acao === "historico_salvar") {
+      // CID-10 validado na base oficial (DATASUS 2008) e gravado no formato oficial; sem descrição, usa a da CID
+      let codigo: string | null = null;
+      if (b.codigo && String(b.codigo).trim()) {
+        codigo = normalizarCid(String(b.codigo));
+        if (!codigo) return json({ erro: `CID-10 "${b.codigo}" não existe na tabela oficial. Busque pelo nome da condição.` }, 400);
+      }
+      if (!b.descricao && codigo) b.descricao = acharCid(codigo)!.descricao;
       if (!b.descricao || !b.tipo) return json({ erro: "tipo e descrição são obrigatórios" }, 400);
-      const reg = { paciente_id: b.paciente_id, tipo: b.tipo, descricao: b.descricao, codigo: b.codigo || null, status: b.status ?? "ativo", fonte: "medico", registrado_por: prof.id, atualizado_em: new Date().toISOString() };
+      const reg = { paciente_id: b.paciente_id, tipo: b.tipo, descricao: b.descricao, codigo, status: b.status ?? "ativo", fonte: "medico", registrado_por: prof.id, atualizado_em: new Date().toISOString() };
       const r = b.id ? await s.from("historico").update(reg).eq("id", b.id).select().single() : await s.from("historico").insert(reg).select().single();
       if (r.error) return json({ erro: r.error.message }, 400);
       await audit("HISTORICO_SALVO", b.paciente_id, { id: r.data.id, status: reg.status });

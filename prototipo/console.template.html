@@ -167,6 +167,8 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
 .trava{margin-top:8px;padding:10px 12px;border:1px solid #fecdca;background:#fffbfa;border-radius:10px;font-size:13.5px;display:flex;flex-direction:column;gap:3px}
 .prontidao{margin-bottom:12px;border-left:4px solid #f79009}.prontidao.ok{border-left-color:#12b76a}.prontidao summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pr-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f2f4f7}.pr-item:first-of-type{border-top:0}
+.cid-sug{position:absolute;z-index:30;background:#fff;border:1px solid var(--line,#e4e7ec);border-radius:8px;box-shadow:0 6px 18px #0002;max-height:260px;overflow:auto;min-width:320px;max-width:560px}
+.cid-sug button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 10px;cursor:pointer;font-size:13px}.cid-sug button:hover{background:#f2f4f7}
 </style>
 </head>
 <body>
@@ -1116,7 +1118,7 @@ async function abrirConsulta(id) {
       <label>Dados informados pelo paciente</label><div class="linha"><input data-di="peso" placeholder="Peso (kg)" value="${esc(di.peso || "")}" ${assinado ? "disabled" : ""}><input data-di="cintura" placeholder="Cintura (cm)" value="${esc(di.cintura || "")}" ${assinado ? "disabled" : ""}><input data-di="pa" placeholder="PA (se aferida)" value="${esc(di.pa || "")}" ${assinado ? "disabled" : ""}></div>
       ${campo("exame_fisico", "Exame físico possível por vídeo / observações")}
       ${campo("hipoteses", "Hipóteses diagnósticas")}
-      <label>CID-10 (separe por vírgula)</label><input data-cs="cid10" style="width:100%" value="${esc((at.cid10 || []).join(", "))}" placeholder="ex.: E66.0" ${assinado ? "disabled" : ""}>
+      <label>CID-10 <span class="muted" style="font-weight:400">(digite código ou nome; vários separados por vírgula)</span></label><div style="position:relative"><input data-cs="cid10" id="atCid" style="width:100%" value="${esc((at.cid10 || []).join(", "))}" placeholder="ex.: obesidade, E66.0" ${assinado ? "disabled" : ""}></div>
       ${campo("conduta", "Conduta (obrigatória para assinar)", "Ex.: manter tirzepatida 5 mg; reforçar proteína; retorno em 4 semanas")}
       ${campo("orientacoes", "Orientações ao paciente")}
       <label>Próximo retorno</label><input type="date" data-cs="proximo_retorno" value="${esc(at.proximo_retorno || "")}" ${assinado ? "disabled" : ""}>
@@ -1125,8 +1127,10 @@ async function abrirConsulta(id) {
     </div></div>`;
   if (assinado) { const bp = $("#csPdf"); if (bp) bp.onclick = async () => { abrirBlob(apiBin({ acao: "pdf", id }, URL_AG)); }; return; }
   let pend = null;
-  const coletar = () => { const b = { acao: "registro_salvar", id }; $$("[data-cs]").forEach((x) => (b[x.dataset.cs] = x.value)); b.dados_informados = {}; $$("[data-di]").forEach((x) => { if (x.value) b.dados_informados[x.dataset.di] = x.value; }); return b; };
+  const coletar = () => { const b = { acao: "registro_salvar", id }; $$("[data-cs]").forEach((x) => (b[x.dataset.cs] = x.value));
+    if (typeof b.cid10 === "string") b.cid10 = b.cid10.split(",").map((x) => x.trim()).filter((x) => /^[A-Za-z]\d{2}([.,]?\d)?$/.test(x)).join(", "); b.dados_informados = {}; $$("[data-di]").forEach((x) => { if (x.value) b.dados_informados[x.dataset.di] = x.value; }); return b; };
   const salvar = async () => { try { await api(coletar(), URL_AG); $("#csMsg").textContent = "Salvo " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }); } catch (e) { $("#csMsg").textContent = e.message; } };
+  cidPicker($("#atCid"), { multi: true });
   $$("[data-cs],[data-di]").forEach((x) => (x.oninput = () => { clearTimeout(pend); $("#csMsg").textContent = "editando…"; pend = setTimeout(salvar, 1500); }));
   $("#csFinal").onclick = async () => {
     clearTimeout(pend); await salvar();
@@ -1842,6 +1846,23 @@ function verDoc(html) {
     o.onclick = (e) => { if (e.target === o || e.target.dataset.fechar !== undefined) o.remove(); }; }
   o.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:760px;width:100%;max-height:85vh;overflow:auto;padding:18px 22px;position:relative"><button class="btn sec sm" data-fechar style="position:sticky;top:0;float:right">Fechar</button>${html}</div>`;
 }
+// Busca na CID-10 oficial (DATASUS 2008): sugere enquanto digita código ou nome; multi = vários códigos separados por vírgula
+function cidPicker(inp, { multi = false, aoEscolher } = {}) {
+  if (!inp || inp.dataset.cid) return; inp.dataset.cid = "1"; inp.autocomplete = "off";
+  const box = document.createElement("div"); box.className = "cid-sug"; box.hidden = true; inp.insertAdjacentElement("afterend", box);
+  let tmr = null, itens = [];
+  const termo = () => multi ? inp.value.split(",").pop().trim() : inp.value.trim();
+  inp.addEventListener("input", () => { clearTimeout(tmr); tmr = setTimeout(async () => {
+    const q = termo(); if (q.length < 2) { box.hidden = true; return; }
+    try { itens = (await api({ acao: "cid_buscar", q }, URL_P)).itens || []; } catch { itens = []; }
+    box.innerHTML = itens.length ? itens.map((c, i) => `<button type="button" data-i="${i}"><b>${esc(c.codigo)}</b> ${esc(c.descricao)}${c.tipo === 1 ? ' <span class="muted">(categoria)</span>' : ""}</button>`).join("") : '<div class="muted" style="padding:6px 8px">Nada encontrado na CID-10.</div>';
+    box.hidden = false;
+  }, 220); });
+  box.addEventListener("mousedown", (e) => { const b = e.target.closest("[data-i]"); if (!b) return; e.preventDefault(); const c = itens[Number(b.dataset.i)];
+    if (multi) { const partes = inp.value.split(",").map((x) => x.trim()).filter(Boolean); partes.pop(); partes.push(c.codigo); inp.value = partes.join(", ") + ", "; } else inp.value = c.codigo;
+    box.hidden = true; aoEscolher?.(c); inp.focus(); });
+  inp.addEventListener("blur", () => setTimeout(() => (box.hidden = true), 150));
+}
 const REF_NOME = {
   "Bula": "Bula Anvisa", "Política Homie": "Protocolo Homie", "Lei 14.510/2022": "Lei da telessaúde (14.510/2022)", "Res. CFM 2.314/2022": "Res. CFM 2.314/2022 (telemedicina)",
   "B1": "Protocolo Homie · diagnóstico e estadiamento", "B2": "Protocolo Homie · elegibilidade e exclusões", "B3": "Protocolo Homie · avaliação antes do tratamento",
@@ -2048,7 +2069,7 @@ async function renderProntuario(alvo, c) {
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Histórico de saúde</h2><span class="muted">${hist.filter((h) => h.fonte === "triagem").length} itens vieram da triagem</span></div>
       ${Object.entries(TIPOS_HIST).map(([t, rot]) => { const l = hist.filter((h) => h.tipo === t); return `<div class="hist-grupo"><h4>${rot}</h4>${l.map((h) => `<div class="hist-item ${h.status} ${t}"><span>${esc(h.descricao)}</span>${h.codigo ? `<span class="cod">${esc(h.codigo)}</span>` : ""}<span class="tag">${esc(h.fonte)}</span>${h.status !== "ativo" ? `<span class="tag">${esc(h.status)}</span>` : ""}
         <span class="acoes">${h.status === "ativo" ? `<button class="btn sec sm" data-hst="${h.id}" data-st="resolvido">Resolvido</button><button class="btn sec sm" data-hst="${h.id}" data-st="refutado" title="Informação incorreta">Refutar</button>` : `<button class="btn sec sm" data-hst="${h.id}" data-st="ativo">Reativar</button>`}</span></div>`).join("") || '<div class="muted" style="font-size:12px">Nada registrado.</div>'}</div>`; }).join("")}
-      <h3>Adicionar</h3><div class="row2"><select id="hTipo">${Object.entries(TIPOS_HIST).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><input id="hCod" placeholder="CID-10 (opcional)"></div>
+      <h3>Adicionar</h3><div class="row2"><select id="hTipo">${Object.entries(TIPOS_HIST).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select><span style="position:relative"><input id="hCod" placeholder="CID-10: digite código ou nome" style="width:100%"></span></div>
       <input id="hDesc" style="width:100%;margin-top:6px" placeholder="Descrição (ex.: Hipotireoidismo; Levotiroxina 50 mcg/dia)"><button class="btn w" id="hAdd">Adicionar ao histórico</button><div id="hRes" class="erro"></div>
     </div>
     <div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Exames</h2><span style="display:flex;gap:6px">${j.ia_ativa && conf.length ? '<button class="btn sec sm" id="exIA">Interpretar com IA</button>' : ""}<button class="btn sm" id="exUp">Enviar laudo (foto/PDF)</button></span></div>
@@ -2081,6 +2102,10 @@ async function renderProntuario(alvo, c) {
     </div>`;
   const recarregar = () => renderProntuario(alvo, c);
   $$("[data-hst]").forEach((b) => (b.onclick = async () => { const h = hist.find((x) => x.id === b.dataset.hst); await api({ acao: "historico_salvar", id: h.id, paciente_id: c.id, tipo: h.tipo, descricao: h.descricao, codigo: h.codigo, status: b.dataset.st }, URL_P); recarregar(); }));
+  const SEM_CID = ["medicamento", "alergia", "habito"];
+  const ajustaCid = () => { const sem = SEM_CID.includes($("#hTipo").value); $("#hCod").parentElement.style.display = sem ? "none" : ""; if (sem) $("#hCod").value = ""; };
+  $("#hTipo").onchange = ajustaCid; ajustaCid();
+  cidPicker($("#hCod"), { aoEscolher: (c) => { if (!$("#hDesc").value.trim()) $("#hDesc").value = c.descricao; } });
   $("#hAdd").onclick = async () => { try { await api({ acao: "historico_salvar", paciente_id: c.id, tipo: $("#hTipo").value, descricao: $("#hDesc").value.trim(), codigo: $("#hCod").value.trim() }, URL_P); recarregar(); } catch (e) { $("#hRes").textContent = e.message; } };
   $$(".exp").forEach((d) => d.querySelectorAll("[data-conf]").forEach((b) => (b.onclick = async () => { const e = pend.find((x) => x.id === d.dataset.ex); await api({ acao: "exame_salvar", id: e.id, paciente_id: c.id, codigo: e.codigo, exame: e.exame, valor: d.querySelector("[data-v]").value, unidade: e.unidade, referencia: e.referencia, ref_min: e.ref_min, ref_max: e.ref_max, sinal_laudo: e.sinal_laudo, data_coleta: e.data_coleta, status: b.dataset.conf }, URL_P); recarregar(); })));
   $$("[data-reler]").forEach((b) => (b.onclick = async () => { b.disabled = true; b.textContent = "Lendo o laudo…"; try { const r = await api({ acao: "exame_extrair", arquivo_id: b.dataset.reler }, URL_P); if (!r.extraidos) alert("Não foi possível ler: " + (r.motivo || "tente de novo")); } catch (e) { alert(e.message); } recarregar(); }));

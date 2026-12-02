@@ -72,7 +72,7 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
     respostas: ["protocolo", "ver"], resposta_usar: ["conversa", "editar"], resposta_salvar: ["protocolo", "editar"], resposta_status: ["protocolo", "administrar"],
   },
   prontuario: {
-    ficha: ["ficha", "ver"], item: ["ficha", "ver"], desvios: ["ficha", "ver"], historico_salvar: ["ficha", "editar"],
+    ficha: ["ficha", "ver"], item: ["ficha", "ver"], desvios: ["ficha", "ver"], historico_salvar: ["ficha", "editar"], cid_buscar: ["ficha", "ver"],
     upload_url: ["ficha", "editar"], arquivo_conteudo: ["ficha", "ver"], arquivo_registrar: ["ficha", "editar"], exame_salvar: ["ficha", "editar"], exame_extrair: ["ficha", "editar"], exames_confirmar_lote: ["ficha", "editar"], exames_interpretar: ["ficha", "editar"], exames_interpretacao_validar: ["ficha", "editar"],
     bloquear: ["ficha", "decidir"], cep: ["ficha", "editar"], dados_salvar: ["ficha", "editar"], pedir_dados: ["conversa", "editar"], pedir_exames: ["conversa", "editar"], excecao_solicitar: ["prescricao", "decidir"], excecao_decidir: ["prescricao", "decidir"], excecao_cancelar: ["prescricao", "decidir"], excecoes_log: ["prescricao", "decidir"],
     prescricao: ["prescricao", "ver"], salvaguarda_marcar: ["prescricao", "decidir"], tcle_enviar: ["prescricao", "decidir"],
