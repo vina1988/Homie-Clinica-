@@ -81,7 +81,6 @@ footer{padding-bottom:72px}
 <sc-for list="{{tools}}" as="t" hint-placeholder-count="6">
 <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}"><span style="font-family: Raleway, sans-serif; font-weight: 600; font-size: 16px">{{t.title}}</span><span style="font-size: 13px; opacity: 0.85">{{t.sub}}</span></button>
 </sc-for>
-<a href="calculadora.html" style="display: flex; flex-direction: column; gap: 4px; text-align: left; text-decoration: none; padding: 14px 16px; border-radius: 16px; background: #FAF8F2; color: #003153; border: 1px dashed #C9C1AC; min-height: 76px; box-sizing: border-box"><span style="font-family: Raleway, sans-serif; font-weight: 600; font-size: 16px">Manutenção do peso</span><span style="font-size: 13px">Se parar o tratamento →</span></a>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
@@ -156,6 +155,31 @@ footer{padding-bottom:72px}
 <input type="number" inputmode="decimal" placeholder="ex.: 6,1" value="{{hA}}" onChange="{{onHA}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0"><span>Glicemia média (mg/dL)</span>
 <input type="number" inputmode="numeric" placeholder="ex.: 128" value="{{hG}}" onChange="{{onHG}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+</div>
+</sc-if>
+<sc-if value="{{is_manut}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 15px; color: #3A4552">Informe como foi o seu tratamento medicamentoso para obesidade. A calculadora mostra o que os estudos clínicos indicam para os 12 meses seguintes, se o tratamento continuar ou for interrompido.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Meses de tratamento
+<input type="number" inputmode="numeric" min="1" max="120" placeholder="ex.: 10" value="{{fDur}}" onChange="{{onDur}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Idade
+<input type="number" inputmode="numeric" min="18" max="100" placeholder="anos" value="{{fAge}}" onChange="{{onAge}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Altura (cm)
+<input type="number" inputmode="decimal" min="120" max="230" placeholder="ex.: 168" value="{{fHt}}" onChange="{{onHt}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<p id="f-man-sex" style="margin: 0; font-size: 14px; font-weight: 500; color: #17222E">Sexo</p>
+<div role="group" aria-labelledby="f-man-sex" style="display: flex; gap: 6px">
+<sc-for list="{{manSex}}" as="o" hint-placeholder-count="2">
+<button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="{{o.style}}">{{o.label}}</button>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Peso antes (kg)
+<input type="number" inputmode="decimal" min="35" max="350" placeholder="ex.: 98" value="{{fW0}}" onChange="{{onW0}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Peso hoje (kg)
+<input type="number" inputmode="decimal" min="30" max="350" placeholder="ex.: 84" value="{{fWn}}" onChange="{{onWn}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0; grid-column: 1 / -1"><span>Peso aos 3 meses (kg) <span style="font-weight: 400; color: #5A6470">(opcional)</span></span>
+<input type="number" inputmode="decimal" min="30" max="350" placeholder="se lembrar" value="{{fW3}}" onChange="{{onW3}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
 </div>
 </sc-if>
 <sc-if value="{{is_caneta}}" hint-placeholder-val="{{ false }}">
@@ -289,6 +313,66 @@ footer{padding-bottom:72px}
 </div>
 <p style="margin: 16px 0 0; padding: 14px 16px; background: #FAF8F2; border-radius: 14px; border: 1px solid #E6E1D3; font-size: 16px; color: #17222E">{{rHMsg}}</p>
 </sc-if>
+<sc-if value="{{show_manut}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px">
+<h3 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 21px; color: #003153">Projeção para os próximos 12 meses</h3>
+
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: #3A4552; margin-bottom: 8px">
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 4px; border-radius: 2px; background: #10A37F"></span>Continuar o tratamento</span>
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 4px; border-radius: 2px; background: #C2410C"></span>Interromper hoje (cenário central)</span>
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 10px; border-radius: 2px; background: #F6DCCB"></span>Faixa provável</span>
+</div>
+<svg role="img" aria-label="{{chartLabel}}" viewBox="0 0 640 320" width="100%" style="display: block; height: auto">
+<path d="{{gridPath}}" fill="none" stroke="#E0D9C8" stroke-width="1"></path>
+<text x="40" y="{{t0y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t0}}</text>
+<text x="40" y="{{t1y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t1}}</text>
+<text x="40" y="{{t2y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t2}}</text>
+<text x="40" y="{{t3y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t3}}</text>
+<text x="40" y="{{t4y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t4}}</text>
+<text x="40" y="{{t5y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t5}}</text>
+<text x="48" y="312" text-anchor="middle" font-size="12" fill="#5A6470">hoje</text>
+<text x="171" y="312" text-anchor="middle" font-size="12" fill="#5A6470">3 meses</text>
+<text x="294" y="312" text-anchor="middle" font-size="12" fill="#5A6470">6 meses</text>
+<text x="417" y="312" text-anchor="middle" font-size="12" fill="#5A6470">9 meses</text>
+<text x="540" y="312" text-anchor="middle" font-size="12" fill="#5A6470">12 meses</text>
+<line x1="48" x2="540" y1="{{yInit}}" y2="{{yInit}}" stroke="#5A6470" stroke-dasharray="4 4"></line>
+<text x="548" y="{{yInitL}}" font-size="12" fill="#5A6470">peso inicial</text>
+<line x1="48" x2="540" y1="{{yHalf}}" y2="{{yHalf}}" stroke="#C9C1AC" stroke-dasharray="2 4"></line>
+<text x="548" y="{{yHalfL}}" font-size="12" fill="#5A6470">metade de volta</text>
+<path d="{{bandPath}}" fill="#F6DCCB"></path>
+<line x1="48" x2="540" y1="{{yNow}}" y2="{{yNow}}" stroke="#10A37F" stroke-width="3" stroke-linecap="round"></line>
+<path class="hh-draw" pathLength="1" d="{{stopPath}}" fill="none" stroke="#C2410C" stroke-width="3" stroke-linecap="round"></path>
+<circle cx="48" cy="{{yNow}}" r="5" fill="#003153"></circle>
+<text x="548" y="{{yNowL}}" font-size="12" font-weight="600" fill="#0B7A5E">{{wNowTxt}}</text>
+<text x="548" y="{{y12L}}" font-size="12" font-weight="600" fill="#A3360A">{{w12Txt}}</text>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Peso perdido até agora</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #003153">{{pctTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{lostTxt}}</p>
+<span style="{{respStyle}}">{{respTxt}}</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Se parar hoje, em 12 meses</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #A3360A">{{regTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{regRangeTxt}}</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Metade do peso perdido volta em</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #003153">{{halfTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{halfSub}}</p>
+</div>
+</div>
+<p style="margin: 18px 0 0; padding: 14px 16px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E1D3; font-size: 16px; color: #17222E">{{resultMsg}}</p>
+<sc-if value="{{paceTxt}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 0 0; font-size: 14px; color: #5A6470">{{paceTxt}}</p>
+</sc-if>
+<sc-if value="{{flagTxt}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 0 0; font-size: 14px; color: #8A5A00">{{flagTxt}}</p>
+</sc-if>
+</sc-if>
 <sc-if value="{{show_caneta}}" hint-placeholder-val="{{ false }}">
 <h3 style="margin: 0 0 14px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 21px; color: #003153">Resultado da checagem</h3>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
@@ -358,6 +442,7 @@ footer{padding-bottom:72px}
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Proteína</h3><p style="margin: 0">Faixas de referência por quilo: 0,8 a 1,0 g para manter o peso, 1,0 a 1,2 g para perder peso e 1,2 a 1,5 g durante tratamento para obesidade. Com IMC de 30 ou mais, o cálculo usa o peso ajustado (peso para IMC 25 mais 25% do excesso). Quem tem doença nos rins deve definir a proteína com o médico.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Passos</h3><p style="margin: 0">Energia aproximada de 0,0005 kcal por quilo de peso a cada passo, cerca de 100 passos por minuto de caminhada e 0,7 m por passo. A referência da OMS para adultos é de 150 a 300 minutos de atividade moderada por semana.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Hemoglobina glicada</h3><p style="margin: 0">Glicemia média estimada (mg/dL) = 28,7 × hemoglobina glicada − 46,7, do estudo ADAG. Faixas: abaixo de 5,7%, de 5,7% a 6,4% (pré-diabetes) e 6,5% ou mais (compatível com diabetes). O diagnóstico exige confirmação e avaliação médica.</p></div>
+<div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Manutenção do peso</h3><p style="margin: 0">Base nos ensaios de suspensão do tratamento: STEP 1, extensão (cerca de 67% do peso perdido recuperado em 1 ano), STEP 4 (cerca de 58%) e SURMOUNT-4 (cerca de 53%). Cenário central de 57,5% em 12 meses, com faixa de 0,66 a 1,4 vez esse valor. Curva: peso recuperado no mês t = peso perdido × fração × (1 − e<sup>−t/6</sup>) ÷ (1 − e<sup>−2</sup>). Estimativa populacional; não se aplica a medicamentos manipulados ou sem registro. Não interrompa nem altere o tratamento sem orientação.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Compra segura de canetas</h3><p style="margin: 0">Lista de sinais de procedência: receita de um médico que avaliou você, farmácia identificada com nota fiscal, retenção da receita, registro na Anvisa, embalagem lacrada, cadeia de frio, preço compatível e canal de venda conhecido. Não indicamos marcas nem locais de compra.</p></div>
 <p style="margin: 0; grid-column: 1 / -1; font-size: 13px; color: #5A6470">Ferramentas educativas. Não fazem diagnóstico, não indicam nem recomendam medicamentos e não substituem avaliação médica. Em caso de mal-estar ou dúvida sobre o seu tratamento, fale com um profissional de saúde.</p>
 </div>
@@ -388,6 +473,6 @@ footer{padding-bottom:72px}
 <script src="js/dc-lite.js?v=3c6b72fe" defer></script>
 <script src="js/homie-origem.js?v=3ebe76f8" defer></script>
 <script src="js/homie-intake.js?v=cc477c2c" defer></script>
-<script src="js/paginas/ferramentas.js?v=cbe28ca0" defer></script>
+<script src="js/paginas/ferramentas.js?v=7d400dc3" defer></script>
 </body>
 </html>

@@ -12,7 +12,8 @@ class Component extends DCLogic {
         prot: { ht: '', w: '', goal: 'perder' },
         passos: { w: '', now: '', goal: '' },
         hba1c: { a: '', g: '' },
-        caneta: { c: [false, false, false, false, false, false, false, false] }
+        caneta: { c: [false, false, false, false, false, false, false, false] },
+        manut: { sex: '', dur: '', age: '', ht: '', w0: '', wn: '', w3: '' }
       },
       res: {}, err: '',
       lead: { name: '', mail: '', tel: '', c1: false, c2: false }, lerr: '', lsent: false, lsending: false
@@ -26,7 +27,8 @@ class Component extends DCLogic {
       prot: { title: 'Proteína diária', sub: 'Para preservar a massa muscular', lead: 'proteina', obj: 'manutencao' },
       passos: { title: 'Passos e calorias', sub: 'O que a caminhada representa', lead: 'passos', obj: 'sem_tempo' },
       hba1c: { title: 'Glicada e glicemia', sub: 'Converta o resultado do exame', lead: 'hba1c', obj: 'exames' },
-      caneta: { title: 'Caneta segura', sub: 'Confira a procedência da compra', lead: 'caneta', obj: 'inicio_tratamento' }
+      caneta: { title: 'Caneta segura', sub: 'Confira a procedência da compra', lead: 'caneta', obj: 'inicio_tratamento' },
+      manut: { title: 'Manutenção do peso', sub: 'Se parar o tratamento', lead: 'manut', obj: 'manutencao' }
     };
   }
 
@@ -83,6 +85,20 @@ class Component extends DCLogic {
       else m.push('um dos dois campos');
     } else if (t === 'caneta') {
       r = { c: f.c.slice() };
+    } else if (t === 'manut') {
+      const d = { sex: f.sex, dur: n(f.dur), age: n(f.age), ht: n(f.ht), w0: n(f.w0), wn: n(f.wn), w3: n(f.w3) };
+      if (!(d.dur >= 1 && d.dur <= 120)) m.push('meses de tratamento (1 a 120)');
+      if (!(d.age >= 18 && d.age <= 100)) m.push('idade (18 a 100)');
+      if (!(d.ht >= 120 && d.ht <= 230)) m.push('altura em cm (120 a 230)');
+      if (!d.sex) m.push('sexo');
+      if (!(d.w0 >= 35 && d.w0 <= 350)) m.push('peso antes de começar');
+      if (!(d.wn >= 30 && d.wn <= 350)) m.push('peso de hoje');
+      let e2 = '';
+      if (!m.length && d.wn >= d.w0) e2 = 'O peso de hoje precisa ser menor que o peso inicial para estimar o reganho.';
+      if (!m.length && !e2 && (d.w0 - d.wn) / d.w0 > 0.6) e2 = 'A perda informada passa de 60%. Confira os pesos.';
+      if (!m.length && !e2 && isFinite(d.w3) && (d.w3 > d.w0 * 1.05 || d.w3 < d.wn * 0.9)) e2 = 'O peso aos 3 meses parece fora do esperado. Confira ou deixe em branco.';
+      if (e2) { this.setState({ err: e2 }); return; }
+      if (!m.length) r = d;
     }
     if (m.length) { this.setState({ err: 'Confira: ' + m.join(', ') + '.' }); return; }
     const res = Object.assign({}, this.state.res, { [t]: r });
@@ -100,7 +116,7 @@ class Component extends DCLogic {
 
   view() {
     const t = this.state.tool, r = this.state.res[t], v = { hasResult: !!r, noResult: !r, summary: '', entradas: {} };
-    ['imc', 'gasto', 'prot', 'passos', 'hba1c', 'caneta'].forEach((k) => { v['show_' + k] = !!r && k === t; });
+    ['imc', 'gasto', 'prot', 'passos', 'hba1c', 'caneta', 'manut'].forEach((k) => { v['show_' + k] = !!r && k === t; });
     if (!r) return v;
     const fmt = (x, k) => this.fmt(x, k);
     if (t === 'imc') {
@@ -165,6 +181,11 @@ class Component extends DCLogic {
       else { v.rHCls = 'Compatível com diabetes'; v.rHClsSub = '6,5% ou mais'; v.rHCol = '#A1262C'; v.rHMsg = 'O valor está na faixa compatível com diabetes. O diagnóstico precisa ser confirmado e acompanhado por um médico: leve o resultado à sua consulta.'; }
       v.summary = 'Hemoglobina glicada ' + v.rHA + ' ≈ glicemia média de ' + v.rHG + ' (' + v.rHCls.toLowerCase() + ')';
       v.entradas = { hba1c: Math.round(r.a * 10) / 10, glicemia_media: Math.round(r.g) };
+    } else if (t === 'manut') {
+      const mv = this.manutView(r);
+      Object.assign(v, mv);
+      v.summary = 'Manutenção: perdeu ' + mv.pctTxt + ' (' + mv.lostTxt + '); se parar, ' + mv.regTxt + ' em 12 meses no cenário central';
+      v.entradas = { dur: r.dur, age: r.age, ht: r.ht, w0: r.w0, wn: r.wn, sex: r.sex };
     } else if (t === 'caneta') {
       const C = Component.CAN, ok = r.c.filter(Boolean).length;
       v.rCOk = ok + ' de 8'; v.rCCol = ok === 8 ? '#0B7A5E' : ok >= 5 ? '#8A5A00' : '#A1262C';
@@ -174,6 +195,65 @@ class Component extends DCLogic {
       v.entradas = { itens_ok: ok };
     }
     return v;
+  }
+
+  manutView(d) {
+    const F = 0.575, LO = 0.66, HI = 1.4, TAU = 6, K = 1 - Math.exp(-12 / TAU);
+    const g = (t) => (1 - Math.exp(-t / TAU)) / K;
+    const lost = d.w0 - d.wn, pct = lost / d.w0 * 100, h = d.ht / 100;
+    const at = (t, f) => d.wn + lost * Math.min(1, f * g(t));
+    const half = (f) => (f < 0.5 ? null : -TAU * Math.log(1 - 0.5 / f * K));
+    const fmt = (v, k) => v.toLocaleString('pt-BR', { minimumFractionDigits: k == null ? 1 : k, maximumFractionDigits: k == null ? 1 : k });
+    const fHi = Math.min(1, F * HI), fLo = F * LO;
+    const w12 = at(12, F), w12hi = at(12, fHi), w12lo = at(12, fLo);
+    const yMax = Math.ceil((Math.max(d.w0, w12hi) + 1) / 2) * 2, yMin = Math.floor((d.wn - 2) / 2) * 2;
+    const X = (t) => 48 + t * 41, Y = (v) => 16 + (yMax - v) / (yMax - yMin) * 274;
+    const ts = []; for (let i = 0; i <= 48; i++) ts.push(i / 4);
+    const pathOf = (f) => ts.map((t, i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(at(t, f)).toFixed(1)).join(' ');
+    const hiPts = ts.map((t) => X(t).toFixed(1) + ' ' + Y(at(t, fHi)).toFixed(1));
+    const loPts = ts.map((t) => X(t).toFixed(1) + ' ' + Y(at(t, fLo)).toFixed(1)).reverse();
+    const range = yMax - yMin;
+    let step = range > 40 ? 10 : range > 20 ? 5 : range > 8 ? 2 : 1;
+    let ticks = [];
+    for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
+    if (ticks.length > 6) { step *= 2; ticks = []; for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v); }
+    const tk = {};
+    for (let i = 0; i < 6; i++) { const v = ticks[i]; tk['t' + i] = v == null ? '' : String(v); tk['t' + i + 'y'] = v == null ? -50 : (Y(v) + 4).toFixed(1); }
+    const halfW = d.wn + lost / 2;
+    const resp = pct < 5 ? ['Resposta baixa', '#FDECEC', '#A1262C'] : pct < 10 ? ['Resposta parcial', '#FFF4DC', '#8A5A00'] : ['Boa resposta', '#E3F6EE', '#0B7A5E'];
+    const flags = [];
+    if (d.dur < 3) flags.push('tratamento com menos de 3 meses');
+    if (pct > 30) flags.push('perda acima de 30%');
+    if (d.w0 / (h * h) < 27) flags.push('IMC inicial abaixo de 27');
+    let pace = '';
+    if (isFinite(d.w3) && d.dur >= 4) { const p3 = (d.w0 - d.w3) / d.w0 * 100; const share = Math.min(100, p3 / pct * 100); pace = 'Ritmo inicial: ' + fmt(p3) + '% perdidos nos 3 primeiros meses, ' + Math.round(share) + '% de toda a sua perda. Este dado ainda não altera o cálculo e servirá para a versão com modelo próprio.'; }
+    const tH = half(F), tHH = half(fHi);
+    const reg = w12 - d.wn;
+    let yNowL = Y(d.wn) + 4, y12L = Y(w12) + 4;
+    if (Math.abs(yNowL - y12L) < 14) y12L = yNowL - 14;
+    return Object.assign({
+      gridPath: ticks.map((v) => 'M48 ' + Y(v).toFixed(1) + ' H540').join(' '),
+      yInit: Y(d.w0).toFixed(1), yInitL: (Y(d.w0) + 4).toFixed(1),
+      yHalf: Y(halfW).toFixed(1), yHalfL: (Y(halfW) + 4).toFixed(1),
+      yNow: Y(d.wn).toFixed(1), yNowL: yNowL.toFixed(1), y12L: y12L.toFixed(1),
+      bandPath: 'M' + hiPts.concat(loPts).join(' L') + ' Z',
+      stopPath: pathOf(F),
+      wNowTxt: fmt(d.wn) + ' kg', w12Txt: fmt(w12) + ' kg',
+      chartLabel: 'Gráfico: peso atual de ' + fmt(d.wn) + ' kg. Se interromper hoje, cerca de ' + fmt(w12) + ' kg em 12 meses.',
+      pctTxt: fmt(pct) + '%',
+      lostTxt: fmt(lost) + ' kg em ' + d.dur + (d.dur === 1 ? ' mês' : ' meses'),
+      respTxt: resp[0],
+      respStyle: 'display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: ' + resp[1] + '; color: ' + resp[2] + ';',
+      regTxt: '+' + fmt(reg) + ' kg',
+      regRangeTxt: 'faixa de +' + fmt(w12lo - d.wn) + ' a +' + fmt(w12hi - d.wn) + ' kg · peso ≈ ' + fmt(w12) + ' kg',
+      halfTxt: tH == null ? 'mais de 12 meses' : '≈ ' + Math.max(1, Math.round(tH)) + (Math.round(tH) === 1 ? ' mês' : ' meses'),
+      halfSub: 'no cenário central' + (tHH != null ? ' · ≈ ' + Math.max(1, Math.round(tHH)) + ' meses no pior cenário' : ''),
+      resultMsg: pct < 5
+        ? 'Sua perda até agora é pequena. Antes de pensar em manutenção, vale rever o tratamento com a equipe de saúde.'
+        : 'Se o tratamento for interrompido, os estudos indicam que, em média, cerca de 58% do peso perdido volta em 1 ano. Manter o resultado costuma exigir acompanhamento contínuo, com decisões clínicas planejadas sobre o tratamento, alimentação, saúde mental e rotina.',
+      paceTxt: pace,
+      flagTxt: flags.length ? 'Seu perfil está fora da faixa dos estudos (' + flags.join(', ') + '). Considere a projeção apenas uma aproximação.' : ''
+    }, tk);
   }
 
   sendLead(v) {
@@ -186,6 +266,13 @@ class Component extends DCLogic {
     if (this.state.lsending) return;
     if (typeof window === 'undefined' || !window.HomieIntake || !window.HomieIntake.enviarLeadFerramenta) { this.setState({ lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }); return; }
     this.setState({ lerr: 'Enviando seu resultado…', lsending: true });
+    if (t === 'manut') {
+      window.HomieIntake.enviarLead({ nome: l.name, email: l.mail, whatsapp: tel, situacao: null,
+        consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: v.entradas })
+        .then(() => this.setState({ lerr: '', lsent: true, lsending: false }))
+        .catch(() => this.setState({ lsending: false, lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }));
+      return;
+    }
     window.HomieIntake.enviarLeadFerramenta({ ferramenta: Component.TOOLS[t].lead, nome: l.name, email: l.mail, whatsapp: tel,
       consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: v.entradas, resultado: v.summary })
       .then(() => this.setState({ lerr: '', lsent: true, lsending: false }))
@@ -210,14 +297,15 @@ class Component extends DCLogic {
       prot: { ht: '165', w: '88', goal: 'tratamento' },
       passos: { w: '88', now: '4000', goal: '7000' },
       hba1c: { a: '6,1', g: '' },
-      caneta: { c: [true, true, false, true, true, true, false, true] }
+      caneta: { c: [true, true, false, true, true, true, false, true] },
+      manut: { sex: 'F', dur: '10', age: '44', ht: '168', w0: '98', wn: '84', w3: '91' }
     };
     const v = this.view();
     const name = T[t].title;
     const out = {
       tools: Object.keys(T).map((k) => ({ title: T[k].title, sub: T[k].sub, pressed: k === t ? 'true' : 'false', style: toolStyle(k === t), pick: () => this.pick(k) })),
       toolTitle: name,
-      is_imc: t === 'imc', is_gasto: t === 'gasto', is_prot: t === 'prot', is_passos: t === 'passos', is_hba1c: t === 'hba1c', is_caneta: t === 'caneta',
+      is_imc: t === 'imc', is_gasto: t === 'gasto', is_prot: t === 'prot', is_passos: t === 'passos', is_hba1c: t === 'hba1c', is_caneta: t === 'caneta', is_manut: t === 'manut',
       btnLabel: t === 'caneta' ? 'Ver resultado' : 'Calcular',
       emptyMsg: t === 'caneta' ? 'Marque os itens que valem para a sua compra e toque em Ver resultado.' : 'Preencha os dados e toque em Calcular para ver o seu resultado.',
       err: s.err,
@@ -228,10 +316,12 @@ class Component extends DCLogic {
       pHt: f.prot.ht, pW: f.prot.w, pGoal: f.prot.goal, onPHt: setF('prot', 'ht'), onPW: setF('prot', 'w'), onPGoal: setF('prot', 'goal'),
       sW: f.passos.w, sNow: f.passos.now, sGoal: f.passos.goal, onSW: setF('passos', 'w'), onSNow: setF('passos', 'now'), onSGoal: setF('passos', 'goal'),
       hA: f.hba1c.a, hG: f.hba1c.g, onHA: setF('hba1c', 'a'), onHG: setF('hba1c', 'g'),
+      manSex: sexOpts('manut'), fDur: f.manut.dur, fAge: f.manut.age, fHt: f.manut.ht, fW0: f.manut.w0, fWn: f.manut.wn, fW3: f.manut.w3,
+      onDur: setF('manut', 'dur'), onAge: setF('manut', 'age'), onHt: setF('manut', 'ht'), onW0: setF('manut', 'w0'), onWn: setF('manut', 'wn'), onW3: setF('manut', 'w3'),
       canItems: Component.CAN.map((c, i) => ({ label: c[0], checked: !!f.caneta.c[i], toggle: (e) => { const nf = Object.assign({}, this.state.f); const arr = nf.caneta.c.slice(); arr[i] = !!(e && e.target ? e.target.checked : !arr[i]); nf.caneta = { c: arr }; this.setState({ f: nf }); } })),
       objetivo: T[t].obj,
       waRef: 'FERR-' + T[t].lead.toUpperCase(),
-      leadTitle: t === 'caneta' ? 'Receba o guia de compra segura' : 'Receba o seu resultado de ' + name.toLowerCase(),
+      leadTitle: t === 'caneta' ? 'Receba o guia de compra segura' : t === 'manut' ? 'Receba o seu resumo e um guia de manutenção' : 'Receba o seu resultado de ' + name.toLowerCase(),
       leadText: t === 'caneta' ? 'Enviamos a sua checagem e um guia com o que conferir antes de usar qualquer caneta.' : 'Enviamos o resultado e orientações práticas da equipe da clínica sobre o tema.',
       lName: l.name, lMail: l.mail, lTel: l.tel, lC1: l.c1, lC2: l.c2,
       onLName: setL('name'), onLMail: setL('mail'), onLTel: setL('tel'), onLC1: setL('c1', true), onLC2: setL('c2', true),

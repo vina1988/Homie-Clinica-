@@ -68,7 +68,6 @@ footer{padding-bottom:72px}
 <sc-for list="{{tools}}" as="t" hint-placeholder-count="6">
 <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}"><span style="font-family: Raleway, sans-serif; font-weight: 600; font-size: 16px">{{t.title}}</span><span style="font-size: 13px; opacity: 0.85">{{t.sub}}</span></button>
 </sc-for>
-<a href="Calculadora.dc.html" style="display: flex; flex-direction: column; gap: 4px; text-align: left; text-decoration: none; padding: 14px 16px; border-radius: 16px; background: #FAF8F2; color: #003153; border: 1px dashed #C9C1AC; min-height: 76px; box-sizing: border-box"><span style="font-family: Raleway, sans-serif; font-weight: 600; font-size: 16px">Manutenção do peso</span><span style="font-size: 13px">Se parar o tratamento →</span></a>
 </div>
 
 <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch">
@@ -143,6 +142,31 @@ footer{padding-bottom:72px}
 <input type="number" inputmode="decimal" placeholder="ex.: 6,1" value="{{hA}}" onChange="{{onHA}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0"><span>Glicemia média (mg/dL)</span>
 <input type="number" inputmode="numeric" placeholder="ex.: 128" value="{{hG}}" onChange="{{onHG}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+</div>
+</sc-if>
+<sc-if value="{{is_manut}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 0; font-size: 15px; color: #3A4552">Informe como foi o seu tratamento medicamentoso para obesidade. A calculadora mostra o que os estudos clínicos indicam para os 12 meses seguintes, se o tratamento continuar ou for interrompido.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Meses de tratamento
+<input type="number" inputmode="numeric" min="1" max="120" placeholder="ex.: 10" value="{{fDur}}" onChange="{{onDur}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Idade
+<input type="number" inputmode="numeric" min="18" max="100" placeholder="anos" value="{{fAge}}" onChange="{{onAge}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Altura (cm)
+<input type="number" inputmode="decimal" min="120" max="230" placeholder="ex.: 168" value="{{fHt}}" onChange="{{onHt}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<p id="f-man-sex" style="margin: 0; font-size: 14px; font-weight: 500; color: #17222E">Sexo</p>
+<div role="group" aria-labelledby="f-man-sex" style="display: flex; gap: 6px">
+<sc-for list="{{manSex}}" as="o" hint-placeholder-count="2">
+<button type="button" onClick="{{o.pick}}" aria-pressed="{{o.pressed}}" style="{{o.style}}">{{o.label}}</button>
+</sc-for>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Peso antes (kg)
+<input type="number" inputmode="decimal" min="35" max="350" placeholder="ex.: 98" value="{{fW0}}" onChange="{{onW0}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Peso hoje (kg)
+<input type="number" inputmode="decimal" min="30" max="350" placeholder="ex.: 84" value="{{fWn}}" onChange="{{onWn}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0; grid-column: 1 / -1"><span>Peso aos 3 meses (kg) <span style="font-weight: 400; color: #5A6470">(opcional)</span></span>
+<input type="number" inputmode="decimal" min="30" max="350" placeholder="se lembrar" value="{{fW3}}" onChange="{{onW3}}" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FAF8F2; color: #17222E; width: 100%; box-sizing: border-box"></label>
 </div>
 </sc-if>
 <sc-if value="{{is_caneta}}" hint-placeholder-val="{{ false }}">
@@ -276,6 +300,66 @@ footer{padding-bottom:72px}
 </div>
 <p style="margin: 16px 0 0; padding: 14px 16px; background: #FAF8F2; border-radius: 14px; border: 1px solid #E6E1D3; font-size: 16px; color: #17222E">{{rHMsg}}</p>
 </sc-if>
+<sc-if value="{{show_manut}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 12px">
+<h3 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 21px; color: #003153">Projeção para os próximos 12 meses</h3>
+
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: #3A4552; margin-bottom: 8px">
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 4px; border-radius: 2px; background: #10A37F"></span>Continuar o tratamento</span>
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 4px; border-radius: 2px; background: #C2410C"></span>Interromper hoje (cenário central)</span>
+<span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 20px; height: 10px; border-radius: 2px; background: #F6DCCB"></span>Faixa provável</span>
+</div>
+<svg role="img" aria-label="{{chartLabel}}" viewBox="0 0 640 320" width="100%" style="display: block; height: auto">
+<path d="{{gridPath}}" fill="none" stroke="#E0D9C8" stroke-width="1"></path>
+<text x="40" y="{{t0y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t0}}</text>
+<text x="40" y="{{t1y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t1}}</text>
+<text x="40" y="{{t2y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t2}}</text>
+<text x="40" y="{{t3y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t3}}</text>
+<text x="40" y="{{t4y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t4}}</text>
+<text x="40" y="{{t5y}}" text-anchor="end" font-size="12" fill="#5A6470">{{t5}}</text>
+<text x="48" y="312" text-anchor="middle" font-size="12" fill="#5A6470">hoje</text>
+<text x="171" y="312" text-anchor="middle" font-size="12" fill="#5A6470">3 meses</text>
+<text x="294" y="312" text-anchor="middle" font-size="12" fill="#5A6470">6 meses</text>
+<text x="417" y="312" text-anchor="middle" font-size="12" fill="#5A6470">9 meses</text>
+<text x="540" y="312" text-anchor="middle" font-size="12" fill="#5A6470">12 meses</text>
+<line x1="48" x2="540" y1="{{yInit}}" y2="{{yInit}}" stroke="#5A6470" stroke-dasharray="4 4"></line>
+<text x="548" y="{{yInitL}}" font-size="12" fill="#5A6470">peso inicial</text>
+<line x1="48" x2="540" y1="{{yHalf}}" y2="{{yHalf}}" stroke="#C9C1AC" stroke-dasharray="2 4"></line>
+<text x="548" y="{{yHalfL}}" font-size="12" fill="#5A6470">metade de volta</text>
+<path d="{{bandPath}}" fill="#F6DCCB"></path>
+<line x1="48" x2="540" y1="{{yNow}}" y2="{{yNow}}" stroke="#10A37F" stroke-width="3" stroke-linecap="round"></line>
+<path class="hh-draw" pathLength="1" d="{{stopPath}}" fill="none" stroke="#C2410C" stroke-width="3" stroke-linecap="round"></path>
+<circle cx="48" cy="{{yNow}}" r="5" fill="#003153"></circle>
+<text x="548" y="{{yNowL}}" font-size="12" font-weight="600" fill="#0B7A5E">{{wNowTxt}}</text>
+<text x="548" y="{{y12L}}" font-size="12" font-weight="600" fill="#A3360A">{{w12Txt}}</text>
+</svg>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Peso perdido até agora</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #003153">{{pctTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{lostTxt}}</p>
+<span style="{{respStyle}}">{{respTxt}}</span>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Se parar hoje, em 12 meses</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #A3360A">{{regTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{regRangeTxt}}</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 16px; padding: 16px">
+<p style="margin: 0; font-size: 13px; color: #5A6470">Metade do peso perdido volta em</p>
+<p style="margin: 4px 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; color: #003153">{{halfTxt}}</p>
+<p style="margin: 0; font-size: 13px; color: #3A4552">{{halfSub}}</p>
+</div>
+</div>
+<p style="margin: 18px 0 0; padding: 14px 16px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E1D3; font-size: 16px; color: #17222E">{{resultMsg}}</p>
+<sc-if value="{{paceTxt}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 0 0; font-size: 14px; color: #5A6470">{{paceTxt}}</p>
+</sc-if>
+<sc-if value="{{flagTxt}}" hint-placeholder-val="{{ false }}">
+<p style="margin: 12px 0 0; font-size: 14px; color: #8A5A00">{{flagTxt}}</p>
+</sc-if>
+</sc-if>
 <sc-if value="{{show_caneta}}" hint-placeholder-val="{{ false }}">
 <h3 style="margin: 0 0 14px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 21px; color: #003153">Resultado da checagem</h3>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
@@ -345,6 +429,7 @@ footer{padding-bottom:72px}
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Proteína</h3><p style="margin: 0">Faixas de referência por quilo: 0,8 a 1,0 g para manter o peso, 1,0 a 1,2 g para perder peso e 1,2 a 1,5 g durante tratamento para obesidade. Com IMC de 30 ou mais, o cálculo usa o peso ajustado (peso para IMC 25 mais 25% do excesso). Quem tem doença nos rins deve definir a proteína com o médico.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Passos</h3><p style="margin: 0">Energia aproximada de 0,0005 kcal por quilo de peso a cada passo, cerca de 100 passos por minuto de caminhada e 0,7 m por passo. A referência da OMS para adultos é de 150 a 300 minutos de atividade moderada por semana.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Hemoglobina glicada</h3><p style="margin: 0">Glicemia média estimada (mg/dL) = 28,7 × hemoglobina glicada − 46,7, do estudo ADAG. Faixas: abaixo de 5,7%, de 5,7% a 6,4% (pré-diabetes) e 6,5% ou mais (compatível com diabetes). O diagnóstico exige confirmação e avaliação médica.</p></div>
+<div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Manutenção do peso</h3><p style="margin: 0">Base nos ensaios de suspensão do tratamento: STEP 1, extensão (cerca de 67% do peso perdido recuperado em 1 ano), STEP 4 (cerca de 58%) e SURMOUNT-4 (cerca de 53%). Cenário central de 57,5% em 12 meses, com faixa de 0,66 a 1,4 vez esse valor. Curva: peso recuperado no mês t = peso perdido × fração × (1 − e<sup>−t/6</sup>) ÷ (1 − e<sup>−2</sup>). Estimativa populacional; não se aplica a medicamentos manipulados ou sem registro. Não interrompa nem altere o tratamento sem orientação.</p></div>
 <div style="min-width: 0"><h3 style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Compra segura de canetas</h3><p style="margin: 0">Lista de sinais de procedência: receita de um médico que avaliou você, farmácia identificada com nota fiscal, retenção da receita, registro na Anvisa, embalagem lacrada, cadeia de frio, preço compatível e canal de venda conhecido. Não indicamos marcas nem locais de compra.</p></div>
 <p style="margin: 0; grid-column: 1 / -1; font-size: 13px; color: #5A6470">Ferramentas educativas. Não fazem diagnóstico, não indicam nem recomendam medicamentos e não substituem avaliação médica. Em caso de mal-estar ou dúvida sobre o seu tratamento, fale com um profissional de saúde.</p>
 </div>
@@ -385,7 +470,8 @@ class Component extends DCLogic {
         prot: { ht: '', w: '', goal: 'perder' },
         passos: { w: '', now: '', goal: '' },
         hba1c: { a: '', g: '' },
-        caneta: { c: [false, false, false, false, false, false, false, false] }
+        caneta: { c: [false, false, false, false, false, false, false, false] },
+        manut: { sex: '', dur: '', age: '', ht: '', w0: '', wn: '', w3: '' }
       },
       res: {}, err: '',
       lead: { name: '', mail: '', tel: '', c1: false, c2: false }, lerr: '', lsent: false, lsending: false
@@ -399,7 +485,8 @@ class Component extends DCLogic {
       prot: { title: 'Proteína diária', sub: 'Para preservar a massa muscular', lead: 'proteina', obj: 'manutencao' },
       passos: { title: 'Passos e calorias', sub: 'O que a caminhada representa', lead: 'passos', obj: 'sem_tempo' },
       hba1c: { title: 'Glicada e glicemia', sub: 'Converta o resultado do exame', lead: 'hba1c', obj: 'exames' },
-      caneta: { title: 'Caneta segura', sub: 'Confira a procedência da compra', lead: 'caneta', obj: 'inicio_tratamento' }
+      caneta: { title: 'Caneta segura', sub: 'Confira a procedência da compra', lead: 'caneta', obj: 'inicio_tratamento' },
+      manut: { title: 'Manutenção do peso', sub: 'Se parar o tratamento', lead: 'manut', obj: 'manutencao' }
     };
   }
 
@@ -456,6 +543,20 @@ class Component extends DCLogic {
       else m.push('um dos dois campos');
     } else if (t === 'caneta') {
       r = { c: f.c.slice() };
+    } else if (t === 'manut') {
+      const d = { sex: f.sex, dur: n(f.dur), age: n(f.age), ht: n(f.ht), w0: n(f.w0), wn: n(f.wn), w3: n(f.w3) };
+      if (!(d.dur >= 1 && d.dur <= 120)) m.push('meses de tratamento (1 a 120)');
+      if (!(d.age >= 18 && d.age <= 100)) m.push('idade (18 a 100)');
+      if (!(d.ht >= 120 && d.ht <= 230)) m.push('altura em cm (120 a 230)');
+      if (!d.sex) m.push('sexo');
+      if (!(d.w0 >= 35 && d.w0 <= 350)) m.push('peso antes de começar');
+      if (!(d.wn >= 30 && d.wn <= 350)) m.push('peso de hoje');
+      let e2 = '';
+      if (!m.length && d.wn >= d.w0) e2 = 'O peso de hoje precisa ser menor que o peso inicial para estimar o reganho.';
+      if (!m.length && !e2 && (d.w0 - d.wn) / d.w0 > 0.6) e2 = 'A perda informada passa de 60%. Confira os pesos.';
+      if (!m.length && !e2 && isFinite(d.w3) && (d.w3 > d.w0 * 1.05 || d.w3 < d.wn * 0.9)) e2 = 'O peso aos 3 meses parece fora do esperado. Confira ou deixe em branco.';
+      if (e2) { this.setState({ err: e2 }); return; }
+      if (!m.length) r = d;
     }
     if (m.length) { this.setState({ err: 'Confira: ' + m.join(', ') + '.' }); return; }
     const res = Object.assign({}, this.state.res, { [t]: r });
@@ -473,7 +574,7 @@ class Component extends DCLogic {
 
   view() {
     const t = this.state.tool, r = this.state.res[t], v = { hasResult: !!r, noResult: !r, summary: '', entradas: {} };
-    ['imc', 'gasto', 'prot', 'passos', 'hba1c', 'caneta'].forEach((k) => { v['show_' + k] = !!r && k === t; });
+    ['imc', 'gasto', 'prot', 'passos', 'hba1c', 'caneta', 'manut'].forEach((k) => { v['show_' + k] = !!r && k === t; });
     if (!r) return v;
     const fmt = (x, k) => this.fmt(x, k);
     if (t === 'imc') {
@@ -538,6 +639,11 @@ class Component extends DCLogic {
       else { v.rHCls = 'Compatível com diabetes'; v.rHClsSub = '6,5% ou mais'; v.rHCol = '#A1262C'; v.rHMsg = 'O valor está na faixa compatível com diabetes. O diagnóstico precisa ser confirmado e acompanhado por um médico: leve o resultado à sua consulta.'; }
       v.summary = 'Hemoglobina glicada ' + v.rHA + ' ≈ glicemia média de ' + v.rHG + ' (' + v.rHCls.toLowerCase() + ')';
       v.entradas = { hba1c: Math.round(r.a * 10) / 10, glicemia_media: Math.round(r.g) };
+    } else if (t === 'manut') {
+      const mv = this.manutView(r);
+      Object.assign(v, mv);
+      v.summary = 'Manutenção: perdeu ' + mv.pctTxt + ' (' + mv.lostTxt + '); se parar, ' + mv.regTxt + ' em 12 meses no cenário central';
+      v.entradas = { dur: r.dur, age: r.age, ht: r.ht, w0: r.w0, wn: r.wn, sex: r.sex };
     } else if (t === 'caneta') {
       const C = Component.CAN, ok = r.c.filter(Boolean).length;
       v.rCOk = ok + ' de 8'; v.rCCol = ok === 8 ? '#0B7A5E' : ok >= 5 ? '#8A5A00' : '#A1262C';
@@ -547,6 +653,65 @@ class Component extends DCLogic {
       v.entradas = { itens_ok: ok };
     }
     return v;
+  }
+
+  manutView(d) {
+    const F = 0.575, LO = 0.66, HI = 1.4, TAU = 6, K = 1 - Math.exp(-12 / TAU);
+    const g = (t) => (1 - Math.exp(-t / TAU)) / K;
+    const lost = d.w0 - d.wn, pct = lost / d.w0 * 100, h = d.ht / 100;
+    const at = (t, f) => d.wn + lost * Math.min(1, f * g(t));
+    const half = (f) => (f < 0.5 ? null : -TAU * Math.log(1 - 0.5 / f * K));
+    const fmt = (v, k) => v.toLocaleString('pt-BR', { minimumFractionDigits: k == null ? 1 : k, maximumFractionDigits: k == null ? 1 : k });
+    const fHi = Math.min(1, F * HI), fLo = F * LO;
+    const w12 = at(12, F), w12hi = at(12, fHi), w12lo = at(12, fLo);
+    const yMax = Math.ceil((Math.max(d.w0, w12hi) + 1) / 2) * 2, yMin = Math.floor((d.wn - 2) / 2) * 2;
+    const X = (t) => 48 + t * 41, Y = (v) => 16 + (yMax - v) / (yMax - yMin) * 274;
+    const ts = []; for (let i = 0; i <= 48; i++) ts.push(i / 4);
+    const pathOf = (f) => ts.map((t, i) => (i ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(at(t, f)).toFixed(1)).join(' ');
+    const hiPts = ts.map((t) => X(t).toFixed(1) + ' ' + Y(at(t, fHi)).toFixed(1));
+    const loPts = ts.map((t) => X(t).toFixed(1) + ' ' + Y(at(t, fLo)).toFixed(1)).reverse();
+    const range = yMax - yMin;
+    let step = range > 40 ? 10 : range > 20 ? 5 : range > 8 ? 2 : 1;
+    let ticks = [];
+    for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v);
+    if (ticks.length > 6) { step *= 2; ticks = []; for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) ticks.push(v); }
+    const tk = {};
+    for (let i = 0; i < 6; i++) { const v = ticks[i]; tk['t' + i] = v == null ? '' : String(v); tk['t' + i + 'y'] = v == null ? -50 : (Y(v) + 4).toFixed(1); }
+    const halfW = d.wn + lost / 2;
+    const resp = pct < 5 ? ['Resposta baixa', '#FDECEC', '#A1262C'] : pct < 10 ? ['Resposta parcial', '#FFF4DC', '#8A5A00'] : ['Boa resposta', '#E3F6EE', '#0B7A5E'];
+    const flags = [];
+    if (d.dur < 3) flags.push('tratamento com menos de 3 meses');
+    if (pct > 30) flags.push('perda acima de 30%');
+    if (d.w0 / (h * h) < 27) flags.push('IMC inicial abaixo de 27');
+    let pace = '';
+    if (isFinite(d.w3) && d.dur >= 4) { const p3 = (d.w0 - d.w3) / d.w0 * 100; const share = Math.min(100, p3 / pct * 100); pace = 'Ritmo inicial: ' + fmt(p3) + '% perdidos nos 3 primeiros meses, ' + Math.round(share) + '% de toda a sua perda. Este dado ainda não altera o cálculo e servirá para a versão com modelo próprio.'; }
+    const tH = half(F), tHH = half(fHi);
+    const reg = w12 - d.wn;
+    let yNowL = Y(d.wn) + 4, y12L = Y(w12) + 4;
+    if (Math.abs(yNowL - y12L) < 14) y12L = yNowL - 14;
+    return Object.assign({
+      gridPath: ticks.map((v) => 'M48 ' + Y(v).toFixed(1) + ' H540').join(' '),
+      yInit: Y(d.w0).toFixed(1), yInitL: (Y(d.w0) + 4).toFixed(1),
+      yHalf: Y(halfW).toFixed(1), yHalfL: (Y(halfW) + 4).toFixed(1),
+      yNow: Y(d.wn).toFixed(1), yNowL: yNowL.toFixed(1), y12L: y12L.toFixed(1),
+      bandPath: 'M' + hiPts.concat(loPts).join(' L') + ' Z',
+      stopPath: pathOf(F),
+      wNowTxt: fmt(d.wn) + ' kg', w12Txt: fmt(w12) + ' kg',
+      chartLabel: 'Gráfico: peso atual de ' + fmt(d.wn) + ' kg. Se interromper hoje, cerca de ' + fmt(w12) + ' kg em 12 meses.',
+      pctTxt: fmt(pct) + '%',
+      lostTxt: fmt(lost) + ' kg em ' + d.dur + (d.dur === 1 ? ' mês' : ' meses'),
+      respTxt: resp[0],
+      respStyle: 'display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 500; padding: 2px 10px; border-radius: 999px; background: ' + resp[1] + '; color: ' + resp[2] + ';',
+      regTxt: '+' + fmt(reg) + ' kg',
+      regRangeTxt: 'faixa de +' + fmt(w12lo - d.wn) + ' a +' + fmt(w12hi - d.wn) + ' kg · peso ≈ ' + fmt(w12) + ' kg',
+      halfTxt: tH == null ? 'mais de 12 meses' : '≈ ' + Math.max(1, Math.round(tH)) + (Math.round(tH) === 1 ? ' mês' : ' meses'),
+      halfSub: 'no cenário central' + (tHH != null ? ' · ≈ ' + Math.max(1, Math.round(tHH)) + ' meses no pior cenário' : ''),
+      resultMsg: pct < 5
+        ? 'Sua perda até agora é pequena. Antes de pensar em manutenção, vale rever o tratamento com a equipe de saúde.'
+        : 'Se o tratamento for interrompido, os estudos indicam que, em média, cerca de 58% do peso perdido volta em 1 ano. Manter o resultado costuma exigir acompanhamento contínuo, com decisões clínicas planejadas sobre o tratamento, alimentação, saúde mental e rotina.',
+      paceTxt: pace,
+      flagTxt: flags.length ? 'Seu perfil está fora da faixa dos estudos (' + flags.join(', ') + '). Considere a projeção apenas uma aproximação.' : ''
+    }, tk);
   }
 
   sendLead(v) {
@@ -559,6 +724,13 @@ class Component extends DCLogic {
     if (this.state.lsending) return;
     if (typeof window === 'undefined' || !window.HomieIntake || !window.HomieIntake.enviarLeadFerramenta) { this.setState({ lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }); return; }
     this.setState({ lerr: 'Enviando seu resultado…', lsending: true });
+    if (t === 'manut') {
+      window.HomieIntake.enviarLead({ nome: l.name, email: l.mail, whatsapp: tel, situacao: null,
+        consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: v.entradas })
+        .then(() => this.setState({ lerr: '', lsent: true, lsending: false }))
+        .catch(() => this.setState({ lsending: false, lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }));
+      return;
+    }
     window.HomieIntake.enviarLeadFerramenta({ ferramenta: Component.TOOLS[t].lead, nome: l.name, email: l.mail, whatsapp: tel,
       consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: v.entradas, resultado: v.summary })
       .then(() => this.setState({ lerr: '', lsent: true, lsending: false }))
@@ -583,14 +755,15 @@ class Component extends DCLogic {
       prot: { ht: '165', w: '88', goal: 'tratamento' },
       passos: { w: '88', now: '4000', goal: '7000' },
       hba1c: { a: '6,1', g: '' },
-      caneta: { c: [true, true, false, true, true, true, false, true] }
+      caneta: { c: [true, true, false, true, true, true, false, true] },
+      manut: { sex: 'F', dur: '10', age: '44', ht: '168', w0: '98', wn: '84', w3: '91' }
     };
     const v = this.view();
     const name = T[t].title;
     const out = {
       tools: Object.keys(T).map((k) => ({ title: T[k].title, sub: T[k].sub, pressed: k === t ? 'true' : 'false', style: toolStyle(k === t), pick: () => this.pick(k) })),
       toolTitle: name,
-      is_imc: t === 'imc', is_gasto: t === 'gasto', is_prot: t === 'prot', is_passos: t === 'passos', is_hba1c: t === 'hba1c', is_caneta: t === 'caneta',
+      is_imc: t === 'imc', is_gasto: t === 'gasto', is_prot: t === 'prot', is_passos: t === 'passos', is_hba1c: t === 'hba1c', is_caneta: t === 'caneta', is_manut: t === 'manut',
       btnLabel: t === 'caneta' ? 'Ver resultado' : 'Calcular',
       emptyMsg: t === 'caneta' ? 'Marque os itens que valem para a sua compra e toque em Ver resultado.' : 'Preencha os dados e toque em Calcular para ver o seu resultado.',
       err: s.err,
@@ -601,10 +774,12 @@ class Component extends DCLogic {
       pHt: f.prot.ht, pW: f.prot.w, pGoal: f.prot.goal, onPHt: setF('prot', 'ht'), onPW: setF('prot', 'w'), onPGoal: setF('prot', 'goal'),
       sW: f.passos.w, sNow: f.passos.now, sGoal: f.passos.goal, onSW: setF('passos', 'w'), onSNow: setF('passos', 'now'), onSGoal: setF('passos', 'goal'),
       hA: f.hba1c.a, hG: f.hba1c.g, onHA: setF('hba1c', 'a'), onHG: setF('hba1c', 'g'),
+      manSex: sexOpts('manut'), fDur: f.manut.dur, fAge: f.manut.age, fHt: f.manut.ht, fW0: f.manut.w0, fWn: f.manut.wn, fW3: f.manut.w3,
+      onDur: setF('manut', 'dur'), onAge: setF('manut', 'age'), onHt: setF('manut', 'ht'), onW0: setF('manut', 'w0'), onWn: setF('manut', 'wn'), onW3: setF('manut', 'w3'),
       canItems: Component.CAN.map((c, i) => ({ label: c[0], checked: !!f.caneta.c[i], toggle: (e) => { const nf = Object.assign({}, this.state.f); const arr = nf.caneta.c.slice(); arr[i] = !!(e && e.target ? e.target.checked : !arr[i]); nf.caneta = { c: arr }; this.setState({ f: nf }); } })),
       objetivo: T[t].obj,
       waRef: 'FERR-' + T[t].lead.toUpperCase(),
-      leadTitle: t === 'caneta' ? 'Receba o guia de compra segura' : 'Receba o seu resultado de ' + name.toLowerCase(),
+      leadTitle: t === 'caneta' ? 'Receba o guia de compra segura' : t === 'manut' ? 'Receba o seu resumo e um guia de manutenção' : 'Receba o seu resultado de ' + name.toLowerCase(),
       leadText: t === 'caneta' ? 'Enviamos a sua checagem e um guia com o que conferir antes de usar qualquer caneta.' : 'Enviamos o resultado e orientações práticas da equipe da clínica sobre o tema.',
       lName: l.name, lMail: l.mail, lTel: l.tel, lC1: l.c1, lC2: l.c2,
       onLName: setL('name'), onLMail: setL('mail'), onLTel: setL('tel'), onLC1: setL('c1', true), onLC2: setL('c2', true),
