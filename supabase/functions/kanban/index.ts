@@ -27,6 +27,7 @@
 import { duplicadoRecente, rotuloIA } from "../_shared/experiencia.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
+import { tarefaUnica } from "../_shared/tarefas.ts";
 
 const s = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { db: { schema: "clinica" }, auth: { persistSession: false } });
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "content-type, x-prototipo-token, authorization, apikey", "Access-Control-Allow-Methods": "POST, OPTIONS" };
@@ -63,6 +64,38 @@ Deno.serve(async (req) => {
       return json({ cards: data, canais });
     }
 
+    if (b.acao === "prontidao") {
+      // O que ainda impede a equipe de operar: conteúdos sem aprovação, equipe, certificado, modelos da Meta e filas
+      const conta = async (tab: string, filtro?: (q: any) => any) => { let q = s.from(tab).select("*", { count: "exact", head: true }); if (filtro) q = filtro(q); return (await q).count ?? 0; };
+      const ESSENCIAIS = ["boas_vindas_tratamento", "lembrete_dose", "exames_pendentes", "receita_vencendo"];
+      const [regras, profs, cert, cfgAg] = await Promise.all([
+        s.from("regua_regras").select("id, nome, status, essencial"),
+        s.from("profissionais").select("id, nome, papel, ativo"),
+        s.from("certificados").select("titular, valido_ate, ativo, profissional_id").eq("ativo", true).is("removido_em", null),
+        s.from("agendador_config").select("*").limit(1).maybeSingle(),
+      ]);
+      const agora = new Date().toISOString();
+      const [faqAp, faqTot, bibAp, bibTot, contAp, contTot, exPend, slaEst, urg] = await Promise.all([
+        conta("respostas_prontas", (q) => q.eq("tipo", "faq").eq("status", "aprovado")), conta("respostas_prontas", (q) => q.eq("tipo", "faq").neq("status", "arquivado")),
+        conta("biblioteca", (q) => q.eq("status", "aprovado")), conta("biblioteca", (q) => q.neq("status", "arquivado")),
+        conta("conteudos_educativos", (q) => q.eq("status", "aprovado")), conta("conteudos_educativos", (q) => q.neq("status", "arquivado")),
+        conta("exames", (q) => q.eq("status", "pendente_revisao")),
+        conta("tarefas", (q) => q.in("status", ["aberta", "em_andamento"]).lt("sla_ate", agora)),
+        conta("tarefas", (q) => q.in("status", ["aberta", "em_andamento"]).eq("tipo", "urgencia")),
+      ]);
+      const ativos = (profs.data ?? []).filter((p) => p.ativo);
+      const simulacao = ativos.filter((p) => /simula|prot[oó]tipo/i.test(p.nome));
+      const reais = ativos.filter((p) => !simulacao.includes(p));
+      const certDT = (cert.data ?? []).find((c) => reais.some((p) => p.id === c.profissional_id && p.papel === "diretor_tecnico"));
+      return json({
+        regua: { essenciais: (regras.data ?? []).filter((r) => ESSENCIAIS.includes(r.id)).map((r) => ({ id: r.id, nome: r.nome, status: r.status })), aprovadas: (regras.data ?? []).filter((r) => r.status === "aprovada" && r.id !== "personalizado").length, total: (regras.data ?? []).filter((r) => r.id !== "personalizado").length },
+        faq: { aprovadas: faqAp, total: faqTot }, biblioteca: { aprovados: bibAp, total: bibTot }, conteudos: { aprovados: contAp, total: contTot },
+        equipe: { reais: reais.map((p) => ({ nome: p.nome, papel: p.papel })), simulacao: simulacao.map((p) => p.nome) },
+        certificado: certDT ? { titular: certDT.titular, valido_ate: certDT.valido_ate } : null,
+        modelos_meta: !!(cfgAg.data as Record<string, unknown> | null)?.templates_ativos,
+        filas: { exames_para_conferir: exPend, sla_estourado: slaEst, urgencias: urg },
+      });
+    }
     if (b.acao === "reengajar") {
       const { data: p } = await s.from("pacientes").select("id, wa_id, nome").eq("id", b.paciente_id).single();
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
@@ -82,7 +115,7 @@ Deno.serve(async (req) => {
       const r = await enviarWA(p!.wa_id, body);
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", wa_message_id: r.id, conteudo: dentro ? texto : "[template reengajamento]", payload: { to: p!.wa_id, ...body }, tipo: body.type });
       await s.from("engajamento").insert({ paciente_id: p!.id, evento: "reengajamento_enviado", pontos: 0, metadata: { via: "kanban", template: !dentro } });
-      await s.from("tarefas").insert({ paciente_id: p!.id, tipo: "retorno", prioridade: "normal", sla_ate: new Date(Date.now() + 48 * 3600 * 1000).toISOString(), descricao: "Reengajamento enviado pelo Kanban: se não responder em 48 h, ligar." });
+      await tarefaUnica(s, { paciente_id: p!.id, tipo: "retorno", prioridade: "normal", sla_ate: new Date(Date.now() + 48 * 3600 * 1000).toISOString(), descricao: "Reengajamento enviado pelo Kanban: se não responder em 48 h, ligar." }, "Reengajamento enviado");
       return json({ ok: true, via: dentro ? "mensagem" : "template", erro: r.erro });
     }
 

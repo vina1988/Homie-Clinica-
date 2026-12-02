@@ -22,6 +22,7 @@
  *  config / config_salvar                  regras gerais (antecedência, janela, lembretes)
  */
 import { db, json, cors, binario } from "../_shared/db.ts";
+import { tarefaUnica } from "../_shared/tarefas.ts";
 import { exigir, pode, eMedico } from "../_shared/acesso.ts";
 import * as wa from "../_shared/whatsapp.ts";
 import { horariosLivres, opcoesParaPaciente, reservar, cancelar, entrarNaSala, textoConfirmacao, emailConsulta, linkSala, configAgenda, identProf } from "../_shared/teleconsulta.ts";
@@ -264,8 +265,8 @@ Deno.serve(async (req) => {
       if (!["marcado", "confirmado", "em_andamento"].includes(ag.status)) return json({ erro: `Consulta ${ag.status}.` }, 409);
       if (+agora < +new Date(ag.inicio) + 10 * 60000) return json({ erro: "Espere pelo menos 10 minutos depois do horário para marcar falta." }, 409);
       await s.from("agendamentos").update({ status: "falta" }).eq("id", ag.id);
-      await s.from("tarefas").insert({ paciente_id: ag.paciente_id, tipo: "retorno", dominio: ag.dominio, prioridade: "normal", sla_ate: new Date(agora.getTime() + 24 * 3600000).toISOString(),
-        descricao: `Paciente não compareceu à teleconsulta de ${quandoExtenso(new Date(ag.inicio))}: oferecer novo horário.` });
+      await tarefaUnica(s, { paciente_id: ag.paciente_id, tipo: "retorno", dominio: ag.dominio, prioridade: "normal", sla_ate: new Date(agora.getTime() + 24 * 3600000).toISOString(),
+        descricao: `Paciente não compareceu à teleconsulta de ${quandoExtenso(new Date(ag.inicio))}: oferecer novo horário.` }, "Paciente não compareceu");
       await audit("TELECONSULTA_FALTA", ag.id);
       const { data: pac } = await s.from("pacientes").select("id, wa_id, nome").eq("id", ag.paciente_id).single();
       const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", ag.paciente_id).single();

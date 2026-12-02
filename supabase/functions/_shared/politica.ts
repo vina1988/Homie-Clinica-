@@ -170,7 +170,7 @@ export const SALVAGUARDAS_EXCEPCIONAVEIS: Salvaguarda[] = ["exames_antes_da_rece
 export const SALVAGUARDA_ACAO: Partial<Record<Salvaguarda, { motivo: string; como: string }>> = {
   exames_antes_da_receita: {
     motivo: "Antes da primeira receita, a política Homie exige exames basais (ABESO, orientação 4: glicemia ou HbA1c, função renal e hepática, lipídeos e Lp(a)) para checar contraindicações e riscos do GLP-1: pancreatite, doença renal, hepatopatia, diabetes não diagnosticado e risco de hipoglicemia.",
-    como: "Libera quando houver ao menos um exame conferido no prontuário. Peça os exames ao paciente, confira os laudos já recebidos ou, se clinicamente justificável, peça exceção ao líder clínico.",
+    como: "Libera quando houver ao menos um exame conferido com coleta nos últimos 6 meses. Laudos antigos ficam no histórico, mas não liberam. Confira os laudos recebidos, peça exames recentes ao paciente ou, se clinicamente justificável, peça exceção ao líder clínico.",
   },
   video_primeira_consulta: {
     motivo: "A primeira prescrição exige consulta síncrona por vídeo (não só questionário), conforme a política Homie e a Res. CFM 2.314/2022.",

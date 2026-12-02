@@ -40,18 +40,21 @@ import { pendenciasReceita, checarDoseFlex, SALVAGUARDA_TEXTO, SALVAGUARDA_ACAO,
 async function estadoSalvaguardas(s: any, pid: string) {
   const { data: av } = await s.from("avaliacoes").select("id, desvios, salvaguardas_bloqueantes, politica_versao, created_at").eq("paciente_id", pid).eq("tipo", "inicial").order("created_at", { ascending: false }).limit(1).maybeSingle();
   const hoje = new Date().toISOString().slice(0, 10);
-  const [{ count: nLaudos }, { count: nPend }, { data: exc }] = await Promise.all([
+  const seisMeses = new Date(Date.now() - 183 * 864e5).toISOString().slice(0, 10);
+  const [{ count: nLaudos }, { count: nPend }, { data: exc }, { count: nConfTot }] = await Promise.all([
     s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("tipo", "exame").is("excluido_em", null),
     s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "pendente_revisao"),
     s.from("excecoes_clinicas").select("id, tipo, item, justificativa, mitigacao, validade_ate, status, created_at, decidido_em, nota_decisao, autoaprovada, receita_id, solicitante:solicitado_por(nome), decisor:decidido_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(20),
+    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "confirmado"),
   ]);
   const excecoes = exc ?? [];
   const excAprovadas = excecoes.filter((x: { status: string; validade_ate: string }) => x.status === "aprovada" && x.validade_ate >= hoje);
-  if (!av) return { avaliacao: null, desvios: [], registros: [], pendentes: [] as Salvaguarda[], excecoes, acoes: SALVAGUARDA_ACAO, excepcionaveis: SALVAGUARDAS_EXCEPCIONAVEIS, exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: 0 } };
+  if (!av) return { avaliacao: null, desvios: [], registros: [], pendentes: [] as Salvaguarda[], excecoes, acoes: SALVAGUARDA_ACAO, excepcionaveis: SALVAGUARDAS_EXCEPCIONAVEIS, exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: nConfTot ?? 0, recentes: 0 } };
   const [{ data: reg }, { count: nEx }, { data: tcle }, { count: nVideo }] = await Promise.all([
     s.from("salvaguardas_registro").select("salvaguarda, observacao, cumprida_em, profissional_id").eq("avaliacao_id", av.id),
-    // só exame CONFERIDO libera a receita: laudo anexado ou leitura da IA não conferida não bastam
-    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "confirmado"),
+    // só exame CONFERIDO e RECENTE (coleta nos últimos 6 meses) libera a receita: laudo antigo, anexado ou não conferido não basta
+    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "confirmado")
+      .or(`data_coleta.gte.${seisMeses},and(data_coleta.is.null,created_at.gte.${seisMeses})`),
     s.from("consentimentos").select("aceito, created_at").eq("paciente_id", pid).eq("tipo", "uso_fora_da_bula").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     s.from("atendimentos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("modalidade", "video").not("assinado_em", "is", null),
   ]);
@@ -61,11 +64,21 @@ async function estadoSalvaguardas(s: any, pid: string) {
     excecoes: excAprovadas.filter((x: { tipo: string }) => x.tipo === "salvaguarda").map((x: { item: string }) => x.item as Salvaguarda),
   });
   return { avaliacao: av, desvios: av.desvios ?? [], registros: reg ?? [], pendentes, tcle: tcle ?? null, excecoes, acoes: SALVAGUARDA_ACAO, excepcionaveis: SALVAGUARDAS_EXCEPCIONAVEIS,
-    exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: nEx ?? 0 } };
+    exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: nConfTot ?? 0, recentes: nEx ?? 0 } };
 }
 
 const TIPOS = ["exame", "foto_progresso", "foto_balanca", "documento"];
 const MIMES: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
+
+
+/** Sem valores de laudo para conferir, a tarefa "Exame recebido" deixa de fazer sentido: conclui. */
+// deno-lint-ignore no-explicit-any
+async function fecharTarefaExame(s: any, pacienteId: string, profId: string) {
+  const { count } = await s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pacienteId).eq("status", "pendente_revisao");
+  if ((count ?? 0) > 0) return;
+  await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString(), resolucao: { motivo: "valores do laudo conferidos", profissional_id: profId } })
+    .eq("paciente_id", pacienteId).in("status", ["aberta", "em_andamento"]).like("descricao", "Exame recebido%");
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -134,6 +147,7 @@ Deno.serve(async (req) => {
       if (r.error) return json({ erro: r.error.message }, 400);
       if (av.alerta && reg.status === "confirmado") await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "retorno", prioridade: av.nivel === "critico" ? "urgente" : "alta", sla_ate: new Date(Date.now() + 12 * 3600e3).toISOString(), descricao: `Exame com alerta: ${reg.exame} = ${valor} ${reg.unidade ?? ""} — ${av.alerta}` });
       await audit("EXAME_SALVO", b.paciente_id, { id: r.data.id, status: reg.status });
+      if (reg.status !== "pendente_revisao") await fecharTarefaExame(s, b.paciente_id, prof.id);
       return json({ ok: true, exame: r.data });
     }
     if (b.acao === "exames_confirmar_lote") {
@@ -145,6 +159,7 @@ Deno.serve(async (req) => {
       const graves = (ls ?? []).filter((x) => x.nivel === "critico" || x.alerta);
       for (const x of graves) await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "retorno", prioridade: x.nivel === "critico" ? "urgente" : "alta", sla_ate: new Date(Date.now() + 12 * 3600e3).toISOString(), descricao: `Exame com alerta: ${x.exame} = ${x.valor} ${x.unidade ?? ""}${x.alerta ? " — " + x.alerta : ""}` });
       await audit("EXAMES_CONFIRMADOS_LOTE", b.paciente_id, { n: ls?.length ?? 0 });
+      await fecharTarefaExame(s, b.paciente_id, prof.id);
       return json({ ok: true, confirmados: ls?.length ?? 0 });
     }
     if (b.acao === "exames_interpretar") {

@@ -165,6 +165,8 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
 .passo.ok{border-color:#a6f4c5;background:#f6fef9}.passo.ok b{background:#12b76a;color:#fff}.passo.pend b{background:#fdb022;color:#fff}
 @media(max-width:900px){.passos-rx{grid-template-columns:1fr 1fr}}
 .trava{margin-top:8px;padding:10px 12px;border:1px solid #fecdca;background:#fffbfa;border-radius:10px;font-size:13.5px;display:flex;flex-direction:column;gap:3px}
+.prontidao{margin-bottom:12px;border-left:4px solid #f79009}.prontidao.ok{border-left-color:#12b76a}.prontidao summary{cursor:pointer;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pr-item{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #f2f4f7}.pr-item:first-of-type{border-top:0}
 </style>
 </head>
 <body>
@@ -179,6 +181,7 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   <a href="#/conversas" data-p="conversas"><span class="ic">✉</span>Conversas (WhatsApp)<span class="badge r" id="bConv">–</span></a>
   <a href="#/canal" data-p="canal"><span class="ic">◎</span>Qualidade do canal<span class="badge" id="bCanal">–</span></a>
   <a href="#/ia" data-p="ia"><span class="ic">✓</span>Validação de IA<span class="badge" id="bIA">–</span></a>
+  <a href="#/conteudos" data-p="conteudos"><span class="ic">▶</span>Conteúdos do plano</a>
   <a href="#/excecoes" data-p="excecoes"><span class="ic">⚖</span>Exceções clínicas<span class="badge r" id="bExc">–</span></a>
   <div class="grupo">Indicadores</div>
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
@@ -210,9 +213,11 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   </div>
 
   <section class="pag" id="pExcecoes" hidden></section>
+  <section class="pag" id="pConteudos" hidden><div class="card" id="conteudosBox"></div></section>
 
   <!-- INÍCIO -->
   <section class="pag" id="pInicio">
+    <div id="prontidao"></div>
     <div class="kpis" id="kpis"></div>
     <div class="duas">
       <div class="card"><h2>Prioridades agora</h2><p class="muted">Tarefas abertas por prioridade e prazo (SLA).</p><div id="iniTarefas"></div></div>
@@ -253,7 +258,7 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
     <div class="filtros">
       <div class="seg" id="kGrupo"><button data-v="fase" class="on">Estágio de tratamento</button><button data-v="engajamento">Estágio de engajamento</button></div>
       <select id="kFiltro"><option value="">Todo engajamento</option></select>
-      <button class="btn sec sm" id="kSemear">Recriar pacientes de demonstração</button>
+      <button class="btn sec sm" id="kSemear" hidden>Recriar pacientes de demonstração</button>
     </div>
     <div class="board" id="board"></div>
     <p class="muted">Arraste entre colunas de tratamento só para pausar, encerrar, passar para manutenção ou retomar (com motivo na auditoria). Mudança de fase clínica vem da decisão médica; o engajamento é calculado.</p>
@@ -518,7 +523,7 @@ new MutationObserver(() => carregarMiniaturas()).observe(document.body, { childL
 document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-abrir]"); if (!a) return; e.preventDefault(); abrirBlob(apiBin({ acao: "arquivo_conteudo", id: a.dataset.abrir }, URL_P)); });
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", agenda: "fila", excecoes: "prescricao", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", agenda: "fila", excecoes: "prescricao", conteudos: "protocolo", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
 // Páginas que pedem nível acima de "ver" (Qualidade do canal: só quem administra o canal, isto é, a direção)
 const MENU_NIVEL = { canal: "administrar", excecoes: "decidir" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
@@ -640,6 +645,7 @@ function render() {
   if (pagina === "parceiros") renderParceiros();
   if (pagina === "canal") renderCanal();
   if (pagina === "excecoes") renderExcecoes();
+  if (pagina === "conteudos") renderCuradoria($("#conteudosBox"));
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -861,6 +867,57 @@ async function renderContatosPaciente(alvo, c) {
 
 // ---------- PLANO DE CUIDADO (entregável ao paciente) ----------
 const linhas = (t) => String(t || "").split("\n").map((x) => x.trim()).filter(Boolean);
+// Curadoria de conteúdos: na página própria e dentro do plano do paciente
+async function renderCuradoria(box = $("#plBib")) {
+  if (!box) return;
+  try {
+    const { conteudos } = await api({ acao: "conteudos" }, URL_PL); const adm = posso("protocolo", "administrar"), edt = posso("protocolo", "editar");
+    const PIL = { alimentacao: "Alimentação", atividade_fisica: "Movimento", sono: "Sono", estresse_saude_mental: "Mente", substancias: "Álcool e cigarro", relacoes: "Estilo de vida e vínculos", tratamento: "Tratamento", obesidade: "Obesidade", habitos: "Hábitos" };
+    const TIP = { video: "Vídeo", playlist: "Série de vídeos", palestra: "Palestra", documentario: "Documentário", filme: "Filme", serie: "Série", livro: "Livro", artigo: "Texto", podcast: "Podcast", canal: "Canal", material: "Material", parceiro: "Parceiro" };
+    const FMT = { curto: "curto (até 10 min)", medio: "médio (10 a 30 min)", longo: "longo" }, OBJ = { aprender: "aprender", praticar: "praticar", inspirar: "inspirar" };
+    const FASES = { avaliacao: "Avaliação", tratamento: "Tratamento", manutencao: "Manutenção", sem_medicacao: "Sem medicação" };
+    const EST = { pre_contemplacao: "Pré-contemplação", contemplacao: "Contemplação", preparacao: "Preparação", acao: "Ação", manutencao: "Manutenção" };
+    const linha = (k) => `<div class="flag" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div style="min-width:0;flex:1">
+        <a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(k.titulo)}</b></a> <span class="chip">${esc(TIP[k.tipo] || k.tipo)}</span>${k.formato ? ` <span class="chip">${esc(FMT[k.formato])}${k.duracao_min ? " · " + k.duracao_min + " min" : ""}</span>` : ""} <span class="chip">${esc(PIL[k.pilar] || k.pilar)}</span>${k.objetivo ? ` <span class="chip">${esc(OBJ[k.objetivo])}</span>` : ""}
+        <div class="muted" style="font-size:12px">${esc(k.fonte)}${k.onde_acessar ? " · " + esc(k.onde_acessar) : ""}${k.idioma ? " · " + esc(k.idioma) : ""}${k.fases?.length ? " · fases: " + k.fases.map((x) => FASES[x] || x).join(", ") : ""}${k.estagios?.length ? " · estágios: " + k.estagios.map((x) => EST[x] || x).join(", ") : ""}${k.verificado_em ? " · link conferido em " + dataBR(k.verificado_em) : " · link não conferido"}</div>
+        ${k.motivo_curadoria ? `<div style="font-size:13px;margin-top:3px"><b>Por que:</b> ${esc(k.motivo_curadoria)}</div>` : ""}${k.avisos ? `<div style="font-size:13px;color:#b54708;margin-top:3px"><b>Atenção:</b> ${esc(k.avisos)}</div>` : ""}${k.observacao ? `<div class="muted" style="font-size:12px">${esc(k.observacao)}</div>` : ""}</div>
+        <div style="display:flex;gap:6px;align-items:start">${adm && k.status !== "aprovado" ? `<button class="btn sm" data-cst="${esc(k.id)}" data-v="aprovado">Aprovar</button>` : ""}${adm && k.status !== "arquivado" ? `<button class="btn sec sm" data-cst="${esc(k.id)}" data-v="arquivado">Arquivar</button>` : ""}${edt ? `<button class="btn sec sm" data-ced="${esc(k.id)}">Editar</button>` : ""}</div></div></div>`;
+    const grupo = (st, rot) => { const l = conteudos.filter((k) => k.status === st); return l.length ? `<h3>${rot} (${l.length})</h3>${l.map(linha).join("")}` : ""; };
+    box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Curadoria de conteúdos</h2>${edt ? '<button class="btn sm" id="cNovo">Adicionar conteúdo</button>' : ""}</div>
+      <p class="muted" style="font-size:13px">Vídeos curtos, médios e longos, livros, filmes e séries. O plano escolhe até 6 por paciente, pelos pilares, fase e estágio. Só os aprovados entram; qualquer edição volta para rascunho. Página inicial de site não é conteúdo.</p>
+      <div id="cForm"></div>${grupo("rascunho", "Para aprovar")}${grupo("aprovado", "Aprovados")}<details><summary class="muted">Arquivados</summary>${grupo("arquivado", "Arquivados")}</details>`;
+    $$("[data-cst]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "conteudo_status", id: b.dataset.cst, status: b.dataset.v }, URL_PL); renderCuradoria(box); } catch (e) { alert(e.message); } }));
+    const form = (k) => {
+      const chk = (nome, mapa, sel) => Object.entries(mapa).map(([v, r]) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" data-${nome}="${v}" ${(sel || []).includes(v) ? "checked" : ""}>${r}</label>`).join("");
+      const opt = (mapa, sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : "") + Object.entries(mapa).map(([v, r]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${r}</option>`).join("");
+      $("#cForm").innerHTML = `<div class="card" style="margin:10px 0;background:#fafafa"><h3 style="margin-top:0">${k ? "Editar conteúdo" : "Novo conteúdo"}</h3>
+        <label>Link (https)</label><div style="display:flex;gap:6px"><input id="cfUrl" style="flex:1" value="${esc(k?.url || "")}" placeholder="https://www.youtube.com/watch?v=..."><button class="btn sec sm" id="cfVer">Verificar link</button></div><div id="cfVerMsg" style="font-size:12px;margin-top:4px"></div>
+        <div class="row2" style="margin-top:6px"><div><label>Título</label><input id="cfTit" style="width:100%" value="${esc(k?.titulo || "")}"></div><div><label>Fonte (canal, autor, editora)</label><input id="cfFon" style="width:100%" value="${esc(k?.fonte || "")}"></div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><label>Tipo<br><select id="cfTip">${opt(TIP, k?.tipo || "video")}</select></label><label>Pilar<br><select id="cfPil">${opt(PIL, k?.pilar || "habitos")}</select></label><label>Formato<br><select id="cfFmt">${opt(FMT, k?.formato || "", "—")}</select></label><label>Duração (min)<br><input id="cfDur" type="number" min="1" style="width:80px" value="${esc(k?.duracao_min ?? "")}"></label><label>Objetivo<br><select id="cfObj">${opt(OBJ, k?.objetivo || "", "—")}</select></label><label>Idioma<br><select id="cfIdi">${opt({ "pt-BR": "português", legendado: "legendado em português", en: "inglês" }, k?.idioma || "pt-BR")}</select></label></div>
+        <div style="margin-top:6px"><span class="muted" style="font-size:12px">Fases da jornada (vazio = todas):</span><br>${chk("cff", FASES, k?.fases)}</div>
+        <div style="margin-top:4px"><span class="muted" style="font-size:12px">Estágios de mudança do pilar (vazio = todos):</span><br>${chk("cfe", EST, k?.estagios)}</div>
+        <div class="row2" style="margin-top:6px"><div><label>Onde acessar</label><input id="cfOnde" style="width:100%" value="${esc(k?.onde_acessar || "")}" placeholder="YouTube (grátis), Netflix, livrarias..."></div><div><label style="display:inline-flex;gap:6px;margin-top:22px"><input type="checkbox" id="cfGra" ${k?.gratuito ? "checked" : ""}> gratuito</label> <label style="display:inline-flex;gap:6px"><input type="checkbox" id="cfPar" ${k?.parceiro ? "checked" : ""}> parceiro comercial</label></div></div>
+        <label>Descrição curta (o que é)</label><input id="cfDes" style="width:100%" value="${esc(k?.descricao || "")}">
+        <label>Por que este conteúdo ajuda o paciente (obrigatório)</label><input id="cfMot" style="width:100%" value="${esc(k?.motivo_curadoria || "")}">
+        <label>Atenção para quem aprova (vieses, estigma, informação contestada)</label><input id="cfAvi" style="width:100%" value="${esc(k?.avisos || "")}">
+        <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="cfSalvar">Salvar como rascunho</button><button class="btn sec sm" id="cfCanc">Cancelar</button><span id="cfMsg" class="erro"></span></div></div>`;
+      let verificado = false;
+      $("#cfCanc").onclick = () => ($("#cForm").innerHTML = "");
+      $("#cfUrl").oninput = () => { verificado = false; };
+      $("#cfVer").onclick = async () => { const m = $("#cfVerMsg"); m.textContent = "Verificando…"; m.style.color = "";
+        try { const r = await api({ acao: "conteudo_verificar", url: $("#cfUrl").value }, URL_PL); verificado = !!r.ok;
+          if (r.ok) { m.style.color = "#067647"; m.textContent = "Link funcionando" + (r.titulo ? `: ${r.titulo}` : "") + (r.fonte ? ` (${r.fonte})` : ""); if (r.url) $("#cfUrl").value = r.url; if (!$("#cfTit").value && r.titulo) $("#cfTit").value = r.titulo; if (!$("#cfFon").value && r.fonte) $("#cfFon").value = r.fonte; if (r.tipo === "video") $("#cfTip").value = "video"; }
+          else { m.style.color = "#c0261b"; m.textContent = "Não confirmado: " + (r.motivo || "verifique o link"); } } catch (e) { m.style.color = "#c0261b"; m.textContent = e.message; } };
+      $("#cfSalvar").onclick = async () => { try {
+        const conteudo = { id: k?.id, url: $("#cfUrl").value, titulo: $("#cfTit").value, fonte: $("#cfFon").value, tipo: $("#cfTip").value, pilar: $("#cfPil").value, formato: $("#cfFmt").value || null, duracao_min: $("#cfDur").value || null, objetivo: $("#cfObj").value || null, idioma: $("#cfIdi").value,
+          fases: $$("[data-cff]").filter((x) => x.checked).map((x) => x.dataset.cff), estagios: $$("[data-cfe]").filter((x) => x.checked).map((x) => x.dataset.cfe), onde_acessar: $("#cfOnde").value, gratuito: $("#cfGra").checked, parceiro: $("#cfPar").checked, descricao: $("#cfDes").value, motivo_curadoria: $("#cfMot").value, avisos: $("#cfAvi").value };
+        await api({ acao: "conteudo_salvar", conteudo, verificado }, URL_PL); renderCuradoria(box); } catch (e) { $("#cfMsg").textContent = e.message; } };
+    };
+    if ($("#cNovo")) $("#cNovo").onclick = () => form(null);
+    $$("[data-ced]").forEach((b) => (b.onclick = () => { form(conteudos.find((k) => k.id === b.dataset.ced)); $("#cForm").scrollIntoView({ block: "start", behavior: "smooth" }); }));
+  } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
+}
+
 async function renderPlano(alvo, c) {
   const d = await api({ acao: "ultimo", paciente_id: c.id }, URL_PL);
   const pub = d.planos.find((x) => x.status === "publicado"), rasc = d.planos.find((x) => x.status === "rascunho");
@@ -892,7 +949,7 @@ async function renderPlano(alvo, c) {
       <div id="plMsg" class="erro" style="margin-top:6px"></div></div>
       ${posso("protocolo", "ver") ? '<div class="card" style="margin-top:10px" id="plBib"></div>' : ""}</div>
     <div><div class="muted" style="margin:0 0 4px">Etapas do material (marque o que entra para o paciente)</div>${secHTML}</div></div>`;
-  ligaTopo(); renderBiblioteca();
+  ligaTopo(); renderCuradoria();
   // Curadoria no plano: a seleção automática pode ser ajustada pela equipe
   const extras = [];
   if ($("#plCtAdd")) api({ acao: "conteudos" }, URL_PL).then(({ conteudos }) => {
@@ -934,55 +991,6 @@ async function renderPlano(alvo, c) {
     $("#plNovo").onclick = async () => { if (rasc && !confirm("Refazer descarta as edições do rascunho atual. Continuar?")) return; try { await api({ acao: "rascunho", paciente_id: c.id }, URL_PL); renderPlano(alvo, c); } catch (e) { alert(e.message); } };
     if ($("#plCopiar")) $("#plCopiar").onclick = async () => { const l = `${d.url_base}#${pub.token_publico}`; try { await navigator.clipboard.writeText(l); $("#plCopiar").textContent = "Copiado"; } catch { prompt("Link do plano:", l); } };
     if ($("#plRevogar")) $("#plRevogar").onclick = async () => { if (!confirm("Revogar o link? O paciente perde o acesso até um novo plano ser publicado.")) return; try { await api({ acao: "revogar", plano_id: pub.id }, URL_PL); renderPlano(alvo, c); } catch (e) { alert(e.message); } };
-  }
-  async function renderBiblioteca() {
-    const box = $("#plBib"); if (!box) return;
-    try {
-      const { conteudos } = await api({ acao: "conteudos" }, URL_PL); const adm = posso("protocolo", "administrar"), edt = posso("protocolo", "editar");
-      const PIL = { alimentacao: "Alimentação", atividade_fisica: "Movimento", sono: "Sono", estresse_saude_mental: "Mente", substancias: "Álcool e cigarro", relacoes: "Estilo de vida e vínculos", tratamento: "Tratamento", obesidade: "Obesidade", habitos: "Hábitos" };
-      const TIP = { video: "Vídeo", playlist: "Série de vídeos", palestra: "Palestra", documentario: "Documentário", filme: "Filme", serie: "Série", livro: "Livro", artigo: "Texto", podcast: "Podcast", canal: "Canal", material: "Material", parceiro: "Parceiro" };
-      const FMT = { curto: "curto (até 10 min)", medio: "médio (10 a 30 min)", longo: "longo" }, OBJ = { aprender: "aprender", praticar: "praticar", inspirar: "inspirar" };
-      const FASES = { avaliacao: "Avaliação", tratamento: "Tratamento", manutencao: "Manutenção", sem_medicacao: "Sem medicação" };
-      const EST = { pre_contemplacao: "Pré-contemplação", contemplacao: "Contemplação", preparacao: "Preparação", acao: "Ação", manutencao: "Manutenção" };
-      const linha = (k) => `<div class="flag" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div style="min-width:0;flex:1">
-          <a href="${esc(k.url)}" target="_blank" rel="noopener noreferrer"><b>${esc(k.titulo)}</b></a> <span class="chip">${esc(TIP[k.tipo] || k.tipo)}</span>${k.formato ? ` <span class="chip">${esc(FMT[k.formato])}${k.duracao_min ? " · " + k.duracao_min + " min" : ""}</span>` : ""} <span class="chip">${esc(PIL[k.pilar] || k.pilar)}</span>${k.objetivo ? ` <span class="chip">${esc(OBJ[k.objetivo])}</span>` : ""}
-          <div class="muted" style="font-size:12px">${esc(k.fonte)}${k.onde_acessar ? " · " + esc(k.onde_acessar) : ""}${k.idioma ? " · " + esc(k.idioma) : ""}${k.fases?.length ? " · fases: " + k.fases.map((x) => FASES[x] || x).join(", ") : ""}${k.estagios?.length ? " · estágios: " + k.estagios.map((x) => EST[x] || x).join(", ") : ""}${k.verificado_em ? " · link conferido em " + dataBR(k.verificado_em) : " · link não conferido"}</div>
-          ${k.motivo_curadoria ? `<div style="font-size:13px;margin-top:3px"><b>Por que:</b> ${esc(k.motivo_curadoria)}</div>` : ""}${k.avisos ? `<div style="font-size:13px;color:#b54708;margin-top:3px"><b>Atenção:</b> ${esc(k.avisos)}</div>` : ""}${k.observacao ? `<div class="muted" style="font-size:12px">${esc(k.observacao)}</div>` : ""}</div>
-          <div style="display:flex;gap:6px;align-items:start">${adm && k.status !== "aprovado" ? `<button class="btn sm" data-cst="${esc(k.id)}" data-v="aprovado">Aprovar</button>` : ""}${adm && k.status !== "arquivado" ? `<button class="btn sec sm" data-cst="${esc(k.id)}" data-v="arquivado">Arquivar</button>` : ""}${edt ? `<button class="btn sec sm" data-ced="${esc(k.id)}">Editar</button>` : ""}</div></div></div>`;
-      const grupo = (st, rot) => { const l = conteudos.filter((k) => k.status === st); return l.length ? `<h3>${rot} (${l.length})</h3>${l.map(linha).join("")}` : ""; };
-      box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">Curadoria de conteúdos</h2>${edt ? '<button class="btn sm" id="cNovo">Adicionar conteúdo</button>' : ""}</div>
-        <p class="muted" style="font-size:13px">Vídeos curtos, médios e longos, livros, filmes e séries. O plano escolhe até 6 por paciente, pelos pilares, fase e estágio. Só os aprovados entram; qualquer edição volta para rascunho. Página inicial de site não é conteúdo.</p>
-        <div id="cForm"></div>${grupo("rascunho", "Para aprovar")}${grupo("aprovado", "Aprovados")}<details><summary class="muted">Arquivados</summary>${grupo("arquivado", "Arquivados")}</details>`;
-      $$("[data-cst]").forEach((b) => (b.onclick = async () => { try { await api({ acao: "conteudo_status", id: b.dataset.cst, status: b.dataset.v }, URL_PL); renderBiblioteca(); } catch (e) { alert(e.message); } }));
-      const form = (k) => {
-        const chk = (nome, mapa, sel) => Object.entries(mapa).map(([v, r]) => `<label style="display:inline-flex;gap:4px;margin-right:10px"><input type="checkbox" data-${nome}="${v}" ${(sel || []).includes(v) ? "checked" : ""}>${r}</label>`).join("");
-        const opt = (mapa, sel, vazio) => (vazio ? `<option value="">${vazio}</option>` : "") + Object.entries(mapa).map(([v, r]) => `<option value="${v}" ${sel === v ? "selected" : ""}>${r}</option>`).join("");
-        $("#cForm").innerHTML = `<div class="card" style="margin:10px 0;background:#fafafa"><h3 style="margin-top:0">${k ? "Editar conteúdo" : "Novo conteúdo"}</h3>
-          <label>Link (https)</label><div style="display:flex;gap:6px"><input id="cfUrl" style="flex:1" value="${esc(k?.url || "")}" placeholder="https://www.youtube.com/watch?v=..."><button class="btn sec sm" id="cfVer">Verificar link</button></div><div id="cfVerMsg" style="font-size:12px;margin-top:4px"></div>
-          <div class="row2" style="margin-top:6px"><div><label>Título</label><input id="cfTit" style="width:100%" value="${esc(k?.titulo || "")}"></div><div><label>Fonte (canal, autor, editora)</label><input id="cfFon" style="width:100%" value="${esc(k?.fonte || "")}"></div></div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><label>Tipo<br><select id="cfTip">${opt(TIP, k?.tipo || "video")}</select></label><label>Pilar<br><select id="cfPil">${opt(PIL, k?.pilar || "habitos")}</select></label><label>Formato<br><select id="cfFmt">${opt(FMT, k?.formato || "", "—")}</select></label><label>Duração (min)<br><input id="cfDur" type="number" min="1" style="width:80px" value="${esc(k?.duracao_min ?? "")}"></label><label>Objetivo<br><select id="cfObj">${opt(OBJ, k?.objetivo || "", "—")}</select></label><label>Idioma<br><select id="cfIdi">${opt({ "pt-BR": "português", legendado: "legendado em português", en: "inglês" }, k?.idioma || "pt-BR")}</select></label></div>
-          <div style="margin-top:6px"><span class="muted" style="font-size:12px">Fases da jornada (vazio = todas):</span><br>${chk("cff", FASES, k?.fases)}</div>
-          <div style="margin-top:4px"><span class="muted" style="font-size:12px">Estágios de mudança do pilar (vazio = todos):</span><br>${chk("cfe", EST, k?.estagios)}</div>
-          <div class="row2" style="margin-top:6px"><div><label>Onde acessar</label><input id="cfOnde" style="width:100%" value="${esc(k?.onde_acessar || "")}" placeholder="YouTube (grátis), Netflix, livrarias..."></div><div><label style="display:inline-flex;gap:6px;margin-top:22px"><input type="checkbox" id="cfGra" ${k?.gratuito ? "checked" : ""}> gratuito</label> <label style="display:inline-flex;gap:6px"><input type="checkbox" id="cfPar" ${k?.parceiro ? "checked" : ""}> parceiro comercial</label></div></div>
-          <label>Descrição curta (o que é)</label><input id="cfDes" style="width:100%" value="${esc(k?.descricao || "")}">
-          <label>Por que este conteúdo ajuda o paciente (obrigatório)</label><input id="cfMot" style="width:100%" value="${esc(k?.motivo_curadoria || "")}">
-          <label>Atenção para quem aprova (vieses, estigma, informação contestada)</label><input id="cfAvi" style="width:100%" value="${esc(k?.avisos || "")}">
-          <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="cfSalvar">Salvar como rascunho</button><button class="btn sec sm" id="cfCanc">Cancelar</button><span id="cfMsg" class="erro"></span></div></div>`;
-        let verificado = false;
-        $("#cfCanc").onclick = () => ($("#cForm").innerHTML = "");
-        $("#cfUrl").oninput = () => { verificado = false; };
-        $("#cfVer").onclick = async () => { const m = $("#cfVerMsg"); m.textContent = "Verificando…"; m.style.color = "";
-          try { const r = await api({ acao: "conteudo_verificar", url: $("#cfUrl").value }, URL_PL); verificado = !!r.ok;
-            if (r.ok) { m.style.color = "#067647"; m.textContent = "Link funcionando" + (r.titulo ? `: ${r.titulo}` : "") + (r.fonte ? ` (${r.fonte})` : ""); if (r.url) $("#cfUrl").value = r.url; if (!$("#cfTit").value && r.titulo) $("#cfTit").value = r.titulo; if (!$("#cfFon").value && r.fonte) $("#cfFon").value = r.fonte; if (r.tipo === "video") $("#cfTip").value = "video"; }
-            else { m.style.color = "#c0261b"; m.textContent = "Não confirmado: " + (r.motivo || "verifique o link"); } } catch (e) { m.style.color = "#c0261b"; m.textContent = e.message; } };
-        $("#cfSalvar").onclick = async () => { try {
-          const conteudo = { id: k?.id, url: $("#cfUrl").value, titulo: $("#cfTit").value, fonte: $("#cfFon").value, tipo: $("#cfTip").value, pilar: $("#cfPil").value, formato: $("#cfFmt").value || null, duracao_min: $("#cfDur").value || null, objetivo: $("#cfObj").value || null, idioma: $("#cfIdi").value,
-            fases: $$("[data-cff]").filter((x) => x.checked).map((x) => x.dataset.cff), estagios: $$("[data-cfe]").filter((x) => x.checked).map((x) => x.dataset.cfe), onde_acessar: $("#cfOnde").value, gratuito: $("#cfGra").checked, parceiro: $("#cfPar").checked, descricao: $("#cfDes").value, motivo_curadoria: $("#cfMot").value, avisos: $("#cfAvi").value };
-          await api({ acao: "conteudo_salvar", conteudo, verificado }, URL_PL); renderBiblioteca(); } catch (e) { $("#cfMsg").textContent = e.message; } };
-      };
-      if ($("#cNovo")) $("#cNovo").onclick = () => form(null);
-      $$("[data-ced]").forEach((b) => (b.onclick = () => { form(conteudos.find((k) => k.id === b.dataset.ced)); $("#cForm").scrollIntoView({ block: "start", behavior: "smooth" }); }));
-    } catch (e) { box.innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
   }
 }
 
@@ -1542,14 +1550,14 @@ async function renderEncaminhamentos(alvo, c) {
     try { await api({ acao: "benef_salvar", paciente_id: c.id, wellhub: v("wellhub"), totalpass: v("totalpass"), plano_terapia: v("plano_terapia"), plano_nutricao: v("plano_nutricao"), outro: $("#benOutro").value || null }, URL_M); $("#benRes").textContent = "Salvo."; } catch (e) { $("#benRes").textContent = e.message; } };
   $$("[data-enc]").forEach((div) => (div.querySelector("[data-salv]").onclick = async () => { try { await api({ acao: "enc_atualizar", id: div.dataset.enc, status: div.querySelector("[data-st]").value, retorno: div.querySelector("[data-ret]").value }, URL_M); renderEncaminhamentos(alvo, c); } catch (e) { alert(e.message); } }));
 }
-const TITULOS = { excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+const TITULOS = { conteudos: "Conteúdos do plano (curadoria)", excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
   // simulador retirado do console; página sem acesso pelo perfil volta ao início
   if (pagina === "simulador" || (MENU_MODULO[pagina] && !posso(MENU_MODULO[pagina], MENU_NIVEL[pagina] || "ver"))) { location.hash = "#/inicio"; return; }
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { excecoes: "#pExcecoes", inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { conteudos: "#pConteudos", excecoes: "#pExcecoes", inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -1561,7 +1569,32 @@ function rota() {
 window.addEventListener("hashchange", rota);
 
 // ---------- INÍCIO ----------
+// Prontidão para operar: o que ainda trava a equipe (só para quem administra a equipe)
+let prontidaoCache = null, prontidaoEm = 0;
+async function renderProntidao() {
+  const box = $("#prontidao"); if (!box) return;
+  if (!posso("equipe", "administrar")) { box.innerHTML = ""; return; }
+  if (!prontidaoCache || Date.now() - prontidaoEm > 60000) { try { prontidaoCache = await api({ acao: "prontidao" }, URL_K); prontidaoEm = Date.now(); } catch (e) { box.innerHTML = ""; return; } }
+  const d = prontidaoCache, PAP = { medico: "médico", diretor_tecnico: "diretor técnico", enfermagem: "enfermagem", nutricionista: "nutrição", psicologo: "psicologia", educador_fisico: "educação física", suporte: "suporte", gestor: "gestão" };
+  const essOk = d.regua.essenciais.filter((r) => r.status === "aprovada").length, essTot = d.regua.essenciais.length;
+  const itens = [
+    { ok: essOk === essTot, titulo: `Régua: ${essOk} de ${essTot} contatos essenciais aprovados`, porque: `Sem aprovação, não saem ${d.regua.essenciais.filter((r) => r.status !== "aprovada").map((r) => r.nome.toLowerCase()).join(", ") || "—"}. Total aprovado: ${d.regua.aprovadas} de ${d.regua.total}.`, ir: "#/regua", acao: "Revisar a régua" },
+    { ok: d.faq.aprovadas >= 10, titulo: `Respostas prontas: ${d.faq.aprovadas} de ${d.faq.total} aprovadas`, porque: "O robô só responde dúvida frequente com resposta aprovada; sem elas, toda dúvida vira tarefa para a equipe. Comece pelas de consulta, receita e efeitos.", ir: "#/respostas", acao: "Aprovar respostas" },
+    { ok: d.biblioteca.aprovados > 0, titulo: `Biblioteca do assistente: ${d.biblioteca.aprovados} de ${d.biblioteca.total} aprovados`, porque: "Orientações de alimentação, efeitos e bem-estar que o assistente usa nas respostas. Sem aprovação, ele não as usa.", ir: "#/ia", acao: "Abrir biblioteca", aba: "biblioteca" },
+    { ok: d.conteudos.aprovados > 0, titulo: `Conteúdos do plano: ${d.conteudos.aprovados} de ${d.conteudos.total} aprovados`, porque: "Vídeos, livros e filmes do plano do paciente. Sem aprovação, o plano sai sem conteúdo.", ir: "#/conteudos", acao: "Abrir curadoria" },
+    { ok: d.equipe.reais.length >= 2 && !d.equipe.simulacao.length, titulo: `Equipe: ${d.equipe.reais.length} profissional(is) ativo(s)`, porque: `${d.equipe.reais.map((p) => `${esc(p.nome)} (${PAP[p.papel] || p.papel})`).join(", ")}.${d.equipe.simulacao.length ? ` Conta de simulação ativa: ${esc(d.equipe.simulacao.join(", "))}; desative antes de operar.` : ""} Cadastre quem vai atender (enfermagem, nutrição, médico substituto).`, ir: "#/equipe", acao: "Equipe e acessos" },
+    { ok: !!d.certificado, titulo: d.certificado ? `Certificado digital do diretor técnico válido até ${dataBR(d.certificado.valido_ate)}` : "Certificado digital do diretor técnico não cadastrado", porque: "Assina atendimentos e o PDF do registro clínico.", ir: "#/certificado", acao: "Meu certificado" },
+    { ok: d.modelos_meta, titulo: d.modelos_meta ? "Modelos da Meta ativos" : "Modelos da Meta ainda não ativos", porque: "Sem modelos aprovados e pagos na Meta, contatos fora da janela de 24 h (lembrete de dose, receita vencendo, exames pendentes) esperam o paciente escrever primeiro.", ir: null },
+    { ok: !d.filas.exames_para_conferir && !d.filas.sla_estourado && !d.filas.urgencias, titulo: `Filas: ${d.filas.urgencias} urgência(s), ${d.filas.sla_estourado} tarefa(s) com prazo estourado, ${d.filas.exames_para_conferir} valor(es) de exame para conferir`, porque: "O que a equipe precisa zerar hoje.", ir: "#/tarefas", acao: "Abrir tarefas" },
+  ];
+  const pend = itens.filter((x) => !x.ok).length;
+  box.innerHTML = `<div class="card prontidao ${pend ? "" : "ok"}"><details ${pend ? "open" : ""}><summary><b>Prontidão para operar</b> <span class="chip ${pend ? "a" : ""}">${pend ? `${pend} pendência(s)` : "tudo pronto"}</span> <span class="muted" style="font-size:12px">visível só para a direção</span></summary>
+    ${itens.map((x, i) => `<div class="pr-item"><span>${x.ok ? "✅" : "⚠️"}</span><div style="flex:1"><b>${x.titulo}</b><div class="muted" style="font-size:12.5px">${x.porque}</div></div>${x.ir && !x.ok ? `<button class="btn sec sm" data-pr="${i}">${x.acao}</button>` : ""}</div>`).join("")}</details></div>`;
+  box.querySelectorAll("[data-pr]").forEach((b) => (b.onclick = () => { const x = itens[Number(b.dataset.pr)]; if (x.aba) iaAba = x.aba; location.hash = x.ir; }));
+}
+
 function renderInicio() {
+  renderProntidao();
   const ativos = cards.filter((c) => !["10_encerrado", "9_sem_farmaco"].includes(c.fase));
   const ab = tarefas.filter((t) => ["aberta", "em_andamento"].includes(t.status));
   const K = [
@@ -2075,7 +2108,7 @@ async function renderDesvios(box, c) {
     const a = (j.acoes || {})[sg] || {}, pedeExc = (j.excepcionaveis || []).includes(sg), excPend = exc.find((x) => x.tipo === "salvaguarda" && x.item === sg && x.status === "pendente");
     let botoes = "";
     if (sg === "exames_antes_da_receita") {
-      botoes += `<div class="muted" style="margin:4px 0">Situação: ${ex.laudos || 0} laudo(s) anexado(s) · ${ex.pendentes || 0} valor(es) lido(s) aguardando conferência · ${ex.confirmados || 0} conferido(s).</div>`;
+      botoes += `<div class="muted" style="margin:4px 0">Situação: ${ex.laudos || 0} laudo(s) anexado(s) · ${ex.pendentes || 0} valor(es) lido(s) aguardando conferência · ${ex.confirmados || 0} conferido(s), ${ex.recentes || 0} com coleta nos últimos 6 meses.</div>`;
       if (ex.pendentes) botoes += `<button class="btn sm" data-ir="prontuario">Conferir ${ex.pendentes} valor(es) no Prontuário</button> `;
       else if (ex.laudos) botoes += `<button class="btn sm" data-ir="prontuario">Ler os laudos com IA no Prontuário</button> `;
       botoes += `<button class="btn sec sm" id="sgPedirEx">Pedir exames ao paciente no WhatsApp</button> `;
@@ -2274,6 +2307,7 @@ function renderKanban() {
 }
 $$("#kGrupo button").forEach((b) => (b.onclick = () => { $$("#kGrupo button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); kGrupo = b.dataset.v; renderKanban(); }));
 $("#kFiltro").onchange = renderKanban;
+$("#kSemear").hidden = !MOSTRAR_TESTE; // demonstração só aparece quando os pacientes de teste estão à mostra
 $("#kSemear").onclick = async () => { $("#kSemear").disabled = true; await api({ acao: "semear" }, URL_K).catch((e) => alert(e.message)); $("#kSemear").disabled = false; carregar(); };
 function pedirMovimento(c, para, rotulo) {
   $("#mTitulo").textContent = `Mover ${c.nome} para "${rotulo}"`; $("#mMotivo").value = ""; $("#mErro").textContent = ""; $("#modal").classList.add("on"); $("#mMotivo").focus();
@@ -2283,7 +2317,7 @@ $("#mCancel").onclick = () => $("#modal").classList.remove("on");
 
 // ---------- busca, atalhos, token ----------
 $("#chkTeste").checked = MOSTRAR_TESTE;
-$("#chkTeste").onchange = (e) => { MOSTRAR_TESTE = e.target.checked; try { localStorage.setItem("homie_mostrar_teste", MOSTRAR_TESTE ? "1" : "0"); } catch {} carregar(); };
+$("#chkTeste").onchange = (e) => { MOSTRAR_TESTE = e.target.checked; $("#kSemear").hidden = !MOSTRAR_TESTE; try { localStorage.setItem("homie_mostrar_teste", MOSTRAR_TESTE ? "1" : "0"); } catch {} carregar(); };
 $("#busca").oninput = () => { if (["inicio", "paciente", "simulador"].includes(pagina)) location.hash = "#/pacientes"; else render(); };
 let gPend = false;
 document.addEventListener("keydown", (e) => {

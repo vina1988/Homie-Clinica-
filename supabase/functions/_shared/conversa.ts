@@ -23,6 +23,7 @@ import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaA
 import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
+import { tarefaUnica } from "./tarefas.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO, menuDaFase, podeAbrir } from "./menu.ts";
@@ -518,7 +519,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (arquivo.tipo === "exame") {
       const r = await extrairExames(s, arquivo).catch(() => ({ extraidos: 0, alertas: [] as string[] }));
       const alertas = (r as { alertas?: string[] }).alertas ?? [];
-      await criarTarefa({ tipo: "retorno", prioridade: alertas.length ? "alta" : "normal", sla_ate: horasDepois(alertas.length ? 12 : 72), descricao: `Exame recebido: conferir ${r.extraidos ? `${r.extraidos} valor(es) extraído(s) pela IA` : "e lançar os valores"}.${alertas.length ? " Alertas: " + alertas.join("; ") : ""}` });
+      await tarefaUnica(s, { paciente_id: pac.id, tipo: "retorno", prioridade: alertas.length ? "alta" : "normal", sla_ate: horasDepois(alertas.length ? 12 : 72), descricao: `Exame recebido: conferir ${r.extraidos ? `${r.extraidos} valor(es) extraído(s) pela IA` : "e lançar os valores"}.${alertas.length ? " Alertas: " + alertas.join("; ") : ""}` }, "Exame recebido");
       if (conv.estado === "aguardando_arquivo") await setEstado("aguardando_arquivo", ctx); // aceita mais de um laudo
       // Vários arquivos enviados de uma vez: só o primeiro do lote responde, depois de esperar os outros chegarem.
       const lote = await loteDeExames(s, pac.id, arquivo.id);
