@@ -67,14 +67,14 @@ export async function autenticar(req: Request): Promise<Sessao | null> {
 export const ACOES: Record<string, Record<string, Requisito>> = {
   kanban: {
     listar: ["fila", "ver"], tarefas: ["fila", "ver"], serie: ["fila", "ver"], mover: ["fila", "decidir"], concluir: ["fila", "editar"],
-    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"], canal_qualidade: ["conversa", "ver"], canal_melhoria_salvar: ["conversa", "editar"], ia_fila: ["conversa", "ver"], ia_validar: ["conversa", "editar"], ia_politica: ["conversa", "ver"], ia_politica_salvar: ["equipe", "administrar"],
+    reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"], canal_qualidade: ["conversa", "administrar"], canal_melhoria_salvar: ["conversa", "administrar"], ia_fila: ["conversa", "ver"], ia_validar: ["conversa", "editar"], ia_politica: ["conversa", "ver"], ia_politica_salvar: ["equipe", "administrar"],
     indicadores: ["indicadores", "ver"], equipe: ["equipe", "ver"], semear: ["equipe", "administrar"], marcar_teste: ["equipe", "administrar"],
     respostas: ["protocolo", "ver"], resposta_usar: ["conversa", "editar"], resposta_salvar: ["protocolo", "editar"], resposta_status: ["protocolo", "administrar"],
   },
   prontuario: {
     ficha: ["ficha", "ver"], item: ["ficha", "ver"], desvios: ["ficha", "ver"], historico_salvar: ["ficha", "editar"],
     upload_url: ["ficha", "editar"], arquivo_conteudo: ["ficha", "ver"], arquivo_registrar: ["ficha", "editar"], exame_salvar: ["ficha", "editar"], exame_extrair: ["ficha", "editar"], exames_confirmar_lote: ["ficha", "editar"], exames_interpretar: ["ficha", "editar"], exames_interpretacao_validar: ["ficha", "editar"],
-    bloquear: ["ficha", "decidir"], cep: ["ficha", "editar"], dados_salvar: ["ficha", "editar"], pedir_dados: ["conversa", "editar"],
+    bloquear: ["ficha", "decidir"], cep: ["ficha", "editar"], dados_salvar: ["ficha", "editar"], pedir_dados: ["conversa", "editar"], pedir_exames: ["conversa", "editar"], excecao_solicitar: ["prescricao", "decidir"], excecao_decidir: ["prescricao", "decidir"], excecao_cancelar: ["prescricao", "decidir"], excecoes_log: ["prescricao", "decidir"],
     prescricao: ["prescricao", "ver"], salvaguarda_marcar: ["prescricao", "decidir"], tcle_enviar: ["prescricao", "decidir"],
     receita_registrar: ["prescricao", "decidir"], receita_enviar: ["prescricao", "decidir"],
   },
@@ -105,7 +105,7 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
 };
 
 /** Ações clínicas que, além do nível, exigem profissão habilitada (não basta ajuste individual). */
-export const SO_MEDICO = new Set(["prontuario.receita_registrar", "prontuario.receita_enviar", "prontuario.salvaguarda_marcar", "prontuario.tcle_enviar", "seguimento.decidir", "kanban.mover", "prototipo.decidir", "plano.publicar"]);
+export const SO_MEDICO = new Set(["prontuario.receita_registrar", "prontuario.receita_enviar", "prontuario.salvaguarda_marcar", "prontuario.tcle_enviar", "prontuario.excecao_solicitar", "prontuario.excecao_decidir", "seguimento.decidir", "kanban.mover", "prototipo.decidir", "plano.publicar"]);
 export const eMedico = (p: Profissional) => p.papel === "medico" || p.papel === "diretor_tecnico";
 
 /** Confere sessão + ação. Devolve a sessão ou a resposta de erro pronta. */

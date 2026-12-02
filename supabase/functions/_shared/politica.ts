@@ -158,9 +158,33 @@ export interface EstadoSalvaguardas {
   bloqueantes: Salvaguarda[];
   cumpridas: Salvaguarda[];          // marcadas pelo profissional
   tcle_fora_da_bula_aceito: boolean; // aceite do paciente (consentimentos)
-  tem_exames: boolean;               // há exame lançado no prontuário
+  tem_exames: boolean;               // há exame conferido (confirmado) no prontuário
   teve_video: boolean;               // atendimento por vídeo assinado
+  excecoes?: Salvaguarda[];          // salvaguardas com exceção aprovada e válida
 }
+
+/** Salvaguardas que admitem exceção aprovada por superior clínico. TCLE (consentimento) e justificativa médica nunca. */
+export const SALVAGUARDAS_EXCEPCIONAVEIS: Salvaguarda[] = ["exames_antes_da_receita", "video_primeira_consulta"];
+
+/** Por que cada trava existe e o que fazer, para a equipe agir sem precisar perguntar. */
+export const SALVAGUARDA_ACAO: Partial<Record<Salvaguarda, { motivo: string; como: string }>> = {
+  exames_antes_da_receita: {
+    motivo: "Antes da primeira receita, a política Homie exige exames basais (ABESO, orientação 4: glicemia ou HbA1c, função renal e hepática, lipídeos e Lp(a)) para checar contraindicações e riscos do GLP-1: pancreatite, doença renal, hepatopatia, diabetes não diagnosticado e risco de hipoglicemia.",
+    como: "Libera quando houver ao menos um exame conferido no prontuário. Peça os exames ao paciente, confira os laudos já recebidos ou, se clinicamente justificável, peça exceção ao líder clínico.",
+  },
+  video_primeira_consulta: {
+    motivo: "A primeira prescrição exige consulta síncrona por vídeo (não só questionário), conforme a política Homie e a Res. CFM 2.314/2022.",
+    como: "Libera quando houver atendimento por vídeo assinado. Agende a teleconsulta pela Agenda.",
+  },
+  tcle_fora_da_bula: {
+    motivo: "IMC 27 a 29,9 sem comorbidade é uso fora da bula: o paciente precisa aceitar o termo específico antes da receita.",
+    como: "Envie o TCLE pelo WhatsApp; libera com o aceite do paciente. Não admite exceção.",
+  },
+  justificativa_medica: {
+    motivo: "Uso fora da bula exige justificativa clínica escrita pelo médico no prontuário (CEM art. 58 e política Homie).",
+    como: "O médico escreve a justificativa (mínimo de 40 caracteres) neste quadro.",
+  },
+};
 
 /** Salvaguardas ainda pendentes para liberar a receita. TCLE, exames e vídeo são verificados nos dados; o resto, marcado pelo médico. */
 export function pendenciasReceita(e: EstadoSalvaguardas): Salvaguarda[] {
@@ -168,6 +192,7 @@ export function pendenciasReceita(e: EstadoSalvaguardas): Salvaguarda[] {
   if (e.tcle_fora_da_bula_aceito) ok.add("tcle_fora_da_bula");
   if (e.tem_exames) ok.add("exames_antes_da_receita");
   if (e.teve_video) ok.add("video_primeira_consulta");
+  for (const x of e.excecoes ?? []) if (SALVAGUARDAS_EXCEPCIONAVEIS.includes(x)) ok.add(x);
   return e.bloqueantes.filter((s) => !ok.has(s));
 }
 

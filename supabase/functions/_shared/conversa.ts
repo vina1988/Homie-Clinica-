@@ -519,6 +519,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await criarTarefa({ tipo: "revisao_assincrona", prioridade: "normal", sla_ate: horasDepois(24), descricao: "Paciente aceitou o TCLE de uso fora da bula. Conferir as demais salvaguardas e seguir com a decisão." });
     return enviar(() => wa.texto(waId, "Obrigado. Seu aceite foi registrado no prontuário. O médico segue com a avaliação e te responde por aqui."), "tcle aceito");
   }
+  if (idInterativo === "exames:pedido") {
+    await criarTarefa({ tipo: "retorno", prioridade: "alta", sla_ate: horasDepois(24), descricao: "Paciente pediu o pedido de exames basais (glicemia/HbA1c, creatinina, TGO/TGP, perfil lipídico e Lp(a)): o médico emite o pedido e envia." });
+    return enviar(() => wa.texto(waId, "Combinado! O médico vai emitir o pedido dos exames e enviar por aqui. Assim que fizer, é só mandar foto ou PDF dos resultados."), "pedido de exames");
+  }
   if (idInterativo === "tcle:duvida") {
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(12), descricao: "Paciente tem dúvidas sobre o TCLE de uso fora da bula: o médico deve responder antes da receita." });
     return enviar(() => wa.texto(waId, "Sem problema. Vou pedir para o médico falar com você e tirar as dúvidas antes de qualquer decisão."), "tcle dúvida");

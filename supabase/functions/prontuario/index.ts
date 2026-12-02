@@ -19,6 +19,10 @@
  *  item         { apresentacao_id, dose_mg, semanas, paciente_id } → posologia, quantidade, bloqueios e pacote (Memed/Mevo)
  *  receita_registrar { paciente_id, receita_id?, plataforma, codigo?, link?, numero_sncr?, apresentacao_id, dose_mg, semanas }
  *  receita_enviar { receita_id }                                  → envia o link pelo WhatsApp da clínica
+ *  pedir_exames { paciente_id }                                   → pede os exames basais pelo WhatsApp (janela de 24 h)
+ *  excecao_solicitar { paciente_id, tipo, item, justificativa, mitigacao?, validade_dias? } → pede exceção ao líder clínico
+ *  excecao_decidir { id, decisao, nota? }                         → líder clínico aprova ou nega (quem pede não aprova)
+ *  excecao_cancelar { id } · excecoes_log { status? }             → cancelar a própria; log de exceções
  *  desvios      { paciente_id }                                   → desvios do padrão ouro da última avaliação + salvaguardas e pendências
  *  salvaguarda_marcar { avaliacao_id, salvaguarda, observacao? }  → médico confirma salvaguarda (justificativa: mín. 40 caracteres)
  *  tcle_enviar  { paciente_id }                                   → envia o TCLE de uso fora da bula pelo WhatsApp (aceite em botão)
@@ -30,23 +34,34 @@ import { BUCKET, extrairExames, verificarBalanca, classificarExame, EXAMES_REF, 
 import { gerarJSON, MODELO_CLINICO, LLM_ATIVO } from "../_shared/llm.ts";
 import { faltantes, validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, APRESENTACOES, POLITICA_PADRAO, montarItem, pacote, apresentacaoPara, validarSNCR } from "../_shared/receita.ts";
 import * as wa from "../_shared/whatsapp.ts";
-import { pendenciasReceita, checarDoseFlex, SALVAGUARDA_TEXTO, TCLE_FORA_DA_BULA, type Salvaguarda } from "../_shared/politica.ts";
+import { pendenciasReceita, checarDoseFlex, SALVAGUARDA_TEXTO, SALVAGUARDA_ACAO, SALVAGUARDAS_EXCEPCIONAVEIS, TCLE_FORA_DA_BULA, type Salvaguarda } from "../_shared/politica.ts";
 
 // deno-lint-ignore no-explicit-any
 async function estadoSalvaguardas(s: any, pid: string) {
   const { data: av } = await s.from("avaliacoes").select("id, desvios, salvaguardas_bloqueantes, politica_versao, created_at").eq("paciente_id", pid).eq("tipo", "inicial").order("created_at", { ascending: false }).limit(1).maybeSingle();
-  if (!av) return { avaliacao: null, desvios: [], registros: [], pendentes: [] as Salvaguarda[] };
+  const hoje = new Date().toISOString().slice(0, 10);
+  const [{ count: nLaudos }, { count: nPend }, { data: exc }] = await Promise.all([
+    s.from("arquivos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("tipo", "exame").is("excluido_em", null),
+    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "pendente_revisao"),
+    s.from("excecoes_clinicas").select("id, tipo, item, justificativa, mitigacao, validade_ate, status, created_at, decidido_em, nota_decisao, autoaprovada, receita_id, solicitante:solicitado_por(nome), decisor:decidido_por(nome)").eq("paciente_id", pid).order("created_at", { ascending: false }).limit(20),
+  ]);
+  const excecoes = exc ?? [];
+  const excAprovadas = excecoes.filter((x: { status: string; validade_ate: string }) => x.status === "aprovada" && x.validade_ate >= hoje);
+  if (!av) return { avaliacao: null, desvios: [], registros: [], pendentes: [] as Salvaguarda[], excecoes, acoes: SALVAGUARDA_ACAO, excepcionaveis: SALVAGUARDAS_EXCEPCIONAVEIS, exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: 0 } };
   const [{ data: reg }, { count: nEx }, { data: tcle }, { count: nVideo }] = await Promise.all([
     s.from("salvaguardas_registro").select("salvaguarda, observacao, cumprida_em, profissional_id").eq("avaliacao_id", av.id),
-    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid),
+    // só exame CONFERIDO libera a receita: laudo anexado ou leitura da IA não conferida não bastam
+    s.from("exames").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("status", "confirmado"),
     s.from("consentimentos").select("aceito, created_at").eq("paciente_id", pid).eq("tipo", "uso_fora_da_bula").order("created_at", { ascending: false }).limit(1).maybeSingle(),
     s.from("atendimentos").select("id", { count: "exact", head: true }).eq("paciente_id", pid).eq("modalidade", "video").not("assinado_em", "is", null),
   ]);
   const pendentes = pendenciasReceita({
     bloqueantes: (av.salvaguardas_bloqueantes ?? []) as Salvaguarda[], cumpridas: (reg ?? []).map((r: { salvaguarda: Salvaguarda }) => r.salvaguarda),
     tcle_fora_da_bula_aceito: !!tcle?.aceito, tem_exames: (nEx ?? 0) > 0, teve_video: (nVideo ?? 0) > 0,
+    excecoes: excAprovadas.filter((x: { tipo: string }) => x.tipo === "salvaguarda").map((x: { item: string }) => x.item as Salvaguarda),
   });
-  return { avaliacao: av, desvios: av.desvios ?? [], registros: reg ?? [], pendentes, tcle: tcle ?? null };
+  return { avaliacao: av, desvios: av.desvios ?? [], registros: reg ?? [], pendentes, tcle: tcle ?? null, excecoes, acoes: SALVAGUARDA_ACAO, excepcionaveis: SALVAGUARDAS_EXCEPCIONAVEIS,
+    exames: { laudos: nLaudos ?? 0, pendentes: nPend ?? 0, confirmados: nEx ?? 0 } };
 }
 
 const TIPOS = ["exame", "foto_progresso", "foto_balanca", "documento"];
@@ -222,6 +237,65 @@ Deno.serve(async (req) => {
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: String(r.body?.type ?? "text") });
       return json({ ok: true, via: wa.dentroJanela24h(conv?.ultima_entrada_em) ? "mensagem" : "template", erro: r.erro });
     }
+    if (b.acao === "pedir_exames") {
+      const { data: p } = await s.from("pacientes").select("id, wa_id, nome").eq("id", b.paciente_id).single();
+      const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", p!.id).single();
+      if (!wa.dentroJanela24h(conv?.ultima_entrada_em)) return json({ erro: "Fora da janela de 24 h do WhatsApp: o pedido só pode ir quando o paciente mandar uma mensagem (ou por modelo aprovado na Meta)." }, 400);
+      const nome = String(p?.nome ?? "").split(" ")[0];
+      const texto = `${nome ? nome + ", p" : "P"}ara o médico liberar a sua receita com segurança, precisamos dos seus exames de sangue recentes:\n• glicemia ou hemoglobina glicada\n• creatinina (rim)\n• TGO e TGP (fígado)\n• colesterol, frações e triglicerídeos\n\nSe já tem, mande foto ou PDF por aqui. Se ainda não fez, toque em *Preciso do pedido* que a equipe envia.`;
+      if (await duplicadoRecente(s, conv!.id, texto)) return json({ ok: true, duplicado: true });
+      wa.caixaSaida.length = 0;
+      const r = await wa.botoes(p!.wa_id, texto, [{ id: "m:arquivos_exame", titulo: "Enviar exames" }, { id: "exames:pedido", titulo: "Preciso do pedido" }]);
+      await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: "interactive" });
+      await audit("EXAMES_PEDIDOS_PACIENTE", p!.id, {});
+      return json({ ok: true, erro: r.erro });
+    }
+    if (b.acao === "excecao_solicitar") {
+      const tipo = String(b.tipo ?? ""), item = String(b.item ?? "").trim(), just = String(b.justificativa ?? "").trim();
+      if (!["salvaguarda", "teto_dose", "fora_diretriz"].includes(tipo)) return json({ erro: "tipo de exceção inválido" }, 400);
+      if (tipo === "salvaguarda" && !SALVAGUARDAS_EXCEPCIONAVEIS.includes(item as Salvaguarda)) return json({ erro: "Esta salvaguarda não admite exceção (consentimento e justificativa médica são obrigatórios)." }, 400);
+      if (tipo === "fora_diretriz" && item.length < 10) return json({ erro: "Descreva o que está fora da diretriz (mín. 10 caracteres)." }, 400);
+      if (just.length < 60) return json({ erro: "Justificativa clínica: mínimo de 60 caracteres (benefício esperado, por que não seguir o padrão, riscos)." }, 400);
+      const dias = Math.min(90, Math.max(1, Number(b.validade_dias) || 30));
+      const { data: av } = await s.from("avaliacoes").select("id").eq("paciente_id", b.paciente_id).eq("tipo", "inicial").order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const reg = { paciente_id: b.paciente_id, avaliacao_id: av?.id ?? null, tipo, item: tipo === "teto_dose" ? "teto_dose" : item.slice(0, 300), justificativa: just.slice(0, 3000), mitigacao: String(b.mitigacao ?? "").trim().slice(0, 1000) || null,
+        validade_ate: new Date(Date.now() + dias * 864e5).toISOString().slice(0, 10), solicitado_por: prof.id };
+      const r = await s.from("excecoes_clinicas").insert(reg).select().single();
+      if (r.error) return json({ erro: r.error.message }, 400);
+      const rot = tipo === "salvaguarda" ? SALVAGUARDA_TEXTO[item as Salvaguarda] : tipo === "teto_dose" ? "dose acima do teto da faixa" : item;
+      await s.from("tarefas").insert({ paciente_id: b.paciente_id, tipo: "excecao_clinica", dominio: "medico", prioridade: "alta", sla_ate: new Date(Date.now() + 24 * 3600e3).toISOString(),
+        descricao: `Exceção clínica para aprovar: ${rot}. Pedida por ${prof.nome}.`, resolucao: { excecao_id: r.data.id } });
+      await audit("EXCECAO_SOLICITADA", b.paciente_id, { id: r.data.id, tipo, item: reg.item });
+      return json({ ok: true, excecao: r.data });
+    }
+    if (b.acao === "excecao_decidir") {
+      const { data: aprovador } = await s.from("profissionais").select("papel, aprova_excecoes").eq("id", prof.id).single();
+      const lider = aprovador?.papel === "diretor_tecnico" || !!aprovador?.aprova_excecoes;
+      if (!lider) return json({ erro: "Só o líder clínico (diretor técnico ou médico autorizado a aprovar exceções) decide." }, 403);
+      if (!["aprovada", "negada"].includes(b.decisao)) return json({ erro: "decisão inválida" }, 400);
+      const { data: ex } = await s.from("excecoes_clinicas").select("id, paciente_id, solicitado_por, status").eq("id", b.id).single();
+      if (!ex || ex.status !== "pendente") return json({ erro: "exceção não encontrada ou já decidida" }, 404);
+      const auto = ex.solicitado_por === prof.id;
+      if (auto && aprovador?.papel !== "diretor_tecnico") return json({ erro: "Quem pediu a exceção não pode aprovar a própria solicitação." }, 403);
+      if (String(b.nota ?? "").trim().length < (b.decisao === "negada" || auto ? 20 : 0)) return json({ erro: auto ? "Autoaprovação do diretor técnico exige nota (mín. 20 caracteres)." : "Diga por que negou (mín. 20 caracteres)." }, 400);
+      await s.from("excecoes_clinicas").update({ status: b.decisao, decidido_por: prof.id, decidido_em: new Date().toISOString(), nota_decisao: String(b.nota ?? "").trim() || null, autoaprovada: auto }).eq("id", ex.id);
+      await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString() }).eq("tipo", "excecao_clinica").eq("paciente_id", ex.paciente_id).contains("resolucao", { excecao_id: ex.id }).in("status", ["aberta", "em_andamento"]);
+      await audit(b.decisao === "aprovada" ? (auto ? "EXCECAO_AUTOAPROVADA" : "EXCECAO_APROVADA") : "EXCECAO_NEGADA", ex.paciente_id, { id: ex.id });
+      return json({ ok: true });
+    }
+    if (b.acao === "excecao_cancelar") {
+      const { data: ex } = await s.from("excecoes_clinicas").update({ status: "cancelada" }).eq("id", b.id).eq("status", "pendente").eq("solicitado_por", prof.id).select("paciente_id").maybeSingle();
+      if (!ex) return json({ erro: "só quem pediu cancela, e só enquanto pendente" }, 400);
+      await audit("EXCECAO_CANCELADA", ex.paciente_id, { id: b.id });
+      return json({ ok: true });
+    }
+    if (b.acao === "excecoes_log") {
+      let q = s.from("excecoes_clinicas").select("id, paciente_id, tipo, item, justificativa, mitigacao, validade_ate, status, created_at, decidido_em, nota_decisao, autoaprovada, receita_id, pacientes(nome), solicitante:solicitado_por(nome), decisor:decidido_por(nome), receitas(apresentacao, dose_mg, assinada_em)").order("created_at", { ascending: false }).limit(500);
+      if (b.status) q = q.eq("status", b.status);
+      const { data, error } = await q;
+      if (error) return json({ erro: error.message }, 400);
+      return json({ excecoes: data ?? [], textos: SALVAGUARDA_TEXTO });
+    }
     if (b.acao === "item") {
       const it = montarItem(b.apresentacao_id, Number(b.dose_mg), Number(b.semanas ?? 4));
       const { data: p } = b.paciente_id ? await s.from("pacientes").select("*").eq("id", b.paciente_id).single() : { data: null };
@@ -260,16 +334,19 @@ Deno.serve(async (req) => {
       if (it.bloqueios.length) return json({ erro: "Combinação bloqueada: " + it.bloqueios.join(" ") }, 400);
       // Política Homie: salvaguardas dos desvios do padrão ouro e teto de dose da faixa flexibilizada.
       const { data: pf } = await s.from("pacientes").select("faixa_flexibilizada").eq("id", b.paciente_id).single();
-      const teto = checarDoseFlex(it.apresentacao.farmaco, it.dose_mg, !!pf?.faixa_flexibilizada);
-      if (teto) return json({ erro: teto }, 400);
       const est = await estadoSalvaguardas(s, b.paciente_id);
-      if (est.pendentes.length) return json({ erro: "Salvaguardas pendentes antes da receita: " + est.pendentes.map((x) => SALVAGUARDA_TEXTO[x]).join("; "), pendentes: est.pendentes }, 400);
+      const hojeR = new Date().toISOString().slice(0, 10);
+      const excValidas = (est.excecoes ?? []).filter((x: { status: string; validade_ate: string; receita_id: string | null }) => x.status === "aprovada" && x.validade_ate >= hojeR && !x.receita_id);
+      const teto = checarDoseFlex(it.apresentacao.farmaco, it.dose_mg, !!pf?.faixa_flexibilizada);
+      if (teto && !excValidas.some((x: { tipo: string }) => x.tipo === "teto_dose")) return json({ erro: teto + " Para prescrever acima, peça exceção ao líder clínico.", pode_excecao: "teto_dose" }, 400);
+      if (est.pendentes.length) return json({ erro: "Salvaguardas pendentes antes da receita: " + est.pendentes.map((x) => SALVAGUARDA_TEXTO[x]).join("; ") + ". Veja no quadro 1 (Liberação clínica) como resolver.", pendentes: est.pendentes }, 400);
       if (!b.codigo && !b.link) return json({ erro: "Informe o código ou o link da receita emitida." }, 400);
       if (b.numero_sncr && !validarSNCR(b.numero_sncr)) return json({ erro: "Número SNCR fora do formato (ex.: 2611.7-35.017374001)." }, 400);
       if (it.apresentacao.farmaco === "semaglutida_dm2") return json({ erro: "Apresentação fora da indicação em bula para obesidade." }, 400);
       const reg = { apresentacao: it.apresentacao.descricao, apresentacao_id: it.apresentacao.id, dose_mg: it.dose_mg, semanas: it.semanas, posologia: it.posologia, quantidade: it.quantidade,
         plataforma_externa: b.plataforma, plataforma_externa_id: b.codigo ?? null, codigo_receita: b.codigo ?? null, link_receita: b.link ?? null, numero_sncr: b.numero_sncr || null,
-        status: "assinada", assinada_em: new Date().toISOString(), emitida_em: new Date().toISOString(), profissional_id: prof.id, validade_dias: 90 };
+        status: "assinada", assinada_em: new Date().toISOString(), emitida_em: new Date().toISOString(), profissional_id: prof.id, validade_dias: 90,
+        excecoes: excValidas.map((x: { id: string }) => x.id) };
       let r;
       if (b.receita_id) r = await s.from("receitas").update(reg).eq("id", b.receita_id).select().single();
       else {
@@ -278,6 +355,7 @@ Deno.serve(async (req) => {
         r = await s.from("receitas").insert({ ...reg, paciente_id: b.paciente_id, atendimento_id: at.id, farmaco: it.apresentacao.farmaco, esquema: { dose_mg: it.dose_mg, semanas: it.semanas, origem: "console" } }).select().single();
       }
       if (r.error) return json({ erro: r.error.message }, 400);
+      if (excValidas.length) await s.from("excecoes_clinicas").update({ receita_id: r.data.id }).in("id", excValidas.map((x: { id: string }) => x.id));
       await s.from("tarefas").update({ status: "concluida", concluida_em: new Date().toISOString(), resolucao: { receita_id: r.data.id } }).eq("paciente_id", b.paciente_id).eq("tipo", "renovacao_receita").in("status", ["aberta", "em_andamento"]);
       await audit("RECEITA_REGISTRADA", b.paciente_id, { receita_id: r.data.id, plataforma: b.plataforma, sncr: b.numero_sncr ?? null });
       return json({ ok: true, receita: r.data });

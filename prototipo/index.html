@@ -160,6 +160,11 @@
 tr.nv-linha.nv-limitrofe td:first-child,div.nv-linha.nv-limitrofe{box-shadow:inset 4px 0 0 #f79009}tr.nv-linha.nv-alterado td:first-child,div.nv-linha.nv-alterado{box-shadow:inset 4px 0 0 #d92d20}
 tr.nv-linha.nv-critico td:first-child,div.nv-linha.nv-critico{box-shadow:inset 4px 0 0 #912018}tr.nv-linha.nv-critico{background:#fef3f2}tr.nv-linha.nv-normal td:first-child,div.nv-linha.nv-normal{box-shadow:inset 4px 0 0 #12b76a}
 div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin:6px 0}.ex-laudos{margin:6px 0;display:flex;flex-direction:column;gap:4px;font-size:13px}.ex-interp.pendente{border:1px dashed #f79009;background:#fffcf5}.ex-interp h4{margin:10px 0 4px}
+.passos-rx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:12px}.passo{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);text-decoration:none;color:var(--ink)}
+.passo b{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#f2f4f7;font-size:12px}.passo span{font-weight:600;font-size:13px}.passo small{font-size:11.5px;color:var(--muted)}
+.passo.ok{border-color:#a6f4c5;background:#f6fef9}.passo.ok b{background:#12b76a;color:#fff}.passo.pend b{background:#fdb022;color:#fff}
+@media(max-width:900px){.passos-rx{grid-template-columns:1fr 1fr}}
+.trava{margin-top:8px;padding:10px 12px;border:1px solid #fecdca;background:#fffbfa;border-radius:10px;font-size:13.5px;display:flex;flex-direction:column;gap:3px}
 </style>
 </head>
 <body>
@@ -174,6 +179,7 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   <a href="#/conversas" data-p="conversas"><span class="ic">✉</span>Conversas (WhatsApp)<span class="badge r" id="bConv">–</span></a>
   <a href="#/canal" data-p="canal"><span class="ic">◎</span>Qualidade do canal<span class="badge" id="bCanal">–</span></a>
   <a href="#/ia" data-p="ia"><span class="ic">✓</span>Validação de IA<span class="badge" id="bIA">–</span></a>
+  <a href="#/excecoes" data-p="excecoes"><span class="ic">⚖</span>Exceções clínicas<span class="badge r" id="bExc">–</span></a>
   <div class="grupo">Indicadores</div>
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
   <a href="#/ind-operacao" data-p="ind-operacao"><span class="ic">◔</span>Operação</a>
@@ -187,7 +193,6 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   <a href="#/parceiros" data-p="parceiros"><span class="ic">⇄</span>Parceiros</a>
   <a href="#/equipe" data-p="equipe"><span class="ic">⚕</span>Equipe e acessos</a>
   <a href="#/certificado" data-p="certificado"><span class="ic">✍</span>Meu certificado digital</a>
-  <a href="#/simulador" data-p="simulador"><span class="ic">✆</span>Simulador (site + WhatsApp)</a>
   <div class="rodape">Banco real · WhatsApp simulado<br>Atalhos: <kbd>/</kbd> buscar · <kbd>g</kbd><kbd>t</kbd> tarefas · <kbd>g</kbd><kbd>p</kbd> pacientes
     <div id="boxTeste" hidden style="margin:6px 0 8px"><label style="color:#8fb5ad;display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="chkTeste" style="width:auto;margin:0"> Mostrar pacientes de teste</label></div>
     <label style="color:#8fb5ad">Origem do paciente</label><select id="fCanal" style="width:100%;margin-bottom:8px"><option value="">Todas as origens</option></select>
@@ -203,6 +208,8 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
       <button class="btn sec sm" id="bAtualizar">Atualizar</button>
     </div>
   </div>
+
+  <section class="pag" id="pExcecoes" hidden></section>
 
   <!-- INÍCIO -->
   <section class="pag" id="pInicio">
@@ -511,14 +518,16 @@ new MutationObserver(() => carregarMiniaturas()).observe(document.body, { childL
 document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-abrir]"); if (!a) return; e.preventDefault(); abrirBlob(apiBin({ acao: "arquivo_conteudo", id: a.dataset.abrir }, URL_P)); });
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", simulador: "equipe", agenda: "fila", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", agenda: "fila", excecoes: "prescricao", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa" };
+// Páginas que pedem nível acima de "ver" (Qualidade do canal: só quem administra o canal, isto é, a direção)
+const MENU_NIVEL = { canal: "administrar", excecoes: "decidir" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
 const posso = (m, n = "ver") => !ME || NIV.indexOf(ME.niveis?.[m] || "nenhum") >= NIV.indexOf(n);
 async function iniciarSessao() {
   let disp = null; try { disp = localStorage.getItem("homie_dispositivo"); if (!disp) { disp = crypto.randomUUID(); localStorage.setItem("homie_dispositivo", disp); } } catch {}
   try { ME = await api({ acao: "me", dispositivo: disp, navegador: navigator.userAgent.slice(0, 200) }, URL_E); } catch (e) { ME = null; if (SESSAO) { mostrarLogin(e.message); return; } }
   if (ME) {
-    $$("nav.side a[data-p]").forEach((a) => { const m = MENU_MODULO[a.dataset.p]; a.hidden = m ? !posso(m, a.dataset.p === "simulador" ? "administrar" : "ver") : false; });
+    $$("nav.side a[data-p]").forEach((a) => { const m = MENU_MODULO[a.dataset.p]; a.hidden = m ? !posso(m, MENU_NIVEL[a.dataset.p] || "ver") : false; });
     const ehAdm = posso("equipe", "administrar"); $("#boxTeste").hidden = !ehAdm; if (!ehAdm && MOSTRAR_TESTE) { MOSTRAR_TESTE = false; }
     let q = $("#quem"); if (!q) { q = document.createElement("div"); q.id = "quem"; q.className = "quem"; $("nav.side .rodape").prepend(q); }
     const p = ME.profissional;
@@ -593,8 +602,15 @@ async function carregar(auto = false) {
     const sel = $("#fCanal"); sel.innerHTML = '<option value="">Todas as origens</option>' + canais.map((x) => `<option value="${esc(x.codigo)}" ${x.codigo === filtroCanal ? "selected" : ""}>${esc(x.nome)}</option>`).join("");
     aplicarCanal();
     $("#atualizado").textContent = "atualizado " + new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  } catch (e) { $("#atualizado").innerHTML = `<span class="erro">${esc(e.message)}</span>`; }
-  badges(); badgeAgenda(); if (posso("conversa", "ver")) { carregarConversas().catch(() => {}); badgeIA().catch(() => {}); }
+  } catch (e) {
+    // queda momentânea (ex.: publicação das funções): tenta de novo sozinho em 4 s, sem apagar a lista atual
+    const rede = /failed to fetch|networkerror|load failed/i.test(e.message);
+    $("#atualizado").innerHTML = `<span class="erro">${rede ? "Sem conexão com o servidor, tentando de novo…" : esc(e.message)}</span>`;
+    if (rede && !carregar._retry) { carregar._retry = true; setTimeout(() => { carregar._retry = false; carregar(auto); }, 4000); }
+  }
+  badges(); badgeAgenda();
+  if (posso("prescricao", "decidir")) api({ acao: "excecoes_log", status: "pendente" }, URL_P).then((d) => { $("#bExc").textContent = (d.excecoes || []).length; }).catch(() => {});
+  if (posso("conversa", "ver")) { carregarConversas().catch(() => {}); badgeIA().catch(() => {}); }
   if (!auto || pagina === "conversas") return auto ? undefined : render();
   if (!podeRedesenhar()) return;
   const m = $(".main"), y = m ? m.scrollTop : 0;
@@ -623,6 +639,7 @@ function render() {
   if (pagina === "enfermagem") renderEnfermagem();
   if (pagina === "parceiros") renderParceiros();
   if (pagina === "canal") renderCanal();
+  if (pagina === "excecoes") renderExcecoes();
   if (pagina === "ind-clinico" || pagina === "ind-operacao") renderIndicadores();
 }
 // ---------- Indicadores ----------
@@ -1525,12 +1542,14 @@ async function renderEncaminhamentos(alvo, c) {
     try { await api({ acao: "benef_salvar", paciente_id: c.id, wellhub: v("wellhub"), totalpass: v("totalpass"), plano_terapia: v("plano_terapia"), plano_nutricao: v("plano_nutricao"), outro: $("#benOutro").value || null }, URL_M); $("#benRes").textContent = "Salvo."; } catch (e) { $("#benRes").textContent = e.message; } };
   $$("[data-enc]").forEach((div) => (div.querySelector("[data-salv]").onclick = async () => { try { await api({ acao: "enc_atualizar", id: div.dataset.enc, status: div.querySelector("[data-st]").value, retorno: div.querySelector("[data-ret]").value }, URL_M); renderEncaminhamentos(alvo, c); } catch (e) { alert(e.message); } }));
 }
-const TITULOS = { respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+const TITULOS = { excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
+  // simulador retirado do console; página sem acesso pelo perfil volta ao início
+  if (pagina === "simulador" || (MENU_MODULO[pagina] && !posso(MENU_MODULO[pagina], MENU_NIVEL[pagina] || "ver"))) { location.hash = "#/inicio"; return; }
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { excecoes: "#pExcecoes", inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -2045,28 +2064,91 @@ async function renderFotos(alvo, c) {
 // ---------- DESVIOS DO PADRÃO OURO (Política Homie) ----------
 const SG_DADOS = { tcle_fora_da_bula: "aceite do paciente no WhatsApp", exames_antes_da_receita: "exame lançado no prontuário", video_primeira_consulta: "atendimento por vídeo assinado" };
 async function renderDesvios(box, c) {
-  let j; try { j = await api({ acao: "desvios", paciente_id: c.id }, URL_P); } catch (e) { box.innerHTML = ""; return; }
-  if (!j.avaliacao || !(j.desvios || []).length) { box.innerHTML = ""; return; }
+  let j; try { j = await api({ acao: "desvios", paciente_id: c.id }, URL_P); } catch (e) { box.innerHTML = `<div class="card erro">${esc(e.message)}</div>`; return; }
+  const ehLider = ME?.prototipo || ME?.profissional?.papel === "diretor_tecnico" || ME?.profissional?.aprova_excecoes;
+  const pend = new Set(j.pendentes || []), exc = j.excecoes || [], ex = j.exames || {};
+  passoRx(1, !j.avaliacao ? "sem avaliação inicial" : pend.size ? `${pend.size} trava(s)` : "liberada", !!j.avaliacao && !pend.size);
   const feitas = Object.fromEntries((j.registros || []).map((r) => [r.salvaguarda, r]));
-  const pend = new Set(j.pendentes || []);
-  const flex = j.desvios.some((d) => d.codigo === "FLEX_IMC27_SEM_COMORB");
-  box.innerHTML = `<div class="card" style="margin-bottom:12px;border-left:4px solid ${pend.size ? "var(--alta)" : "var(--ok)"}">
-    <div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Desvios do padrão ouro</h2>
-      <span class="muted">${esc(j.avaliacao.politica_versao || "")}${pend.size ? ` · <b style="color:var(--urg)">receita bloqueada: ${pend.size} pendência(s)</b>` : " · salvaguardas obrigatórias cumpridas ✓"}</span></div>
-    ${j.desvios.map((d) => `<details ${d.codigo === "FLEX_IMC27_SEM_COMORB" ? "open" : ""} style="margin-top:8px"><summary><b>${esc(d.etapa)}</b> · <code>${esc(d.codigo)}</code></summary>
+  const flex = (j.desvios || []).some((d) => d.codigo === "FLEX_IMC27_SEM_COMORB");
+  const ST_EXC = { pendente: ["aguardando líder clínico", "a"], aprovada: ["aprovada", ""], negada: ["negada", "r"], cancelada: ["cancelada", ""] };
+  const acoesTrava = (sg) => {
+    const a = (j.acoes || {})[sg] || {}, pedeExc = (j.excepcionaveis || []).includes(sg), excPend = exc.find((x) => x.tipo === "salvaguarda" && x.item === sg && x.status === "pendente");
+    let botoes = "";
+    if (sg === "exames_antes_da_receita") {
+      botoes += `<div class="muted" style="margin:4px 0">Situação: ${ex.laudos || 0} laudo(s) anexado(s) · ${ex.pendentes || 0} valor(es) lido(s) aguardando conferência · ${ex.confirmados || 0} conferido(s).</div>`;
+      if (ex.pendentes) botoes += `<button class="btn sm" data-ir="prontuario">Conferir ${ex.pendentes} valor(es) no Prontuário</button> `;
+      else if (ex.laudos) botoes += `<button class="btn sm" data-ir="prontuario">Ler os laudos com IA no Prontuário</button> `;
+      botoes += `<button class="btn sec sm" id="sgPedirEx">Pedir exames ao paciente no WhatsApp</button> `;
+    }
+    if (sg === "video_primeira_consulta") botoes += `<button class="btn sm" id="sgAgendar">Agendar teleconsulta</button> `;
+    if (sg === "tcle_fora_da_bula" && !j.tcle?.aceito) botoes += `<button class="btn sm" id="sgTcle">Enviar TCLE no WhatsApp</button> `;
+    if (sg === "justificativa_medica") botoes += `<button class="btn sm sgJust">Escrever justificativa</button> `;
+    if (pedeExc) botoes += excPend ? '<span class="chip a">exceção pedida: aguardando líder clínico</span>' : `<button class="btn sec sm" data-excsg="${esc(sg)}">Pedir exceção ao líder clínico</button>`;
+    return `<div class="trava"><b>⛔ ${esc(j.textos[sg] || sg)}</b>${a.motivo ? `<div><span class="muted">Por que trava:</span> ${esc(a.motivo)}</div>` : ""}${a.como ? `<div><span class="muted">Como liberar:</span> ${esc(a.como)}</div>` : ""}<div style="margin-top:6px">${botoes}</div></div>`;
+  };
+  box.innerHTML = `<div class="card" id="passo1" style="margin-bottom:12px;border-left:4px solid ${pend.size ? "var(--alta)" : "var(--ok)"}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">1 · Liberação clínica</h2>
+      <span class="muted">${esc(j.avaliacao?.politica_versao || "")}${!j.avaliacao ? "sem avaliação inicial registrada" : pend.size ? ` · <b style="color:var(--urg)">receita bloqueada: ${pend.size} trava(s)</b>` : " · travas obrigatórias resolvidas ✓"}</span></div>
+    ${[...pend].map(acoesTrava).join("")}
+    ${(j.desvios || []).length ? `<details style="margin-top:8px"><summary class="muted">Desvios do padrão ouro desta avaliação (${j.desvios.length})</summary>${j.desvios.map((d) => `<div style="margin-top:8px"><b>${esc(d.etapa)}</b> · <code>${esc(d.codigo)}</code>
       <div class="duas" style="margin:6px 0"><div><div class="muted">Padrão ouro</div>${esc(d.padrao_ouro)}</div><div><div class="muted">Prática Homie</div>${esc(d.pratica_homie)}</div></div>
-      <ul style="margin:4px 0 0 18px;padding:0">${d.salvaguardas.map((sg) => {
-        const ok = !!feitas[sg] || (!pend.has(sg) && (j.avaliacao.salvaguardas_bloqueantes || []).includes(sg));
-        const auto = SG_DADOS[sg];
-        return `<li style="margin:3px 0">${ok ? "✅" : pend.has(sg) ? "⛔" : "◻️"} ${esc(j.textos[sg] || sg)}${auto ? ` <span class="muted">(verificado por ${esc(auto)})</span>` : ok ? ` <span class="muted">${feitas[sg] ? "· " + dataBR(feitas[sg].cumprida_em) : ""}</span>` : sg === "justificativa_medica" ? ` <button class="btn sm sgJust">Escrever justificativa</button>` : ` <button class="btn sec sm sgOk" data-sg="${esc(sg)}">Confirmar</button>`}</li>`;
-      }).join("")}</ul><div class="muted" style="font-size:12px;margin-top:4px">Fonte: ${esc(d.referencias.join(" · "))}</div></details>`).join("")}
-    ${flex ? `<div style="margin-top:10px">${j.tcle?.aceito ? `<span class="okmsg">TCLE de uso fora da bula aceito em ${dataBR(j.tcle.created_at)}</span>` : '<button class="btn sm" id="sgTcle">Enviar TCLE de uso fora da bula no WhatsApp</button>'}</div>` : ""}
+      <ul style="margin:4px 0 0 18px;padding:0">${d.salvaguardas.map((sg) => { const ok = !!feitas[sg] || (!pend.has(sg) && (j.avaliacao.salvaguardas_bloqueantes || []).includes(sg)) || exc.some((x) => x.item === sg && x.status === "aprovada");
+        return `<li style="margin:3px 0">${ok ? "✅" : pend.has(sg) ? "⛔" : "◻️"} ${esc(j.textos[sg] || sg)}${exc.some((x) => x.item === sg && x.status === "aprovada") ? ' <span class="chip">por exceção aprovada</span>' : ""}${ok || pend.has(sg) || SG_DADOS[sg] ? (feitas[sg] ? ` <span class="muted">· ${dataBR(feitas[sg].cumprida_em)}</span>` : "") : sg === "justificativa_medica" ? "" : ` <button class="btn sec sm sgOk" data-sg="${esc(sg)}">Confirmar</button>`}</li>`; }).join("")}</ul><div class="muted" style="font-size:12px">Fonte: ${esc(d.referencias.join(" · "))}</div></div>`).join("")}</details>` : ""}
     ${feitas.justificativa_medica ? `<div style="margin-top:8px;padding:8px;background:#f6f6f2;border-radius:6px"><div class="muted">Justificativa clínica</div>${esc(feitas.justificativa_medica.observacao || "")}</div>` : ""}
+    <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>Exceções deste paciente</b><button class="btn sec sm" id="excOutra">Pedir exceção fora da diretriz ou acima do teto de dose</button></div>
+    ${exc.length ? exc.map((x) => `<div class="flag" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><div><b>${esc(x.tipo === "salvaguarda" ? j.textos[x.item] || x.item : x.tipo === "teto_dose" ? "Dose acima do teto da faixa" : x.item)}</b> <span class="chip ${ST_EXC[x.status][1]}">${ST_EXC[x.status][0]}</span>${x.autoaprovada ? ' <span class="chip a">autoaprovada pelo diretor técnico</span>' : ""}${x.receita_id ? ' <span class="chip">usada em receita</span>' : ""}
+        <div class="muted" style="font-size:12px">Pedida por ${esc(x.solicitante?.nome || "—")} em ${dataBR(x.created_at)} · válida até ${dataBR(x.validade_ate)}${x.decisor?.nome ? ` · decidida por ${esc(x.decisor.nome)} em ${dataBR(x.decidido_em)}` : ""}</div>
+        <div style="font-size:13px"><b>Justificativa:</b> ${esc(x.justificativa)}</div>${x.mitigacao ? `<div style="font-size:13px"><b>Mitigação:</b> ${esc(x.mitigacao)}</div>` : ""}${x.nota_decisao ? `<div style="font-size:13px"><b>Nota do líder:</b> ${esc(x.nota_decisao)}</div>` : ""}</div>
+        <div>${x.status === "pendente" && ehLider ? `<button class="btn sm" data-excd="${x.id}" data-v="aprovada">Aprovar</button> <button class="btn sec sm" data-excd="${x.id}" data-v="negada">Negar</button>` : ""}${x.status === "pendente" ? ` <button class="btn sec sm" data-excc="${x.id}">Cancelar</button>` : ""}</div></div></div>`).join("") : '<div class="muted" style="font-size:13px">Nenhuma exceção pedida.</div>'}
+    <div id="excForm"></div>
   </div>`;
   const marcar = async (sg, observacao) => { try { await api({ acao: "salvaguarda_marcar", avaliacao_id: j.avaliacao.id, salvaguarda: sg, observacao }, URL_P); renderDesvios(box, c); } catch (e) { alert(e.message); } };
   box.querySelectorAll(".sgOk").forEach((b) => b.onclick = () => marcar(b.dataset.sg, null));
   box.querySelector(".sgJust")?.addEventListener("click", () => { const t = prompt("Justificativa clínica para o uso fora da bula (mín. 40 caracteres). Fica no prontuário e na auditoria:"); if (t) marcar("justificativa_medica", t); });
   box.querySelector("#sgTcle")?.addEventListener("click", async (ev) => { try { const r = await api({ acao: "tcle_enviar", paciente_id: c.id }, URL_P); ev.target.textContent = r.erro ? "Erro: " + r.erro : "Enviado ✓ (aguardando aceite)"; } catch (e) { alert(e.message); } });
+  box.querySelector("#sgPedirEx")?.addEventListener("click", async (ev) => { ev.target.disabled = true; try { const r = await api({ acao: "pedir_exames", paciente_id: c.id }, URL_P); ev.target.textContent = r.duplicado ? "Já enviado há pouco" : r.erro ? "Erro: " + r.erro : "Pedido enviado ✓"; } catch (e) { ev.target.disabled = false; alert(e.message); } });
+  box.querySelector("#sgAgendar")?.addEventListener("click", () => modalAgendar(c));
+  box.querySelectorAll("[data-ir]").forEach((b) => b.onclick = () => { fichaAba = b.dataset.ir; abrirFicha(c.id); });
+  const formExc = (tipo, item) => {
+    const fixo = tipo === "salvaguarda";
+    $("#excForm").innerHTML = `<div class="card" style="margin-top:8px;background:#fafafa"><h3 style="margin-top:0">Pedir exceção ao líder clínico</h3>
+      <p class="refs" style="margin-top:0">Quem pede não aprova. A decisão fica no log de exceções e é vinculada à receita que usar a exceção.</p>
+      ${fixo ? `<div><b>Trava:</b> ${esc(j.textos[item] || item)}</div>` : `<label>Tipo</label><select id="exTipo"><option value="fora_diretriz">Fora da diretriz ou da bula</option><option value="teto_dose">Dose acima do teto da faixa flexibilizada</option></select>
+        <label>O que está fora do padrão</label><input id="exItem" style="width:100%" placeholder="Ex.: IMC 26,5 com esteatose; tirzepatida em vez de semaglutida por intolerância">`}
+      <label>Justificativa clínica (mín. 60 caracteres)</label><textarea id="exJust" rows="3" style="width:100%" placeholder="Benefício esperado, por que não seguir o padrão agora, riscos avaliados"></textarea>
+      <label>Como o risco será controlado</label><input id="exMit" style="width:100%" placeholder="${fixo && item === "exames_antes_da_receita" ? "Ex.: exames até o 1º retorno; sem exame, não sobe a dose" : "Ex.: reavaliação em 4 semanas; suspender se..."}">
+      <label>Validade</label><select id="exVal"><option value="7">7 dias</option><option value="30" selected>30 dias</option><option value="90">90 dias</option></select>
+      <div style="display:flex;gap:6px;margin-top:8px"><button class="btn sm" id="exEnviar">Enviar para aprovação</button><button class="btn sec sm" id="exCanc">Cancelar</button><span id="exMsg" class="erro"></span></div></div>`;
+    $("#exCanc").onclick = () => ($("#excForm").innerHTML = "");
+    $("#exEnviar").onclick = async () => { try { await api({ acao: "excecao_solicitar", paciente_id: c.id, tipo: fixo ? "salvaguarda" : $("#exTipo").value, item: fixo ? item : $("#exItem").value, justificativa: $("#exJust").value, mitigacao: $("#exMit").value, validade_dias: Number($("#exVal").value) }, URL_P); renderDesvios(box, c); } catch (e) { $("#exMsg").textContent = e.message; } };
+    $("#excForm").scrollIntoView({ block: "center", behavior: "smooth" });
+  };
+  box.querySelectorAll("[data-excsg]").forEach((b) => b.onclick = () => formExc("salvaguarda", b.dataset.excsg));
+  $("#excOutra").onclick = () => formExc("outra");
+  box.querySelectorAll("[data-excd]").forEach((b) => b.onclick = async () => { const neg = b.dataset.v === "negada"; const nota = prompt(neg ? "Por que negou? (mín. 20 caracteres)" : "Nota da aprovação (obrigatória se for a sua própria solicitação):") ?? null; if (nota === null) return;
+    try { await api({ acao: "excecao_decidir", id: b.dataset.excd, decisao: b.dataset.v, nota }, URL_P); renderDesvios(box, c); } catch (e) { alert(e.message); } });
+  box.querySelectorAll("[data-excc]").forEach((b) => b.onclick = async () => { try { await api({ acao: "excecao_cancelar", id: b.dataset.excc }, URL_P); renderDesvios(box, c); } catch (e) { alert(e.message); } });
+}
+function passoRx(n, txt, ok) { const el = document.querySelector(`[data-passo="${n}"]`); if (!el) return; el.classList.toggle("ok", !!ok); el.classList.toggle("pend", !ok); el.querySelector("small").textContent = txt; }
+
+// ---------- LOG DE EXCEÇÕES CLÍNICAS ----------
+let excFiltro = "";
+async function renderExcecoes() {
+  const el = $("#pExcecoes"); if (!el) return;
+  let d; try { d = await api({ acao: "excecoes_log", status: excFiltro || undefined }, URL_P); } catch (e) { el.innerHTML = `<div class="card erro">${esc(e.message)}</div>`; return; }
+  const l = d.excecoes || [], ST = { pendente: ["pendente", "a"], aprovada: ["aprovada", ""], negada: ["negada", "r"], cancelada: ["cancelada", ""] };
+  $("#bExc").textContent = l.filter((x) => x.status === "pendente").length;
+  const csv = () => { const linhas = [["data", "paciente", "tipo", "item", "status", "solicitante", "decisor", "autoaprovada", "justificativa", "mitigacao", "validade", "receita"]].concat(l.map((x) => [dataBR(x.created_at), x.pacientes?.nome || "", x.tipo, x.tipo === "salvaguarda" ? d.textos[x.item] || x.item : x.item, x.status, x.solicitante?.nome || "", x.decisor?.nome || "", x.autoaprovada ? "sim" : "não", x.justificativa, x.mitigacao || "", x.validade_ate, x.receitas ? `${x.receitas.apresentacao || ""} ${x.receitas.dose_mg || ""} mg` : ""]));
+    const b = new Blob(["﻿" + linhas.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(";")).join("\n")], { type: "text/csv" }); const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "excecoes-clinicas.csv"; a.click(); };
+  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Toda prescrição que saiu do padrão (trava liberada por exceção, dose acima do teto ou indicação fora da diretriz) passa por aprovação do líder clínico. Quem pede não aprova; a autoaprovação do diretor técnico fica destacada. Este é o registro para auditoria.</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="excF"><option value="">Todas</option>${Object.keys(ST).map((k) => `<option value="${k}" ${excFiltro === k ? "selected" : ""}>${ST[k][0]}</option>`).join("")}</select><button class="btn sec sm" id="excCsv">Exportar CSV</button><span class="muted">${l.length} registro(s)</span></div></div>
+    <div class="card" style="margin-top:12px"><div class="scroll"><table class="lista"><tr><th>Data</th><th>Paciente</th><th>Exceção</th><th>Situação</th><th>Quem pediu / decidiu</th><th>Receita</th></tr>
+    ${l.map((x) => `<tr data-abrirpac="${x.paciente_id}"><td>${dataBR(x.created_at)}</td><td>${esc(x.pacientes?.nome || "—")}</td><td><b>${esc(x.tipo === "salvaguarda" ? d.textos[x.item] || x.item : x.tipo === "teto_dose" ? "Dose acima do teto" : x.item)}</b><div class="muted" style="font-size:12px">${esc(x.justificativa.slice(0, 160))}${x.justificativa.length > 160 ? "…" : ""}</div></td>
+      <td><span class="chip ${ST[x.status][1]}">${ST[x.status][0]}</span>${x.autoaprovada ? '<div><span class="chip a">autoaprovada</span></div>' : ""}</td><td>${esc(x.solicitante?.nome || "—")}<div class="muted">${esc(x.decisor?.nome || "")}${x.decidido_em ? " · " + dataBR(x.decidido_em) : ""}</div></td>
+      <td>${x.receitas ? `${esc(x.receitas.apresentacao || "")}<div class="muted">${dataBR(x.receitas.assinada_em)}</div>` : '<span class="muted">—</span>'}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">Nenhuma exceção.</td></tr>'}</table></div></div>`;
+  $("#excF").onchange = () => { excFiltro = $("#excF").value; renderExcecoes(); };
+  $("#excCsv").onclick = csv;
+  $$("[data-abrirpac]").forEach((tr) => (tr.onclick = () => { fichaAba = "prescricao"; location.hash = "#/paciente/" + tr.dataset.abrirpac; }));
 }
 
 // ---------- PRESCRIÇÃO (dados obrigatórios, item por degrau, pacote Memed/Mevo, registro) ----------
@@ -2081,8 +2163,9 @@ async function renderPrescricao(alvo, c) {
   const v = (k) => esc(p[k] ?? "");
   const nasc = p.data_nascimento ? p.data_nascimento.split("-").reverse().join("/") : "";
   const rasc = (j.receitas || []).find((r) => r.status === "rascunho");
-  alvo.innerHTML = `<div id="rxDesvios"></div><div class="duas">
-    <div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Dados para a receita</h2>
+  alvo.innerHTML = `<div class="card passos-rx">${[["1", "Liberação clínica", "#passo1"], ["2", "Dados do paciente", "#passo2"], ["3", "Item da receita", "#passo3"], ["4", "Emitir na plataforma", "#passo4"], ["5", "Registrar a receita", "#passo5"]].map(([n, r, a]) => `<a href="${a}" class="passo pend" data-passo="${n}"><b>${n}</b><span>${r}</span><small>…</small></a>`).join("")}</div>
+    <div id="rxDesvios"></div><div class="duas">
+    <div class="card" id="passo2"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">2 · Dados do paciente</h2>
         <button class="btn sec sm" id="rxPedir">Pedir ao paciente no WhatsApp</button></div>
       ${falt.length ? `<div class="alrt">Faltam: ${falt.map((x) => `<b>${esc(x.rotulo)}</b> <span class="muted">(${esc(x.obrigatorio_em)})</span>`).join(" · ")}</div>` : '<div class="okmsg">Dados completos para Memed e Mevo ✓</div>'}
       <div class="form3" style="margin-top:6px">
@@ -2093,10 +2176,11 @@ async function renderPrescricao(alvo, c) {
         <div><label>Bairro</label><input id="dBai" value="${v("bairro")}"></div><div><label>Cidade</label><input id="dCid" value="${v("cidade")}"></div><div><label>UF</label><input id="dUf" value="${v("uf")}" maxlength="2"></div>
         <div class="s2"><label>E-mail (opcional)</label><input id="dEmail" value="${v("email")}"></div><div><label>Nome da mãe (opcional)</label><input id="dMae" value="${v("nome_mae")}"></div>
       </div>
-      <button class="btn w" id="dSalvar">Salvar dados</button><div id="dRes2" class="erro"></div>
+      <button class="btn w" id="dSalvar">Salvar dados do paciente</button><div id="dRes2" class="erro"></div>
+      <p class="refs" style="margin:4px 0 0">Este botão salva só o cadastro (passo 2). A receita segue nos passos 3 a 5, mais abaixo.</p>
       <p class="refs">CPF obrigatório nas receitas sujeitas à retenção (RDC 1.000/2025). Nascimento, sexo e endereço: exigidos pelo Memed e pela Mevo para finalizar, e usados na entrega. O paciente também pode informar tudo pelo WhatsApp (botão acima).</p>
     </div>
-    <div class="card"><h2>Item da receita</h2>
+    <div class="card" id="passo3"><h2>3 · Item da receita</h2>
       <div class="muted">Sugestão: ${j.sugestao ? esc(j.sugestao.origem) : "sem decisão médica registrada — escolha manualmente"}${rasc ? " · há receita em rascunho da decisão médica" : ""}</div>
       <div class="form3" style="margin-top:6px">
         <div class="s2"><label>Fármaco</label><select id="iFarm">${farms.map((f) => `<option value="${f}" ${f === apSug.farmaco ? "selected" : ""}>${esc(ROT_F[f] || f)}</option>`).join("")}</select></div>
@@ -2105,12 +2189,12 @@ async function renderPrescricao(alvo, c) {
       </div>
       <div id="iRes" style="margin-top:8px"></div>
     </div></div>
-    <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Pacote para a plataforma</h2>
+    <div class="card" id="passo4" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">4 · Emitir na plataforma (copiar e colar)</h2>
         <span><span class="seg" style="display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden"><button class="btn sm ${pkPlat === "memed" ? "" : "sec"}" data-plat="memed" style="border-radius:0">Memed</button><button class="btn sm ${pkPlat === "mevo" ? "" : "sec"}" data-plat="mevo" style="border-radius:0">Mevo</button><button class="btn sm ${pkPlat === "cfm" ? "" : "sec"}" data-plat="cfm" style="border-radius:0">CFM</button></span> <button class="btn sec sm" id="pkTudo">Copiar tudo</button></span></div>
       <p class="refs">Preencha na ordem abaixo. A receita é emitida e assinada (ICP-Brasil) pelo médico na plataforma integrada ao SNCR; a plataforma não emite receita. Não aceite sugestões complementares da plataforma sem decisão médica.</p>
       <div id="pkBox"></div></div>
     <div class="duas" style="margin-top:14px">
-      <div class="card"><h2>Registrar receita emitida</h2>
+      <div class="card" id="passo5"><h2>5 · Registrar a receita emitida</h2>
         <div class="form3"><div><label>Plataforma</label><select id="rPlat"><option value="memed">Memed</option><option value="mevo">Mevo</option><option value="cfm">Prescrição Eletrônica CFM</option></select></div><div class="s2"><label>Código da receita</label><input id="rCod" placeholder="ex.: Lq8jZ5 / MFTANAR"></div>
           <div class="s2"><label>Link da receita</label><input id="rLink" placeholder="https://…"></div><div><label>Nº SNCR</label><input id="rSncr" placeholder="2611.7-35.017374001"></div></div>
         <button class="btn w" id="rReg">Registrar como emitida e assinada</button><div id="rRes" class="erro"></div>
@@ -2131,6 +2215,8 @@ async function renderPrescricao(alvo, c) {
       $("#iRes").innerHTML = `${it.bloqueios.map((b) => `<div class="bloq">⛔ ${esc(b)}</div>`).join("")}${it.alertas.map((a) => `<div class="alrt">${esc(a)}</div>`).join("")}
         ${it.bloqueios.length ? "" : `<table class="pk" style="width:100%"><tr><td>Posologia</td><td>${esc(it.posologia)}</td></tr><tr><td>Quantidade</td><td>${esc(it.quantidade_texto)}</td></tr>${it.observacao ? `<tr><td>Observação</td><td>${esc(it.observacao)}</td></tr>` : ""}</table>`}`;
       desenharPacote();
+      passoRx(3, it.bloqueios.length ? "combinação bloqueada" : "escolhido", !it.bloqueios.length);
+      passoRx(4, it.bloqueios.length || r.faltantes.length ? "aguardando passos 2 e 3" : "pacote pronto para copiar", !it.bloqueios.length && !r.faltantes.length);
     } catch (e) { $("#iRes").innerHTML = `<div class="erro">${esc(e.message)}</div>`; }
   };
   const desenharPacote = () => {
@@ -2142,6 +2228,8 @@ async function renderPrescricao(alvo, c) {
     $$("#pkBox .cp").forEach((x) => (x.onclick = () => { navigator.clipboard?.writeText(linhas[x.dataset.i].valor); x.textContent = "copiado ✓"; }));
     $("#pkTudo").onclick = () => { navigator.clipboard?.writeText(linhas.map((l) => `${l.rotulo}: ${l.valor}`).join("\n")); $("#pkTudo").textContent = "Copiado ✓"; };
   };
+  passoRx(2, falt.length ? `faltam ${falt.length} dado(s)` : "completo", !falt.length);
+  passoRx(5, (j.receitas || []).some((r) => r.status === "assinada") ? "receita registrada" : "aguardando", (j.receitas || []).some((r) => r.status === "assinada"));
   doseSel(); recalcular();
   $("#iFarm").onchange = () => { doseSel(); recalcular(); };
   $("#iDose").onchange = () => { const d = Number($("#iDose").value); const certa = AP.find((a) => a.farmaco === $("#iFarm").value && a.doses_permitidas_mg.includes(d)); if (certa) $("#iAp").value = certa.id; recalcular(); };
@@ -2150,11 +2238,13 @@ async function renderPrescricao(alvo, c) {
   $("#rPlat").value = pkPlat;
   $("#dCep").onchange = async () => { const r = await api({ acao: "cep", cep: $("#dCep").value }, URL_P).catch(() => ({})); if (r.endereco) { $("#dLog").value = r.endereco.logradouro; $("#dBai").value = r.endereco.bairro; $("#dCid").value = r.endereco.cidade; $("#dUf").value = r.endereco.uf; $("#dNum").focus(); } };
   $("#dSalvar").onclick = async () => { try { await api({ acao: "dados_salvar", paciente_id: c.id, nome: $("#dNome").value.trim(), sexo: $("#dSexo").value, cpf: $("#dCpf").value || undefined, data_nascimento: $("#dNasc").value || undefined, cep: $("#dCep").value || undefined,
-      logradouro: $("#dLog").value, numero: $("#dNum").value, complemento: $("#dComp").value, bairro: $("#dBai").value, cidade: $("#dCid").value, uf: $("#dUf").value, tabagismo: $("#dTab").value, email: $("#dEmail").value, nome_mae: $("#dMae").value }, URL_P); renderPrescricao(alvo, c); } catch (e) { $("#dRes2").textContent = e.message; } };
+      logradouro: $("#dLog").value, numero: $("#dNum").value, complemento: $("#dComp").value, bairro: $("#dBai").value, cidade: $("#dCid").value, uf: $("#dUf").value, tabagismo: $("#dTab").value, email: $("#dEmail").value, nome_mae: $("#dMae").value }, URL_P); await renderPrescricao(alvo, c); const ok = $("#dRes2"); if (ok) { ok.className = "okmsg"; ok.textContent = "Dados do paciente salvos ✓"; } } catch (e) { $("#dRes2").className = "erro"; $("#dRes2").textContent = e.message; } };
   $("#rxPedir").onclick = async () => { try { const r = await api({ acao: "pedir_dados", paciente_id: c.id }, URL_P); $("#rxPedir").textContent = `Pedido enviado (${r.via})`; } catch (e) { alert(e.message); } };
   $("#rReg").onclick = async () => { try { await api({ acao: "receita_registrar", paciente_id: c.id, receita_id: rasc?.id, plataforma: $("#rPlat").value, codigo: $("#rCod").value.trim() || null, link: $("#rLink").value.trim() || null, numero_sncr: $("#rSncr").value.trim() || null,
-      apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value) }, URL_P); await carregar(); renderPrescricao(alvo, c); } catch (e) { $("#rRes").textContent = e.message; } };
+      apresentacao_id: $("#iAp").value, dose_mg: Number($("#iDose").value), semanas: Number($("#iSem").value) }, URL_P); await carregar(); renderPrescricao(alvo, c); }
+    catch (e) { $("#rRes").innerHTML = `${esc(e.message)}${/Salvaguardas pendentes|teto/i.test(e.message) ? ' <a href="#passo1" id="rIr">Ir para o passo 1 →</a>' : ""}`; $("#rIr")?.addEventListener("click", (ev) => { ev.preventDefault(); $("#passo1")?.scrollIntoView({ behavior: "smooth" }); }); } };
   $$("[data-env]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api({ acao: "receita_enviar", receita_id: b.dataset.env }, URL_P); b.textContent = `Enviada (${r.via})`; } catch (e) { b.textContent = e.message; } }));
+  $$(".passos-rx a").forEach((a) => (a.onclick = (ev) => { ev.preventDefault(); $(a.getAttribute("href"))?.scrollIntoView({ behavior: "smooth", block: "start" }); }));
   renderDesvios($("#rxDesvios"), c);
 }
 
