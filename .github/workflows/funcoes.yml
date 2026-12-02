@@ -5,7 +5,7 @@ name: Publicar funções (Supabase)
 on:
   push:
     branches: [main]
-    paths: ["supabase/functions/**"]
+    paths: ["supabase/functions/**", ".github/workflows/funcoes.yml"]
   workflow_dispatch:
 concurrency: { group: funcoes, cancel-in-progress: false }
 jobs:
@@ -24,7 +24,9 @@ jobs:
       PROJECT_REF: bxtyexmhaitxpvhkloeh
     steps:
       - uses: actions/checkout@v4
+      # Versão fixa: "latest" consulta a API do GitHub sem token e falha por limite de requisições.
+      # Para atualizar: npm view supabase version
       - uses: supabase/setup-cli@v1
-        with: { version: latest }
+        with: { version: 3.5.0 }
       - name: Publicar todas as funções
         run: supabase functions deploy --project-ref "$PROJECT_REF" --no-verify-jwt --use-api --yes
