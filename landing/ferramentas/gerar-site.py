@@ -60,7 +60,11 @@ for src,pid,title,desc,noindex in PAGES:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 {chr(10).join(m for m in meta if m)}
-<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#003153">
 {helmet}
 {ld}
 </head>
