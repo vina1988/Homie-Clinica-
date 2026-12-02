@@ -1858,6 +1858,44 @@ async function abrirFicha(pid) {
 
 
 // ---------- PARECER DE SEGUIMENTO (motor + IA; decisão médica) ----------
+// ---- Tradução do vocabulário do motor para linguagem de consultório ----
+const REF_NOME = {
+  "Bula": "Bula Anvisa", "Política Homie": "Protocolo Homie", "Lei 14.510/2022": "Lei da telessaúde (14.510/2022)", "Res. CFM 2.314/2022": "Res. CFM 2.314/2022 (telemedicina)",
+  "B1": "Protocolo Homie · diagnóstico e estadiamento", "B2": "Protocolo Homie · elegibilidade e exclusões", "B3": "Protocolo Homie · avaliação antes do tratamento",
+  "B4": "Protocolo Homie · escolha do fármaco", "B5": "Protocolo Homie · titulação pela bula", "B6": "Protocolo Homie · monitoramento e resposta",
+  "B7": "Protocolo Homie · eventos adversos e sinais de alerta", "B8": "Protocolo Homie · manutenção e suspensão", "B9": "Protocolo Homie · telessaúde",
+  "OMS C1": "OMS 2025 · obesidade como doença crônica", "OMS C2": "OMS 2025 · tratamento de 6 meses ou mais com monitoramento", "OMS C3": "OMS 2025 · estilo de vida como padrão mínimo",
+  "OMS C4": "OMS 2025 · prescrição qualificada", "OMS C5": "OMS 2025 · exclusão de gestantes e contraindicações de bula", "OMS C6": "OMS 2025 · prioridade por risco", "OMS C7": "OMS 2025 · registro e eventos adversos",
+  "ABESO R1": "ABESO 2026 · estilo de vida sempre junto do fármaco", "ABESO R2": "ABESO 2026 · aconselhamento nutricional", "ABESO R3": "ABESO 2026 · atividade física 150 a 300 min/semana",
+  "ABESO R4": "ABESO 2026 · fármaco com IMC ≥ 30, ou ≥ 27 com complicação", "ABESO R5": "ABESO 2026 · cintura e relação cintura/altura", "ABESO R7": "ABESO 2026 · meta de perda ≥ 10%",
+  "ABESO R8": "ABESO 2026 · peso máximo na vida", "ABESO R12": "ABESO 2026 · tratamento de longo prazo", "ABESO R28": "ABESO 2026 · rastreio de sarcopenia a partir de 60 anos",
+};
+// Lista curta e legível (fonte principal); o detalhe de cada código fica no texto ao passar o mouse
+function refsLegiveis(lista) {
+  const xs = (lista || []).map((c) => { const n = REF_NOME[c] || (/^ABESO R(\d+)/.test(c) ? `ABESO 2026 · recomendação ${c.split("R")[1]}` : /^OMS /.test(c) ? `OMS 2025 · ${c}` : c); return { c, n, curto: n.split(" · ")[0] }; });
+  const curtos = [...new Set(xs.map((x) => x.curto))];
+  return curtos.length ? `<span class="refs" title="${esc(xs.map((x) => x.n).join("\n"))}" style="cursor:help;border-bottom:1px dotted currentColor">Fontes: ${esc(curtos.join(" · "))}</span>` : "";
+}
+const ROTA_NOME = { urgencia: "urgência", bloqueado: "bloqueado (contraindicação)", nao_elegivel: "não elegível para medicação", consulta_sincrona: "consulta por vídeo", revisao_assincrona: "revisão médica sem vídeo" };
+const CENARIO_NOME = { sem_comorbidade_relevante: "sem comorbidade relevante", doenca_cardiovascular: "doença cardiovascular", insuficiencia_cardiaca: "insuficiência cardíaca", mash: "esteato-hepatite (MASH)", apneia_sono: "apneia do sono", osteoartrite_joelho: "artrose de joelho", dm2: "diabetes tipo 2", pre_diabetes: "pré-diabetes", drc: "doença renal crônica" };
+const NO_NOME = { N0: "urgência", N1: "IMC", N2: "contraindicação", N3: "fora do fluxo digital", N4: "comorbidades e rastreios", N5: "exames", N6: "interação ou cautela", N7: "rota", N8: "seguimento" };
+function escoresLegiveis(e, idade) {
+  if (!e) return "";
+  const sn = (v, pos, neg) => v === true ? `<b>${pos}</b>` : v === false ? neg : null;
+  const itens = [
+    ["Humor (PHQ-9)", e.phq9 == null ? "incompleto" : `${e.phq9} pontos${e.phq9 >= 15 ? " · <b>moderadamente grave ou mais</b>" : e.phq9 >= 10 ? " · moderado" : e.phq9 >= 5 ? " · leve" : " · sem sintomas relevantes"}`],
+    ["Alimentação (SCOFF)", sn(e.scoff_positivo, "positivo", "negativo") ?? "não respondido"],
+    ["Álcool (AUDIT-C)", sn(e.auditc_positivo, "positivo", "negativo") ?? "não respondido"],
+    ["Sarcopenia (SARC-F)", e.sarcf_positivo == null ? (idade != null && idade < 60 ? "não se aplica (menos de 60 anos)" : "aplicado só a partir de 60 anos") : sn(e.sarcf_positivo, "positivo", "negativo")],
+    ["Apneia (STOP-Bang)", e.stopbang_alto_risco == null ? "ainda não avaliado (complemento de perfil)" : sn(e.stopbang_alto_risco, "alto risco", "baixo risco")],
+    ["Fibrose hepática (FIB-4)", e.fib4 == null ? "sem exames para calcular" : `${String(e.fib4).replace(".", ",")}${e.fib4 >= 1.3 ? " · <b>investigar</b>" : ""}`],
+  ];
+  return `<div class="escores" style="display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;font-size:12.5px;margin:6px 0">${itens.map(([k, v]) => `<span class="muted">${k}</span><span>${v}</span>`).join("")}</div>`;
+}
+function flagLegivel(f) {
+  return `<div class="flag ${f.severidade}" title="Código interno: ${esc(f.codigo)} (${esc(f.no)})"><b>${esc(f.descricao)}</b> <span class="muted" style="font-size:12px">· ${esc(NO_NOME[f.no] || f.no)}</span> ${refsLegiveis(f.referencias)}</div>`;
+}
+
 const NIVEL_ROT = { alerta: "Alerta", atencao: "Atenção", info: "Info", positivo: "Positivo" };
 const MSG_CONDUTA = {
   subir_degrau: (d) => `Olá! Revisei seu acompanhamento: você está tolerando bem o tratamento. A partir da próxima aplicação, a dose passa para ${d}. Sua nova receita será enviada por aqui. Qualquer enjoo forte ou dor na barriga, me avise.`,
@@ -1884,9 +1922,9 @@ async function renderParecer(box, c, tarefaId, compacto) {
   box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h2 style="margin:0">Apoio à decisão de seguimento</h2>${gerarBtn}</div>
     <div class="muted">Gerado ${relTempo(p.created_at)} · motor ${esc(p.versao_motor)} · interpretação: ${ia?.origem === "ia" ? `IA (${esc(p.modelo)})` : "só regras"}${ia?.observacao_para_medico && ia.origem !== "ia" ? " · " + esc(ia.observacao_para_medico) : ""}</div>
     <div class="conduta ${p.prioridade}"><span class="muted">Conduta sugerida · prioridade ${esc(p.prioridade)}</span><b class="t">${esc(m.conduta_texto)}</b>
-      <div style="margin-top:4px">${esc(m.racional)}</div><div class="refs" style="margin-top:4px">Referências: ${esc((m.referencias || []).join(" · "))}</div>
+      <div style="margin-top:4px">${esc(m.racional)}</div><div style="margin-top:4px">${refsLegiveis(m.referencias)}</div>
       ${(m.alternativas || []).length ? `<div style="margin-top:6px" class="muted">Alternativas: ${m.alternativas.map((a) => esc(a.texto)).join(" · ")}</div>` : ""}</div>
-    <h3>O que o motor encontrou</h3>${(m.achados || []).map((a) => `<div class="achado ${a.nivel}"><b>${NIVEL_ROT[a.nivel]}</b> · ${esc(a.texto)} <span class="refs">[${esc(a.referencias.join(", "))}]</span></div>`).join("") || '<div class="muted">Nada relevante.</div>'}
+    <h3>O que o motor encontrou</h3>${(m.achados || []).map((a) => `<div class="achado ${a.nivel}"><b>${NIVEL_ROT[a.nivel]}</b> · ${esc(a.texto)} ${refsLegiveis(a.referencias)}</div>`).join("") || '<div class="muted">Nada relevante.</div>'}
     ${(m.limitacoes || []).length ? `<div class="muted">Limitações: ${m.limitacoes.map(esc).join(" · ")}</div>` : ""}
     <div class="ia"><h3>${ia?.origem === "ia" ? "Leitura da IA" : "Leitura das mensagens (regras)"}</h3>
       ${ia?.resumo ? `<div>${esc(ia.resumo)}</div>` : ""}
@@ -2466,11 +2504,11 @@ async function abrir(t) {
   const avId = av?.id;
   $("#det").innerHTML = `<div style="display:flex;justify-content:space-between"><div><b style="font-size:15px">${esc(t.nome)}</b> <span class="muted">· ${esc(t.etapa)}</span></div><a class="btn sec sm" href="#/paciente/${t.paciente_id}" style="text-decoration:none">Abrir ficha</a></div>
     <div class="muted" style="white-space:pre-wrap">${esc(t.descricao)}</div>
-    ${(t.imc ?? av?.imc) ? `<h3>Motor de regras (protocolo ${esc(av?.versao_protocolo || "v0.1")})</h3><div>IMC <b>${t.imc ?? av?.imc}</b> · rota <b>${esc(t.rota ?? av?.rota)}</b>${av ? ` · cenários: ${esc((av.cenarios || []).join(", "))}` : ""}</div>` : ""}
-    ${av?.escores ? `<div class="muted">Escores: ${esc(Object.entries(av.escores).map(([k, v]) => `${k}=${v}`).join(" · "))}</div>` : ""}
-    ${flags.map((f) => `<div class="flag ${f.severidade}"><b>${esc(f.codigo)}</b> (${esc(f.no)}) ${esc(f.descricao)} <span class="muted">[${esc(f.referencias.join(", "))}]</span></div>`).join("")}
+    ${(t.imc ?? av?.imc) ? `<h3>Triagem automática <span class="muted" style="font-weight:400;font-size:12px">protocolo ${esc(av?.versao_protocolo || "v0.1")}</span></h3><div>IMC <b>${String(t.imc ?? av?.imc).replace(".", ",")}</b> · destino: <b>${esc(ROTA_NOME[t.rota ?? av?.rota] || (t.rota ?? av?.rota))}</b>${av ? ` · ${esc((av.cenarios || []).map((c) => CENARIO_NOME[c] || c).join(", "))}` : ""}</div>` : ""}
+    ${escoresLegiveis(av?.escores, pj?.paciente?.idade ?? av?.idade ?? null)}
+    ${flags.map(flagLegivel).join("")}
     ${sug ? `<h3>Sugestão de apoio (não é decisão)</h3><div>1ª escolha: <b>${esc(sug.farmacos_primeira_escolha.join(" ou "))}</b> · alternativas: ${esc(sug.alternativas.join(", "))}</div><div class="muted">${esc(sug.racional)}</div><div class="muted">Exames: ${esc(sug.exames_sugeridos.join(", "))}</div><div class="muted"><i>${esc(sug.aviso)}</i></div>` : ""}
-    ${(av?.plano_multidisciplinar || []).length ? `<h3>Plano multidisciplinar proposto (OMS C3)</h3>${av.plano_multidisciplinar.map((p) => `<div class="flag"><b>${esc(p.dominio)}</b>: ${esc(p.acao)}</div>`).join("")}` : ""}
+    ${(av?.plano_multidisciplinar || []).length ? `<h3>Plano multidisciplinar proposto <span class="muted" style="font-weight:400;font-size:12px" title="OMS 2025: estilo de vida como padrão mínimo">OMS 2025</span></h3>${av.plano_multidisciplinar.map((p) => `<div class="flag"><b>${esc(p.dominio)}</b>: ${esc(p.acao)}</div>`).join("")}` : ""}
     ${avId && !av.revisada_em && ["revisao_assincrona","teleconsulta","urgencia"].includes(t.tipo) ? `
       <h3>Decisão médica</h3>
       <div class="row2"><div><label>Decisão</label><select id="dec"><option value="iniciar_tratamento">Iniciar tratamento</option><option value="consulta_sincrona">Pedir consulta por vídeo</option><option value="nao_elegivel">Não elegível</option><option value="bloqueado">Contraindicado</option><option value="encaminhar">Encaminhar</option></select></div>

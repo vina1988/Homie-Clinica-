@@ -58,6 +58,7 @@ async function dadosDoPaciente(s: S, pid: string): Promise<DadosPlano> {
     phq: (esc.phq9 as number) ?? null, stopbang_alto: (esc.stopbang_alto_risco as boolean) ?? null, sarcf_positivo: (esc.sarcf_positivo as boolean) ?? null,
     gi_previo: (r.gi_previo as string[]) ?? [], tentativas: (r.tentativas_previas as string[]) ?? [], reganho: (r.reganho_previo as string) ?? null,
     comorbidades: (r.comorbidades as string[]) ?? [],
+    gestacao: (r.gestacao as string) ?? null,
     farmaco: (rx?.farmaco as Farmaco) ?? null, dose_inicial_mg: (esquema.dose_inicial_mg as number) ?? null, dia_aplicacao: (esquema.dia_aplicacao as string) ?? null,
     plano_multidisciplinar: av?.plano_multidisciplinar ?? [],
     estagio_alimentacao: ((r.prochaska as Record<string, string>)?.alimentacao as never) ?? null, estagio_atividade: ((r.prochaska as Record<string, string>)?.atividade as never) ?? null,

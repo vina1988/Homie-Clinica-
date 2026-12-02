@@ -8,11 +8,11 @@ async function abrir(t) {
   const avId = av?.id;
   $("#det").innerHTML = `<div style="display:flex;justify-content:space-between"><div><b style="font-size:15px">${esc(t.nome)}</b> <span class="muted">· ${esc(t.etapa)}</span></div><a class="btn sec sm" href="#/paciente/${t.paciente_id}" style="text-decoration:none">Abrir ficha</a></div>
     <div class="muted" style="white-space:pre-wrap">${esc(t.descricao)}</div>
-    ${(t.imc ?? av?.imc) ? `<h3>Motor de regras (protocolo ${esc(av?.versao_protocolo || "v0.1")})</h3><div>IMC <b>${t.imc ?? av?.imc}</b> · rota <b>${esc(t.rota ?? av?.rota)}</b>${av ? ` · cenários: ${esc((av.cenarios || []).join(", "))}` : ""}</div>` : ""}
-    ${av?.escores ? `<div class="muted">Escores: ${esc(Object.entries(av.escores).map(([k, v]) => `${k}=${v}`).join(" · "))}</div>` : ""}
-    ${flags.map((f) => `<div class="flag ${f.severidade}"><b>${esc(f.codigo)}</b> (${esc(f.no)}) ${esc(f.descricao)} <span class="muted">[${esc(f.referencias.join(", "))}]</span></div>`).join("")}
+    ${(t.imc ?? av?.imc) ? `<h3>Triagem automática <span class="muted" style="font-weight:400;font-size:12px">protocolo ${esc(av?.versao_protocolo || "v0.1")}</span></h3><div>IMC <b>${String(t.imc ?? av?.imc).replace(".", ",")}</b> · destino: <b>${esc(ROTA_NOME[t.rota ?? av?.rota] || (t.rota ?? av?.rota))}</b>${av ? ` · ${esc((av.cenarios || []).map((c) => CENARIO_NOME[c] || c).join(", "))}` : ""}</div>` : ""}
+    ${escoresLegiveis(av?.escores, pj?.paciente?.idade ?? av?.idade ?? null)}
+    ${flags.map(flagLegivel).join("")}
     ${sug ? `<h3>Sugestão de apoio (não é decisão)</h3><div>1ª escolha: <b>${esc(sug.farmacos_primeira_escolha.join(" ou "))}</b> · alternativas: ${esc(sug.alternativas.join(", "))}</div><div class="muted">${esc(sug.racional)}</div><div class="muted">Exames: ${esc(sug.exames_sugeridos.join(", "))}</div><div class="muted"><i>${esc(sug.aviso)}</i></div>` : ""}
-    ${(av?.plano_multidisciplinar || []).length ? `<h3>Plano multidisciplinar proposto (OMS C3)</h3>${av.plano_multidisciplinar.map((p) => `<div class="flag"><b>${esc(p.dominio)}</b>: ${esc(p.acao)}</div>`).join("")}` : ""}
+    ${(av?.plano_multidisciplinar || []).length ? `<h3>Plano multidisciplinar proposto <span class="muted" style="font-weight:400;font-size:12px" title="OMS 2025: estilo de vida como padrão mínimo">OMS 2025</span></h3>${av.plano_multidisciplinar.map((p) => `<div class="flag"><b>${esc(p.dominio)}</b>: ${esc(p.acao)}</div>`).join("")}` : ""}
     ${avId && !av.revisada_em && ["revisao_assincrona","teleconsulta","urgencia"].includes(t.tipo) ? `
       <h3>Decisão médica</h3>
       <div class="row2"><div><label>Decisão</label><select id="dec"><option value="iniciar_tratamento">Iniciar tratamento</option><option value="consulta_sincrona">Pedir consulta por vídeo</option><option value="nao_elegivel">Não elegível</option><option value="bloqueado">Contraindicado</option><option value="encaminhar">Encaminhar</option></select></div>

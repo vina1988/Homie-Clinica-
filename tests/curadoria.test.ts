@@ -38,3 +38,24 @@ test("nota interna da curadoria não vai para o paciente", () => {
   const item = v.secoes[0].conteudo.conteudos[0] as Record<string, unknown>;
   assert.equal(item.avisos, undefined); assert.equal(item.motivo_curadoria, undefined); assert.equal(item.fases, undefined);
 });
+
+test("Plano sem medicação: sinais de alerta opcionais e sem meta de perda de peso em lactante com IMC normal", async () => {
+  const { montarSecoes } = await import("../supabase/functions/_shared/plano.ts");
+  const s = montarSecoes({ primeiro_nome: "Ana", idade: 30, sexo: "F", peso_kg: 55, imc: 21.5, gestacao: "amamentando", farmaco: null, conteudos: [] } as never);
+  const alerta = s.find((x) => x.id === "alerta")!;
+  assert.equal(alerta.obrigatoria, false);
+  assert.equal(alerta.incluir, false);
+  const metas = s.find((x) => x.id === "metas")!.conteudo.metas!;
+  assert.ok(!metas.some((m) => /meta de peso/i.test(m.rotulo)));
+  assert.ok(metas.some((m) => /amamenta/i.test(m.detalhe ?? "")));
+  const comRx = montarSecoes({ primeiro_nome: "Ana", peso_kg: 95, imc: 33, farmaco: "semaglutida_2_4", conteudos: [] } as never);
+  assert.equal(comRx.find((x) => x.id === "alerta")!.obrigatoria, true);
+});
+
+test("Descrição da tarefa de avaliação em linguagem de consultório", async () => {
+  const { descricaoAvaliacao } = await import("../supabase/functions/_shared/fluxo.ts");
+  const d = descricaoAvaliacao({ rota: "bloqueado", imc: 21.5, flags: [{ codigo: "LACTACAO", descricao: "Lactação" }, { codigo: "ALCOOL", descricao: "AUDIT-C positivo: aconselhamento breve e reavaliar." }], desvios: [{ codigo: "FLEX_AVALIACAO_REMOTA" }], salvaguardas_bloqueantes: ["exames_antes_da_receita"] });
+  assert.ok(d.startsWith("Avaliação inicial: bloqueado por contraindicação, IMC 21,5."));
+  assert.ok(d.includes("Alertas: Lactação; AUDIT-C positivo."));
+  assert.ok(!/LACTACAO|FLEX_|exames_antes/.test(d));
+});

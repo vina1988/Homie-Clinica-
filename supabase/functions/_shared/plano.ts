@@ -51,6 +51,7 @@ export interface DadosPlano {
   plano_multidisciplinar?: { dominio: string; acao: string }[];
   estagio_alimentacao?: Estagio | null; estagio_atividade?: Estagio | null;
   exames_pendentes?: boolean;
+  gestacao?: string | null; // nenhuma | gravida | amamentando | planeja (da triagem)
   proximos?: { tipo: string; quando: string }[];
   /** Fase da jornada para a curadoria: avaliacao | tratamento | manutencao | sem_medicacao */
   fase?: string | null;
@@ -70,9 +71,12 @@ export function montarSecoes(d: DadosPlano): Secao[] {
       destaque: d.objetivo ? `O que te move: “${d.objetivo}”` : "Conte para a gente o que mais te motiva: isso guia o seu plano." } });
 
   const metas: ConteudoSecao["metas"] = [];
-  if (d.peso_kg) metas.push({ rotulo: "Primeira meta de peso", valor: `${pesoMeta(d.peso_kg, 5)} kg`, detalhe: "5% do peso atual, em 3 a 6 meses. Depois o médico define a próxima meta com você." }); // ABESO R7: considerar ≥ 10% para a maioria; meta seguinte definida na consulta
+  // Meta de perda de peso só com IMC de sobrepeso ou obesidade e fora de gestação e amamentação; nos demais, a meta é de saúde e composição corporal
+  const semMetaDePeso = (d.imc != null && d.imc < 25) || ["gravida", "amamentando"].includes(String(d.gestacao ?? ""));
+  if (d.peso_kg && !semMetaDePeso) metas.push({ rotulo: "Primeira meta de peso", valor: `${pesoMeta(d.peso_kg, 5)} kg`, detalhe: "5% do peso atual, em 3 a 6 meses. Depois o médico define a próxima meta com você." }); // ABESO R7: considerar ≥ 10% para a maioria; meta seguinte definida na consulta
+  else if (d.peso_kg) metas.push({ rotulo: "Peso", valor: "Manter com saúde", detalhe: d.gestacao === "amamentando" ? "Na amamentação, o foco é comer bem e ganhar disposição, sem dieta restritiva." : "O foco é força, disposição e hábitos, não a balança." });
   metas.push({ rotulo: "Movimento", valor: "150 min/semana", detalhe: "Somando caminhadas e atividades. Chegamos lá aos poucos." });
-  metas.push({ rotulo: "Força", valor: "2 a 3 treinos", detalhe: "Por semana. Protege os músculos enquanto você perde gordura." });
+  metas.push({ rotulo: "Força", valor: "2 a 3 treinos", detalhe: semMetaDePeso ? "Por semana. Fortalece músculos e ossos e dá disposição." : "Por semana. Protege os músculos enquanto você perde gordura." });
   metas.push({ rotulo: "Sono", valor: "7 a 9 horas", detalhe: "Por noite. Dormir bem ajuda a controlar a fome e o humor." });
   s.push({ id: "metas", titulo: "Suas metas", icone: "◎", cor: "#2563eb", incluir: true, motivo: "Sempre: metas de resultado e de hábito", conteudo: { metas } });
 
@@ -150,14 +154,18 @@ export function montarSecoes(d: DadosPlano): Secao[] {
       ...((d.gi_previo ?? []).length ? ["Você já tem sintomas digestivos: o médico pode subir a dose mais devagar."] : []),
     ] } });
 
-  s.push({ id: "alerta", titulo: "Sinais de alerta", icone: "!", cor: "#dc2626", incluir: true, obrigatoria: true, motivo: "Sempre: segurança do paciente",
-    conteudo: { destaque: "Procure o pronto-socorro ou ligue 192 se tiver:", itens: [
+  s.push({ id: "alerta", titulo: "Sinais de alerta", icone: "!", cor: "#dc2626", incluir: temRx, obrigatoria: temRx,
+    motivo: temRx ? "Obrigatória: há medicação prescrita (segurança do paciente)" : "Opcional: sem medicação prescrita; os sinais abaixo são do uso de medicação",
+    conteudo: temRx ? { destaque: "Procure o pronto-socorro ou ligue 192 se tiver:", itens: [
       "Dor forte na barriga, que não passa ou vai para as costas.",
       "Vômitos que não param ou sinais de desidratação.",
       "Pele ou olhos amarelados.",
       "Alteração súbita da visão.",
       "Pensamentos de se machucar: ligue 188 (CVV, 24 horas, gratuito).",
-    ], intro: "Depois, avise a equipe pelo WhatsApp." } });
+    ], intro: "Depois, avise a equipe pelo WhatsApp." } : { destaque: "Se precisar de ajuda:", itens: [
+      "Em emergência, ligue 192 (SAMU).",
+      "Pensamentos de se machucar: ligue 188 (CVV, 24 horas, gratuito).",
+    ], intro: "Para qualquer dúvida, fale com a equipe pelo WhatsApp." } });
 
   const semana: ConteudoSecao["semana"] = [
     { dia: "Segunda", itens: ["Check-in no WhatsApp (1 minuto)", "Treino de força"] },
@@ -207,10 +215,11 @@ NÃO fale de dose, troca ou ajuste de medicamento, diagnóstico, exames ou elegi
 Use técnicas de mudança de comportamento com evidência: metas pequenas e específicas (SMART), intenção de implementação ("quando X, eu vou Y"), plano para obstáculos, automonitoramento e reforço positivo.
 Responda SOMENTE JSON: {"abertura": "2 a 3 frases ligando o plano ao objetivo do paciente", "micro_habitos": [{"texto": "hábito pequeno e mensurável (até 60 caracteres)", "pilar": "alimentacao|atividade_fisica|sono|estresse_saude_mental|relacoes"}], "estrategias": ["até 4 estratégias práticas no formato 'Quando..., eu vou...'"], "obstaculos": [{"obstaculo": "", "plano": ""}]}
 Adapte ao estágio de mudança (modelo transteórico de Prochaska) de cada comportamento: pré-contemplação = informar e despertar interesse, sem metas cobradas; contemplação = prós e contras e um passo mínimo; preparação = data e plano concreto; ação = reforço e controle de gatilhos; manutenção = prevenção de recaída.
+Se o IMC for menor que 25, ou houver gestação ou amamentação, NÃO proponha perda de peso nem restrição calórica: o foco é alimentação de qualidade, força, sono e bem-estar.
 Gere 3 a 5 micro-hábitos e até 3 obstáculos prováveis para este paciente.`;
   const user = `DADOS (sem identificação): ${JSON.stringify({ idade: d.idade, sexo: d.sexo, imc: d.imc, objetivo: d.objetivo, atividade_min_semana: d.atividade_min, treinos_forca: d.resistido_vezes,
     refeicoes_com_proteina: d.proteina_refeicoes, tabagismo: d.tabagismo, alcool_auditc: d.auditc_total, humor_phq: d.phq, ronco_apneia: d.stopbang_alto, tentativas_previas: d.tentativas, reganho: d.reganho,
-    sintomas_digestivos_previos: d.gi_previo, em_tratamento_medicamentoso: !!d.farmaco,
+    sintomas_digestivos_previos: d.gi_previo, em_tratamento_medicamentoso: !!d.farmaco, gestacao_ou_amamentacao: d.gestacao && d.gestacao !== "nenhuma" ? d.gestacao : null,
     estagio_mudanca_alimentacao: d.estagio_alimentacao ? ESTAGIO[d.estagio_alimentacao].nome : null, estagio_mudanca_atividade: d.estagio_atividade ? ESTAGIO[d.estagio_atividade].nome : null })}`;
   return { system, user };
 }

@@ -440,9 +440,10 @@ test("Plano: seções por regra, obrigatórias e versão do paciente sem dados i
   const s1 = montarSecoes(base);
   assert.ok(!s1.some((x) => x.id === "tratamento")); // sem receita, sem seção de tratamento
   assert.equal(s1.find((x) => x.id === "mente")!.incluir, false);
-  assert.ok(s1.find((x) => x.id === "alerta")!.obrigatoria);
+  assert.equal(s1.find((x) => x.id === "alerta")!.obrigatoria, false); // sem medicação, sinais de alerta são opcionais
   const s2 = montarSecoes({ ...(base as object), farmaco: "tirzepatida", phq: 8, tabagismo: "atual" } as never);
   assert.ok(s2.find((x) => x.id === "tratamento")!.incluir);
+  assert.ok(s2.find((x) => x.id === "alerta")!.obrigatoria); // com medicação, obrigatórios
   assert.ok(s2.find((x) => x.id === "mente")!.incluir && s2.find((x) => x.id === "substancias")!.incluir);
   assert.match(s2.find((x) => x.id === "metas")!.conteudo.metas![0].valor, /85,5 kg/);
   const pv = versaoPaciente({ versao: 1, secoes: s2, personalizacao: {} }, { primeiro_nome: "Ana", marcacoes: {} });

@@ -1,3 +1,4 @@
+import { SALVAGUARDA_TEXTO } from "./politica.ts";
 // Passos de fluxo compartilhados entre o webhook do WhatsApp e a entrada pelo site.
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { horasDepois } from "./db.ts";
@@ -37,7 +38,7 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     .eq("paciente_id", pacienteId).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).like("descricao", "PHQ-9 item 9%");
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
-    descricao: `Avaliação inicial: rota ${r.rota}, IMC ${r.imc}${r.flags.length ? `, flags: ${r.flags.map((f) => f.codigo).join(", ")}` : ""}${r.desvios.length ? `. Desvios do padrão ouro: ${r.desvios.map((d) => d.codigo).join(", ")}` : ""}${r.salvaguardas_bloqueantes.length ? `. Antes da receita: ${r.salvaguardas_bloqueantes.join(", ")}` : ""}`,
+    descricao: descricaoAvaliacao(r),
   });
   const flex = r.nos.N1 === "elegivel_flex_imc27_sem_comorbidade";
   await s.from("pacientes").update({
@@ -52,4 +53,21 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     ? "Obrigado por responder. Uma pessoa da equipe vai falar com você agora. Se estiver em risco imediato, ligue 192 ou 188 (CVV)."
     : `Obrigado! Suas respostas foram enviadas para um médico da equipe, que vai revisar com atenção. Você recebe o retorno por aqui em até 48 horas.${respostas.exames_recentes === undefined ? " Se tiver exames de sangue dos últimos 6 meses, pode mandar foto ou PDF aqui." : ""}`;
   return { resultado: r, avaliacaoId: av.id as string, msg };
+}
+
+// Descrição da tarefa de revisão em linguagem de consultório (o prefixo "Avaliação inicial:" é usado para achar e substituir a tarefa)
+const ROTA_TXT: Record<string, string> = { urgencia: "urgência", bloqueado: "bloqueado por contraindicação", nao_elegivel: "não elegível para medicação", consulta_sincrona: "consulta por vídeo", revisao_assincrona: "revisão médica sem vídeo" };
+const DESVIO_TXT: Record<string, string> = { FLEX_IMC27_SEM_COMORB: "IMC 27 a 29,9 sem comorbidade (fora da bula)", FLEX_AVALIACAO_REMOTA: "avaliação 100% remota", FLEX_SINCRONA_NO_LUGAR_PRESENCIAL: "vídeo no lugar de presencial", FLEX_EXAMES_POSTERGADOS: "exames até o primeiro retorno", FLEX_SARCOPENIA_REMOTA: "sarcopenia avaliada por vídeo" };
+// deno-lint-ignore no-explicit-any
+export function descricaoAvaliacao(r: any): string {
+  const imc = String(r.imc ?? "").replace(".", ",");
+  // deno-lint-ignore no-explicit-any
+  const alertas = (r.flags ?? []).map((f: any) => String(f.descricao ?? f.codigo).split(/[:.]/)[0].trim()).filter(Boolean);
+  // deno-lint-ignore no-explicit-any
+  const desvios = (r.desvios ?? []).map((d: any) => DESVIO_TXT[d.codigo] ?? d.codigo);
+  const antes = (r.salvaguardas_bloqueantes ?? []).map((s: string) => (SALVAGUARDA_TEXTO as Record<string, string>)[s] ?? s);
+  return `Avaliação inicial: ${ROTA_TXT[r.rota] ?? r.rota}, IMC ${imc}.` +
+    (alertas.length ? ` Alertas: ${alertas.join("; ")}.` : "") +
+    (desvios.length ? ` Flexibilizações: ${desvios.join("; ")}.` : "") +
+    (antes.length ? ` Antes da receita: ${antes.join("; ")}.` : "");
 }

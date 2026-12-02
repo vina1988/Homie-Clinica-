@@ -185,7 +185,23 @@ Deno.serve(async (req) => {
     if (b.acao === "mensagens") {
       const { data: conv } = await s.from("conversas").select("id, estado, modo, ultima_entrada_em").eq("paciente_id", b.paciente_id).maybeSingle();
       if (!conv) return json({ mensagens: [] });
-      const { data } = await s.from("mensagens").select("direcao, autor, conteudo, created_at").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(60);
+      const { data: brutas } = await s.from("mensagens").select("direcao, autor, conteudo, payload, created_at").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(60);
+      // Mensagens automáticas guardam um rótulo interno (ex.: "reforço scoff_4") usado contra repetição; o console mostra o texto que o paciente recebeu
+      const visivel = (p: any): string | null => {
+        if (!p || typeof p !== "object") return null;
+        if (p.type === "text") return p.text?.body ?? null;
+        if (p.type === "interactive") {
+          const it = p.interactive ?? {}, corpo = it.body?.text ?? "";
+          const ops = (it.action?.buttons ?? []).map((x: any) => x.reply?.title).concat(...(it.action?.sections ?? []).map((sec: any) => (sec.rows ?? []).map((r: any) => r.title))).filter(Boolean);
+          return corpo + (ops.length ? `\n[${ops.join(" | ")}]` : "");
+        }
+        if (p.type === "template") return `Modelo da Meta: ${p.template?.name ?? ""}`;
+        return null;
+      };
+      const data = (brutas ?? []).map(({ payload, ...m }: any) => {
+        const v = m.direcao === "saida" ? visivel(payload) : null;
+        return v && v !== m.conteudo ? { ...m, conteudo: v, rotulo: m.conteudo } : m;
+      });
       return json({ conversa: conv, mensagens: (data ?? []).reverse() });
     }
 
