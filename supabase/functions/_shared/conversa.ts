@@ -201,7 +201,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const modo = inicio ? modoInicial : (ctx.modo ?? "receita");
     const base: Ctx = inicio ? { ...extraCtx, modo } : { modo, msg_final: ctx.msg_final, exames: ctx.exames };
     // Cadastro (após a triagem): só o necessário para identificar e localizar (UF da telemedicina). CPF e número ficam para a receita (LGPD, minimização).
-    const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero", "tabagismo"];
+    const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero"];
     const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (!!p!.cep && !p!.numero) : c === "endereco" ? (!p!.cep || !p!.cidade) : f.includes(c)); };
     const perguntar = async (campo: string, extra = "") => {
       await setEstado("coleta_dados", { ...base, campo });
@@ -534,7 +534,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return enviar(() => wa.texto(waId, "Recebi seu arquivo e ele foi anexado ao seu prontuário. A equipe vai olhar. Se for um exame, use *menu > Enviar exame ou foto* da próxima vez, que ajuda a organizar."), "anexo");
   }
 
-  // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço, tabagismo)
+  // Coleta dos dados obrigatórios da receita (CPF, nascimento, endereço)
   if (idInterativo === "dados:iniciar" || conv.estado === "coleta_dados" || /^dados$/i.test(textoLivre.trim())) {
     // Sem indicação de medicação não há receita: não coleta dados "para a receita" (o pedido pode ter saído por engano)
     const modoAtual = conv.estado === "coleta_dados" ? (ctx.modo ?? "receita") : "receita";

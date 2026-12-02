@@ -57,7 +57,6 @@ export function faltantes(p: DadosReceita): { campo: string; rotulo: string; obr
   if (!p.data_nascimento) add("data_nascimento", "Data de nascimento", "Memed e Mevo");
   if (!p.sexo) add("sexo", "Sexo", "Memed e Mevo");
   if (!p.cep || !p.logradouro || !p.numero || !p.bairro || !p.cidade || !p.uf) add("endereco", "Endereço completo (CEP, rua, número, bairro, cidade, UF)", "Memed e Mevo");
-  if (!p.tabagismo) add("tabagismo", "Tabagismo", "dados clínicos (Mevo) e avaliação de risco");
   return f;
 }
 

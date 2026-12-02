@@ -316,7 +316,7 @@ test("Receita: validação de CPF, nascimento, CEP e SNCR", () => {
 });
 test("Receita: pendências para emitir", () => {
   const f = faltantes({ nome: "Ana", cpf: null, sexo: "F" }).map((x) => x.campo);
-  assert.deepEqual(f, ["nome", "cpf", "data_nascimento", "endereco", "tabagismo"]);
+  assert.deepEqual(f, ["nome", "cpf", "data_nascimento", "endereco"]);
   assert.equal(faltantes({ nome: "Ana Souza", cpf: "52998224725", data_nascimento: "1990-01-01", sexo: "F", cep: "05411-000", logradouro: "Rua A", numero: "1", bairro: "B", cidade: "São Paulo", uf: "SP", tabagismo: "nunca" }).length, 0);
 });
 test("Receita: bloqueia caneta que não aplica a dose (caso Ozivy 1 mg com 0,25 mg)", () => {
