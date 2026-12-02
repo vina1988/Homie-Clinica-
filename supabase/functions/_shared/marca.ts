@@ -10,8 +10,8 @@ export const MARCA = {
   nome: env("CLINICA_NOME") ?? "Homie",
   descricao: env("CLINICA_DESCRICAO") ??
     "clínica digital de cuidado contínuo da obesidade, com equipe médica, de enfermagem, nutrição, psicologia e educação física",
-  linkTermos: env("LINK_TERMOS") ?? "[configurar LINK_TERMOS]",
-  linkAvaliacao: env("LINK_AVALIACAO") ?? "[configurar LINK_AVALIACAO]",
+  linkTermos: env("LINK_TERMOS") ?? "https://homiesaude.healthops.com.br/privacidade.html",
+  linkAvaliacao: env("LINK_AVALIACAO") ?? "https://homiesaude.healthops.com.br/avaliacao-4.html",
   diretorTecnico: env("DIRETOR_TECNICO_APRESENTACAO") ?? "Diretor técnico: [nome], CRM-[UF] [número]",
   // Emitente institucional da receita (RDC 471/2021: nome da instituição, endereço completo e telefone) e local de atendimento
   cnes: env("CLINICA_CNES") ?? "[configurar CLINICA_CNES]",

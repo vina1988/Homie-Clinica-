@@ -93,3 +93,18 @@ test("conversa presa num questionário antigo (contexto sem qid) retoma a avalia
   assert.match(corpo(out.at(-1)), /idade/);
   assert.ok(!out.some((o) => /autorização para o atendimento/.test(corpo(o))), "não pede de novo o consentimento já dado");
 });
+
+test("consentimento: texto solto repete a pergunta (não vira recusa); 'não' é recusa", async () => {
+  const de = "5500099000077";
+  await txt(de, "Oi");
+  const out = await txt(de, "bom dia, como funciona?");
+  validar(out, "texto solto no consentimento");
+  assert.equal(conv(de).estado, "consent_canal");
+  assert.ok(out.some((o) => (o.interactive?.action?.buttons ?? []).some((b: any) => b.reply.id === "canal:s")));
+  const ok = await txt(de, "sim");
+  validar(ok, "sim no consentimento");
+  assert.equal(conv(de).estado, "questionario");
+  const de2 = "5500099000078";
+  await txt(de2, "Oi"); await txt(de2, "não");
+  assert.equal(conv(de2).estado, "sem_consentimento");
+});

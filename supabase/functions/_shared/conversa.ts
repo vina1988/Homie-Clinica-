@@ -591,7 +591,13 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const falta = ["telessaude", "uso_ia"].filter((t) => !tem.has(t));
       if (falta.length && conv.estado === "consent_canal") {
         const semIA = idInterativo === "canal:semia" || /\b(sem (ia|intelig[eê]ncia)|s[oó] telessa[uú]de|s[oó] (com )?(a )?equipe|s[oó] humano)\b/i.test(textoLivre);
-        const ok = semIA || idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo)\b/i.test(textoLivre);
+        const ok = semIA || idInterativo === "canal:s" || /^(sim|autorizo|aceito|ok|concordo|pode|claro|quero)\b/i.test(textoLivre.trim());
+        // Recusa só quando é recusa de fato (botão ou "não"); texto solto ("oi", "bom dia", uma dúvida) repete a pergunta
+        const recusa = idInterativo === "canal:n" || /^(n[aã]o|nao autorizo|n[aã]o aceito|recuso|n[aã]o quero)\b/i.test(textoLivre.trim());
+        if (!ok && !recusa) {
+          const msg = "Para seguir, preciso só desta autorização. Toque em uma das opções abaixo (se tiver dúvida, toque em \"Falar com a equipe\").\n\n" + MSG_CONSENT();
+          return enviar(() => wa.botoes(waId, msg, [{ id: "canal:s", titulo: "Autorizo os dois" }, { id: "canal:semia", titulo: "Só telessaúde" }, { id: "canal:n", titulo: "Não autorizo" }]), "consentimento: repetir pergunta");
+        }
         if (!ok) { await setEstado("sem_consentimento"); return enviar(() => wa.texto(waId, "Entendido. Sem a autorização de telessaúde não consigo seguir por aqui. Você tem direito ao atendimento presencial: responda \"equipe\" e combinamos."), "sem consentimento"); }
         // Recusa da IA é respeitada (Res. CFM 2.454/2026): telessaúde aceita, uso de IA registrado como recusado
         await s.from("consentimentos").insert(falta.map((tipo) => ({ paciente_id: pac.id, tipo, versao_termo: TERMO_VERSAO, aceito: !(semIA && tipo === "uso_ia"), evidencia: { wa_message_id: m.id } })));
