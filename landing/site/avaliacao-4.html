@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação · contato — Homie Health</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#003153}a:hover{color:#00223A}
+*:focus-visible{outline:3px solid #D4AF37;outline-offset:2px}
+</style>
+
+</head>
+<body data-pagina="avaliacao-4">
+<div id="app"></div>
+<noscript><p style="font-family: sans-serif; padding: 24px">Para usar o site, ative o JavaScript ou fale com a equipe pelo WhatsApp (11) 97098-5331.</p></noscript>
+<template id="dc-template">
+<div style="width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; box-sizing: border-box; background: #FAF8F2; font-family: Jost, sans-serif; color: #17222E; display: flex; flex-direction: column; padding: 20px 20px 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; flex: 0 0 auto">
+<a href="avaliacao-3.html" aria-label="Voltar" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<img src="assets/logo-navy.png" alt="Homie Health" style="height: 30px; width: auto">
+<span style="width: 44px; font-size: 14px; color: #5A6470; text-align: right">4 de 5</span>
+</div>
+<div role="progressbar" aria-label="Progresso da avaliação" aria-valuemin="0" aria-valuemax="5" aria-valuenow="4" style="height: 6px; background: #E6E1D3; border-radius: 3px; margin: 12px 0 22px"><div style="width: 80%; height: 6px; background: #003153; border-radius: 3px"></div></div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px">
+<h1 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; line-height: 1.15; color: #003153">Como falamos com você</h1>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">Seus dados ficam protegidos e só são usados para o seu cuidado.</p>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Nome completo<input type="text" name="nome" autocomplete="name" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Nascimento<input type="text" inputmode="numeric" name="nascimento" placeholder="dd/mm/aaaa" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">WhatsApp<input type="tel" autocomplete="tel" name="whatsapp" placeholder="(11) 9…" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">E-mail<input type="email" name="email" autocomplete="email" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<div style="display: flex; flex-direction: column; gap: 10px; background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 14px; padding: 14px">
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" checked="{{c1}}" onChange="{{t1}}" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Autorizo o tratamento dos meus dados de saúde para avaliação e atendimento, conforme a LGPD. <strong style="font-weight: 500">Obrigatório</strong></span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" checked="{{c2}}" onChange="{{t2}}" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Concordo com o atendimento por telemedicina, por mensagens e por vídeo (Resolução CFM 2.314/2022), e fui informado do uso de assistentes de inteligência artificial revisados pela equipe, que posso recusar nas etapas em que houver alternativa. <strong style="font-weight: 500">Obrigatório</strong></span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" checked="{{c3}}" onChange="{{t3}}" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Aceito falar com a equipe pelo WhatsApp oficial da clínica. Sem isso, falamos pelo app e por e-mail.</span></label>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" checked="{{c4}}" onChange="{{t4}}" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Li e aceito os <a href="termos.html">Termos de uso</a> e a <a href="privacidade.html">Política de privacidade</a>. <strong style="font-weight: 500">Obrigatório</strong></span></label>
+</div>
+</div>
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding-top: 10px">
+<sc-if value="{{ready}}" hint-placeholder-val="{{ false }}">
+<a href="confirmacao.html" data-acao="enviar-avaliacao" style="display: block; text-align: center; background: #003153; color: #FFFFFF; text-decoration: none; padding: 15px; border-radius: 999px; font-size: 17px; font-weight: 500">Enviar para a equipe</a>
+</sc-if>
+<sc-if value="{{notReady}}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="display: block; width: 100%; background: #C9CED4; color: #3A4552; border: 0; padding: 15px; border-radius: 999px; font-size: 17px; font-weight: 500; font-family: Jost, sans-serif">Enviar para a equipe</button>
+</sc-if>
+<p style="margin: 0; text-align: center; font-size: 13px; color: #5A6470">Sem cartão. Você só paga se a equipe confirmar que pode ajudar.</p>
+</div>
+</div>
+</template>
+<script src="js/config.js" defer></script>
+<script src="js/dc-lite.js" defer></script>
+<script src="js/homie-origem.js" defer></script>
+<script src="js/homie-intake.js" defer></script>
+<script src="js/homie-funnel.js" defer></script>
+<script src="js/paginas/avaliacao-4.js" defer></script>
+</body>
+</html>

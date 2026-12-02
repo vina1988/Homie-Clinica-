@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de links da Homie (uso interno)</title>
+<style>
+body{margin:0;background:#FAF8F2;color:#17222E;font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 20px}
+h1{color:#003153;font-size:26px;margin:0 0 4px}
+p.sub{margin:0 0 24px;color:#5A6470}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;background:#fff;border:1px solid #E6E1D3;border-radius:16px;padding:20px}
+label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+input,select{font:16px system-ui;min-height:42px;padding:6px 10px;border:1px solid #C9C1AC;border-radius:10px}
+.full{grid-column:1/-1}
+.out{margin-top:20px;display:flex;flex-direction:column;gap:14px}
+.box{background:#fff;border:1px solid #E6E1D3;border-radius:14px;padding:14px}
+.box b{display:block;color:#003153;margin-bottom:6px}
+code{display:block;word-break:break-all;background:#F3EEE2;border-radius:8px;padding:10px;font-size:14px}
+button{margin-top:8px;font:15px system-ui;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:#003153;color:#fff;cursor:pointer}
+small{color:#5A6470}
+</style>
+</head>
+<body>
+<main>
+<h1>Gerador de links da Homie</h1>
+<p class="sub">Uso interno. Crie links da landing e do WhatsApp com canal, campanha e botão, para medir de onde vem cada paciente.</p>
+<form id="f">
+<label>Canal
+<select id="canal">
+<option value="direto">direto · site da Homie</option>
+<option value="bolt" selected>bolt · Bolt Med (encaminhamento)</option>
+<option value="meta_ads">meta_ads · Instagram/Facebook pago</option>
+<option value="google_ads">google_ads · Google pago</option>
+<option value="organico">organico · redes e busca sem campanha</option>
+<option value="indicacao">indicacao · indicação de paciente</option>
+<option value="empresa">empresa · programa corporativo</option>
+<option value="wellhub">wellhub · parceria (planejada)</option>
+<option value="totalpass">totalpass · parceria (planejada)</option>
+<option value="telavita">telavita · parceria (planejada)</option>
+</select></label>
+<label>Campanha <input id="campanha" placeholder="ex.: lancamento_dez26" value="lancamento_dez26"></label>
+<label>utm_source <input id="src" placeholder="ex.: bolt, instagram, google"></label>
+<label>utm_medium <input id="med" placeholder="ex.: encaminhamento, cpc, stories"></label>
+<label>utm_content <input id="content" placeholder="ex.: video_15s, banner_a"></label>
+<label>Página de destino
+<select id="dest">
+<option value="">Página inicial</option>
+<option value="avaliacao-1.html">Avaliação (passo 1)</option>
+<option value="calculadora.html">Calculadora</option>
+</select></label>
+<label>Objetivo (opcional)
+<select id="obj">
+<option value="">(nenhum)</option>
+<option value="efeito_sanfona">efeito_sanfona</option>
+<option value="sem_tempo">sem_tempo</option>
+<option value="inicio_tratamento">inicio_tratamento</option>
+<option value="exames">exames</option>
+<option value="manutencao">manutencao</option>
+</select></label>
+<label>Código do botão no WhatsApp <input id="ref" placeholder="ex.: BOLT-SITE, IG-BIO" value="BOLT-SITE"></label>
+</form>
+<div class="out">
+<div class="box"><b>Link da landing</b><code id="lp"></code><button type="button" data-copy="lp">Copiar</button></div>
+<div class="box"><b>Link direto para o WhatsApp da clínica</b><code id="wa"></code><button type="button" data-copy="wa">Copiar</button>
+<small>A plataforma lê o código entre parênteses na primeira mensagem e registra a origem.</small></div>
+</div>
+</main>
+<script>
+const BASE = 'https://homiesaude.healthops.com.br/';
+const WA = '5511970985331';
+const $ = (id) => document.getElementById(id);
+const slug = (v) => String(v || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9_-]/g, '_');
+function gerar() {
+  const canal = $('canal').value, camp = slug($('campanha').value);
+  const q = new URLSearchParams();
+  q.set('canal', canal);
+  if (camp) q.set('campanha', camp);
+  if ($('src').value) q.set('utm_source', slug($('src').value));
+  if ($('med').value) q.set('utm_medium', slug($('med').value));
+  if (camp) q.set('utm_campaign', camp);
+  if ($('content').value) q.set('utm_content', slug($('content').value));
+  if ($('obj').value) q.set('objetivo', $('obj').value);
+  $('lp').textContent = BASE + $('dest').value + '?' + q.toString();
+  const ref = String($('ref').value || 'LINK').toUpperCase().replace(/[^A-Z0-9-]/g, '-');
+  const code = '#' + ref + '.' + canal + (camp ? '.' + camp : '');
+  $('wa').textContent = 'https://wa.me/' + WA + '?text=' + encodeURIComponent('Olá! Quero falar com a equipe da Homie. (' + code + ')');
+}
+document.querySelectorAll('input,select').forEach((el) => el.addEventListener('input', gerar));
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+  navigator.clipboard.writeText($(b.dataset.copy).textContent).then(() => { b.textContent = 'Copiado'; setTimeout(() => b.textContent = 'Copiar', 1500); });
+}));
+gerar();
+</script>
+</body>
+</html>

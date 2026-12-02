@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Homie Health — avaliação, passo 3</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#003153}a:hover{color:#00223A}
+*:focus-visible{outline:3px solid #D4AF37;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #FAF8F2; font-family: Jost, sans-serif; color: #17222E; display: flex; flex-direction: column; padding: 20px 20px 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; flex: 0 0 auto">
+<a href="Avaliacao2.dc.html" aria-label="Voltar" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<img src="/_blob/2baffd1eca45937463cdd137c33cb67c" alt="Homie Health" style="height: 30px; width: auto">
+<span style="width: 44px; font-size: 14px; color: #5A6470; text-align: right">3 de 5</span>
+</div>
+<div role="progressbar" aria-label="Progresso da avaliação" aria-valuemin="0" aria-valuemax="5" aria-valuenow="3" style="height: 6px; background: #E6E1D3; border-radius: 3px; margin: 12px 0 22px"><div style="width: 60%; height: 6px; background: #003153; border-radius: 3px"></div></div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px">
+<h1 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; line-height: 1.15; color: #003153">Tem exames recentes?</h1>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">Não tem? Tudo bem. A equipe pede o que for preciso depois da análise.</p>
+<button type="button" data-acao="enviar-exames" style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 140px; border: 2px dashed #C9C1AC; border-radius: 18px; background: #FFFFFF; color: #003153; font-family: Jost, sans-serif; font-size: 16px; font-weight: 500; cursor: pointer">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"></path><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"></path></svg>
+Enviar fotos ou PDF dos exames
+<span style="font-size: 13px; font-weight: 400; color: #5A6470">Até 10 arquivos</span>
+</button>
+<div>
+<p style="margin: 0 0 8px; font-size: 14px; font-weight: 500">Os que mais ajudam</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px"><span style="font-size: 13px; color: #003153; background: #E9E4D6; padding: 4px 10px; border-radius: 999px">Glicemia e hemoglobina glicada</span><span style="font-size: 13px; color: #003153; background: #E9E4D6; padding: 4px 10px; border-radius: 999px">Colesterol e triglicérides</span><span style="font-size: 13px; color: #003153; background: #E9E4D6; padding: 4px 10px; border-radius: 999px">Fígado e rins</span><span style="font-size: 13px; color: #003153; background: #E9E4D6; padding: 4px 10px; border-radius: 999px">TSH</span><span style="font-size: 13px; color: #003153; background: #E9E4D6; padding: 4px 10px; border-radius: 999px">Hemograma</span></div>
+</div>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="sem_exames" value="1" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Não tenho exames recentes. A equipe pede o que for preciso.</span></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0"><span>Medidas de pressão em casa <span style="font-weight: 400; color: #5A6470">opcional</span></span><input type="text" name="pressao_casa" placeholder="ex.: 13 por 8, ontem à noite" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+</div>
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding-top: 10px">
+<a href="Avaliacao4.dc.html" style="display: block; text-align: center; background: #003153; color: #FFFFFF; text-decoration: none; padding: 15px; border-radius: 999px; font-size: 17px; font-weight: 500">Continuar</a><p style="margin: 0; text-align: center; font-size: 13px; color: #5A6470">Exames dos últimos 12 meses agilizam a análise.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
