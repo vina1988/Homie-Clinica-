@@ -66,7 +66,7 @@
       return post(body).then(function (j) {
         if (window.HomieOrigem) window.HomieOrigem.track('calculadora_lead_enviado', {});
         return j;
-      }).catch(function () { /* o paciente já viu a confirmação; a falha fica no registro do servidor */ });
+      });  // a tela só confirma depois da resposta; em caso de erro, a página oferece tentar de novo ou o WhatsApp
     }
   };
 })();

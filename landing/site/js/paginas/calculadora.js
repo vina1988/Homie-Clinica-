@@ -93,13 +93,13 @@ class Component extends DCLogic {
     const okMail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(l.mail).trim());
     if (!okMail && !(tel.length >= 10 && tel.length <= 11)) { this.setState({ lerr: 'Informe um e-mail válido ou um WhatsApp com DDD.' }); return; }
     if (!l.c1) { this.setState({ lerr: 'Para enviar o resumo, marque a autorização de uso dos dados.' }); return; }
-    this.setState({ lerr: '', lsent: true });
-    try {
-      if (typeof window !== 'undefined' && window.HomieIntake) {
-        window.HomieIntake.enviarLead({ nome: l.name, email: l.mail, whatsapp: tel, situacao: l.sit,
-          consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: this.state.cres });
-      }
-    } catch (e) {}
+    if (this.state.lsending) return;
+    if (typeof window === 'undefined' || !window.HomieIntake) { this.setState({ lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }); return; }
+    this.setState({ lerr: 'Enviando seu resumo…', lsending: true });
+    window.HomieIntake.enviarLead({ nome: l.name, email: l.mail, whatsapp: tel, situacao: l.sit,
+      consentimentos: { resumo: !!l.c1, conteudo: !!l.c2 }, entradas: this.state.cres })
+      .then(() => this.setState({ lerr: '', lsent: true, lsending: false }))
+      .catch(() => this.setState({ lsending: false, lerr: 'Não conseguimos enviar agora. Tente de novo em instantes ou fale com a equipe pelo WhatsApp.' }));
   }
 
   renderVals() {

@@ -14,7 +14,7 @@ class Component extends DCLogic {
       { t: 'out', time: '14:20', text: 'Oi, pessoal. Comecei o tratamento que combinamos. Desde então estou enjoada quase todo dia e o intestino travou. É normal? Estou pensando em parar.' },
       { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '14:31', text: 'Oi, Marina! Que bom que você avisou antes de decidir sozinha. Enjoo e intestino preso são comuns nas primeiras semanas. Me conta: está conseguindo beber água e comer?' },
       { t: 'out', time: '14:33', text: 'Água sim. Mas comida pesada me derruba. Ontem vomitei uma vez depois do almoço.' },
-      { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '14:36', text: 'Vamos ajustar estes dias:\n• refeições pequenas, a cada 3 horas\n• comer devagar e parar ao sentir saciedade\n• evitar fritura e comida gordurosa\n• bastante água e mais fibras: aveia, frutas com casca, legumes\nMandei um cardápio no seu app.' },
+      { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '14:36', text: 'Vamos ajustar estes dias:\n• refeições pequenas, a cada 3 horas\n• comer devagar e parar ao sentir saciedade\n• evitar fritura e comida gordurosa\n• bastante água e mais fibras: aveia, frutas com casca, legumes\nMandei um cardápio aqui na conversa.' },
       { t: 'in', who: 'Equipe de saúde', time: '14:52', text: 'Marina, revisamos seu prontuário em equipe. Por enquanto, siga como combinamos e não mude nada por conta própria. Vá ao pronto-socorro se tiver dor forte na barriga que não passa ou vai para as costas, vômitos que impedem beber líquidos, ou boca muito seca, pouco xixi e tontura.' },
       { t: 'in', who: 'Equipe de saúde', time: '14:53', text: 'Para revermos juntos, sugerimos uma conversa rápida por vídeo na sexta, às 9h. Pode ser?' },
       { t: 'out', time: '14:55', text: 'Pode sim. Obrigada, já me sinto mais segura.' },
@@ -25,7 +25,7 @@ class Component extends DCLogic {
       { t: 'out', time: '10:05', text: 'Bom dia. Desde que comecei o tratamento quase não sinto fome. Ontem pulei o almoço e no futebol fiquei fraco, meio tonto. Isso é normal?' },
       { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '10:21', text: 'Bom dia, Rafael! Obrigado por avisar. Menos fome é esperado no começo, mas pular refeições e jogar em jejum pode causar fraqueza. A tontura passou? Você está bebendo água?' },
       { t: 'out', time: '10:24', text: 'Passou depois que comi. Água eu bebo pouco, uns 3 copos por dia.' },
-      { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '10:30', text: 'Vamos ajustar:\n• não pule refeições, mesmo com pouca fome: porções menores, a cada 3 horas\n• proteína em todas: ovo, frango, iogurte\n• algo leve 1 hora antes do futebol\n• pelo menos 2 litros de água por dia\nMandei um cardápio no seu app.' },
+      { t: 'in', who: 'Assistente de IA · revisado pela equipe', time: '10:30', text: 'Vamos ajustar:\n• não pule refeições, mesmo com pouca fome: porções menores, a cada 3 horas\n• proteína em todas: ovo, frango, iogurte\n• algo leve 1 hora antes do futebol\n• pelo menos 2 litros de água por dia\nMandei um cardápio aqui na conversa.' },
       { t: 'in', who: 'Equipe de saúde', time: '10:44', text: 'Rafael, revisamos seu prontuário em equipe. Por enquanto, siga como combinamos e não mude nada por conta própria. Procure um pronto-socorro se tiver desmaio, tontura que não passa, dor forte na barriga ou vômitos que impedem beber líquidos.' },
       { t: 'in', who: 'Equipe de saúde', time: '10:45', text: 'Também queremos ver as medidas de pressão que você anotou. Sugerimos uma conversa rápida por vídeo na segunda, às 19h30. Pode ser?' },
       { t: 'out', time: '10:47', text: 'Fechado. Valeu pela atenção.' },
@@ -37,15 +37,15 @@ class Component extends DCLogic {
             'A equipe de saúde revisa histórico, exames e objetivos e confirma que pode ajudar. Só então Marina paga a avaliação e recebe os próximos passos.',
             'No caso da Marina, a equipe indica uma conversa ao vivo para fechar o plano. Ela escolhe o horário: 30 minutos, às 8h, antes do trabalho.',
             'Metas da semana, cardápio possível para a rotina dela, orientações do tratamento e o que esperar nas primeiras semanas.',
-            'Surgem efeitos colaterais. Marina escreve para a equipe e recebe orientação em menos de 2 horas. A conversa está logo abaixo.',
-            'Check-in mensal pelo app, revisão do plano e uma conversa por vídeo por trimestre, ou antes, se a equipe ou a Marina precisarem.'] },
+            'Surgem efeitos colaterais. Marina escreve para a equipe e recebe orientação por ali mesmo. A conversa está logo abaixo.',
+            'Check-in mensal pelo WhatsApp, revisão do plano e uma conversa por vídeo por trimestre, ou antes, se a equipe ou a Marina precisarem.'] },
       rafael: { name: 'Rafael', of: 'do Rafael', title: 'Acompanhe o Rafael, 36 anos.', bio: 'Supervisor de logística, trabalha em turnos e joga futebol no fim de semana. O check-up da empresa mostrou peso e pressão subindo. Começou o tratamento com medo de errar.',
         j: ['Entre um turno e outro, Rafael responde o questionário de saúde em 8 minutos e envia os exames do check-up da empresa. Sem cartão.',
             'A equipe de saúde revisa histórico e exames. Como a pressão veio alta, pede medidas em casa por uma semana. Confirmada a indicação, Rafael paga a avaliação e segue.',
             'A equipe indica uma conversa ao vivo para fechar o plano. Rafael escolhe o horário que cabe na escala: 30 minutos, às 19h30.',
             'Metas da semana, cardápio para quem come fora e trabalha em turnos, orientações do tratamento e o que esperar nas primeiras semanas.',
             'Sem fome, Rafael pula refeições e fica fraco no futebol. Escreve para a equipe e recebe orientação em menos de 2 horas. A conversa está logo abaixo.',
-            'Check-in mensal pelo app, revisão do plano e da pressão, e uma conversa por vídeo por trimestre, ou antes, se a equipe ou o Rafael precisarem.'] }
+            'Check-in mensal pelo WhatsApp, revisão do plano e da pressão, e uma conversa por vídeo por trimestre, ou antes, se a equipe ou o Rafael precisarem.'] }
     };
   }
 
@@ -114,7 +114,7 @@ class Component extends DCLogic {
     const s = this.state;
     const msgs = this.cur();
     const P = this.PERSONAS[s.persona] || this.PERSONAS.marina;
-    let statusLine = 'Resposta em até 2 h úteis';
+    let statusLine = 'Equipe de saúde e assistente de IA';
     if (s.typing === 'in') statusLine = (msgs[s.shown] && /IA/.test(msgs[s.shown].who) ? 'Assistente de IA' : 'Equipe de saúde') + ' digitando…';
     else if (s.typing === 'out') statusLine = P.name + ' está digitando…';
     const pb = (on) => 'font-family: Jost, sans-serif; font-size: 15px; min-height: 44px; padding: 0 16px; border-radius: 999px; cursor: pointer; ' + (on ? 'background: #003153; color: #FFFFFF; border: 2px solid #003153;' : 'background: #FAF8F2; color: #17222E; border: 1px solid #C9C1AC;');
