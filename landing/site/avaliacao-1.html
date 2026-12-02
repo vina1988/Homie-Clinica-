@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação gratuita — Homie Health</title>
+<meta name="description" content="Questionário de saúde gratuito.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#003153}a:hover{color:#00223A}
+*:focus-visible{outline:3px solid #D4AF37;outline-offset:2px}
+</style>
+
+</head>
+<body data-pagina="avaliacao-1">
+<div id="app"></div>
+<noscript><p style="font-family: sans-serif; padding: 24px">Para usar o site, ative o JavaScript ou fale com a equipe pelo WhatsApp (11) 97098-5331.</p></noscript>
+<template id="dc-template">
+<div style="width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; box-sizing: border-box; background: #FAF8F2; font-family: Jost, sans-serif; color: #17222E; display: flex; flex-direction: column; padding: 20px 20px 24px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+<a href="index.html" aria-label="Voltar para o início" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<img src="assets/logo-navy.png" alt="Homie Health" style="height: 30px; width: auto">
+<span style="width: 44px; font-size: 14px; color: #5A6470; text-align: right">1 de 5</span>
+</div>
+<div role="progressbar" aria-label="Progresso da avaliação" aria-valuemin="0" aria-valuemax="5" aria-valuenow="1" style="height: 6px; background: #E6E1D3; border-radius: 3px; margin: 12px 0 28px"><div style="width: 20%; height: 6px; background: #003153; border-radius: 3px"></div></div>
+
+<h1 style="margin: 0 0 8px; font-family: Raleway, sans-serif; font-weight: 700; font-size: 28px; line-height: 1.15; color: #003153">O que você quer cuidar primeiro?</h1>
+<p style="margin: 0 0 20px; font-size: 16px; color: #2E3A47">Pode marcar mais de um. Isso ajuda a equipe de saúde a montar o seu plano.</p>
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<legend style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Objetivos</legend>
+<sc-for list="{{goals}}" as="g" hint-placeholder-count="5">
+<button type="button" onClick="{{g.toggle}}" aria-pressed="{{g.pressed}}" style="{{g.style}}"><span>{{g.label}}</span><span aria-hidden="true" style="{{g.markStyle}}">✓</span></button>
+</sc-for>
+</fieldset>
+
+<label style="display: flex; gap: 12px; align-items: flex-start; margin: 22px 0 0; font-size: 14px; color: #2E3A47; line-height: 1.45">
+<input type="checkbox" checked="{{consent}}" onChange="{{toggleConsent}}" style="width: 22px; height: 22px; margin: 0; flex: 0 0 22px; accent-color: #003153">
+<span>Autorizo o uso dos meus dados de saúde para a minha avaliação e o meu atendimento, conforme a <a href="privacidade.html">Política de Privacidade</a> (LGPD).</span>
+</label>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{ready}}" hint-placeholder-val="{{ false }}">
+<a href="avaliacao-2.html" style="display: block; text-align: center; background: #003153; color: #FFFFFF; text-decoration: none; padding: 16px; border-radius: 999px; font-size: 17px; font-weight: 500">Continuar</a>
+</sc-if>
+<sc-if value="{{notReady}}" hint-placeholder-val="{{ true }}">
+<button type="button" disabled style="display: block; width: 100%; background: #C9CED4; color: #3A4552; border: 0; padding: 16px; border-radius: 999px; font-size: 17px; font-weight: 500; font-family: Jost, sans-serif">Continuar</button>
+<p style="margin: 0; text-align: center; font-size: 13px; color: #5A6470">Escolha um objetivo e autorize o uso dos dados para seguir.</p>
+</sc-if>
+<p style="margin: 4px 0 0; text-align: center; font-size: 13px; color: #5A6470">Questionário gratuito. Você só paga se a equipe confirmar que pode ajudar.</p>
+</div>
+</div>
+</template>
+<script src="js/config.js" defer></script>
+<script src="js/dc-lite.js" defer></script>
+<script src="js/homie-origem.js" defer></script>
+<script src="js/homie-funnel.js" defer></script>
+<script src="js/paginas/avaliacao-1.js" defer></script>
+</body>
+</html>

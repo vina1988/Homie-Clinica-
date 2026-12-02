@@ -1,0 +1,4 @@
+# Landing temporária: bloqueada para buscadores até a revisão jurídica.
+# Para liberar: troque por "Allow: /" e remova o X-Robots-Tag do arquivo _headers.
+User-agent: *
+Disallow: /

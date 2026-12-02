@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Avaliação · saúde — Homie Health</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@600;700&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#003153}a:hover{color:#00223A}
+*:focus-visible{outline:3px solid #D4AF37;outline-offset:2px}
+</style>
+
+</head>
+<body data-pagina="avaliacao-2">
+<div id="app"></div>
+<noscript><p style="font-family: sans-serif; padding: 24px">Para usar o site, ative o JavaScript ou fale com a equipe pelo WhatsApp (11) 97098-5331.</p></noscript>
+<template id="dc-template">
+<div style="width: 100%; max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; box-sizing: border-box; background: #FAF8F2; font-family: Jost, sans-serif; color: #17222E; display: flex; flex-direction: column; padding: 20px 20px 22px">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; flex: 0 0 auto">
+<a href="avaliacao-1.html" aria-label="Voltar" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<img src="assets/logo-navy.png" alt="Homie Health" style="height: 30px; width: auto">
+<span style="width: 44px; font-size: 14px; color: #5A6470; text-align: right">2 de 5</span>
+</div>
+<div role="progressbar" aria-label="Progresso da avaliação" aria-valuemin="0" aria-valuemax="5" aria-valuenow="2" style="height: 6px; background: #E6E1D3; border-radius: 3px; margin: 12px 0 22px"><div style="width: 40%; height: 6px; background: #003153; border-radius: 3px"></div></div>
+<div style="flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 8px">
+<h1 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; line-height: 1.15; color: #003153">Sobre a sua saúde</h1>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">Respostas curtas. Elas ajudam a equipe a avaliar com segurança.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Altura (cm)<input type="number" inputmode="decimal" name="altura_cm" placeholder="ex.: 168" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Peso hoje (kg)<input type="number" inputmode="decimal" name="peso_kg" placeholder="ex.: 92" style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box"></label>
+</div>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 500; margin-bottom: 8px">Você tem ou já teve</legend>
+<label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="diabetes" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Diabetes ou pré-diabetes</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="hipertensao" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Pressão alta</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="dislipidemia" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Colesterol ou triglicérides altos</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="apneia" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Apneia do sono</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="tireoide" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Doença da tireoide</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="pancreatite_vesicula" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Pancreatite ou doença da vesícula</span></label><label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; color: #2E3A47; line-height: 1.4"><input type="checkbox" name="condicoes" value="nenhuma" style="width: 20px; height: 20px; margin: 1px 0 0; flex: 0 0 20px; accent-color: #003153"><span>Nenhuma dessas</span></label>
+</fieldset>
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-size: 14px; font-weight: 500; margin-bottom: 8px">Está grávida, amamentando ou planejando engravidar?</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 14px">
+<label style="display: flex; gap: 6px; align-items: center"><input type="radio" name="gestacao" value="sim" style="width: 20px; height: 20px; accent-color: #003153">Sim</label>
+<label style="display: flex; gap: 6px; align-items: center"><input type="radio" name="gestacao" value="nao" style="width: 20px; height: 20px; accent-color: #003153">Não</label>
+<label style="display: flex; gap: 6px; align-items: center"><input type="radio" name="gestacao" value="nao_se_aplica" style="width: 20px; height: 20px; accent-color: #003153">Não se aplica</label>
+</div>
+</fieldset>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; color: #17222E; min-width: 0">Usa algum medicamento hoje?<textarea name="medicamentos_em_uso" rows="2" placeholder="Nome e dose, se souber. Pode deixar em branco." style="font-family: Jost, sans-serif; font-size: 16px; min-height: 44px; padding: 8px 12px; border: 1px solid #C9C1AC; border-radius: 12px; background: #FFFFFF; color: #17222E; width: 100%; box-sizing: border-box; min-height: 64px; resize: none"></textarea></label>
+</div>
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding-top: 10px">
+<a href="avaliacao-3.html" style="display: block; text-align: center; background: #003153; color: #FFFFFF; text-decoration: none; padding: 15px; border-radius: 999px; font-size: 17px; font-weight: 500">Continuar</a><p style="margin: 0; text-align: center; font-size: 13px; color: #5A6470">Só a equipe de saúde vê estas respostas.</p>
+</div>
+</div>
+</template>
+<script src="js/config.js" defer></script>
+<script src="js/dc-lite.js" defer></script>
+<script src="js/homie-origem.js" defer></script>
+<script src="js/homie-funnel.js" defer></script>
+<script src="js/paginas/avaliacao-2.js" defer></script>
+</body>
+</html>

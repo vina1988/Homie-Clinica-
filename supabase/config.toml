@@ -28,3 +28,6 @@ verify_jwt = false
 
 [functions.modelo]
 verify_jwt = false
+
+[functions.intake-landing]
+verify_jwt = false

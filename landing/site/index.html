@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homie Health — clínica digital para emagrecimento e saúde metabólica</title>
+<meta name="description" content="Clínica de saúde independente com equipe multiprofissional e jornada digital para emagrecer com método. Questionário gratuito: você só paga se a equipe confirmar que pode ajudar.">
+<link rel="canonical" href="https://homiesaude.healthops.com.br/">
+<meta property="og:title" content="Homie Health — clínica digital para emagrecimento e saúde metabólica">
+<meta property="og:description" content="Clínica de saúde independente com equipe multiprofissional e jornada digital para emagrecer com método. Questionário gratuito: você só paga se a equipe confirmar que pode ajudar.">
+<meta property="og:url" content="https://homiesaude.healthops.com.br/">
+<meta property="og:image" content="https://homiesaude.healthops.com.br/assets/logo-navy.png">
+<meta property="og:locale" content="pt_BR">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@500;600;700&amp;family=Jost:wght@300;400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#FAF8F2}
+a{color:#003153}a:hover{color:#00223A}
+*:focus-visible{outline:3px solid #D4AF37;outline-offset:3px}
+summary{cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+details[open] .faq-plus{transform:rotate(45deg)}
+.hh-msg{animation:hhpop .28s ease-out}
+.hh-chat{scrollbar-width:thin;scrollbar-color:#C9C1AC transparent}
+.hh-dot{animation:hhblink 1.2s infinite ease-in-out}
+.hh-d2{animation-delay:.2s}.hh-d3{animation-delay:.4s}
+@keyframes hhpop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes hhblink{0%,80%,100%{opacity:.3}40%{opacity:1}}
+@media (prefers-reduced-motion: reduce){.hh-msg,.hh-dot{animation:none}.hh-chat{scroll-behavior:auto !important}}
+.hh-draw{stroke-dasharray:1;stroke-dashoffset:0}
+@media (prefers-reduced-motion: no-preference){.hh-draw{animation:hhdraw 1.1s ease-out}}
+@keyframes hhdraw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media (max-width: 720px){
+.hh-navlinks{display:none !important}
+.hh-sticky{display:flex !important}
+.hh-hero-art{height:380px !important}
+.hh-phone{padding:0 !important;background:transparent !important;box-shadow:none !important;border-radius:20px !important}
+.hh-phone > div{border-radius:20px !important;border:1px solid #E0D9C8}
+.hh-cookie{left:12px !important;right:12px !important;bottom:76px !important;max-width:none !important}
+section > div{padding-top:56px !important;padding-bottom:56px !important}
+footer{padding-bottom:72px}
+}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "MedicalClinic", "name": "Homie Health", "legalName": "Homie Saúde Integral Ltda", "taxID": "31.291.763/0001-62", "url": "https://homiesaude.healthops.com.br/", "logo": "https://homiesaude.healthops.com.br/assets/logo-navy.png", "telephone": "+55-11-97098-5331", "medicalSpecialty": "Obesity", "isAcceptingNewPatients": true, "availableService": {"@type": "MedicalTherapy", "name": "Acompanhamento multiprofissional digital para emagrecimento e saúde metabólica"}, "address": {"@type": "PostalAddress", "streetAddress": "[ENDEREÇO DA SEDE]", "addressLocality": "[CIDADE]", "addressRegion": "[UF]", "addressCountry": "BR"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Quando eu pago?", "acceptedAnswer": {"@type": "Answer", "text": "O questionário e o envio de exames são gratuitos. A equipe analisa em até 48 horas e, se confirmar que pode ajudar, você paga a avaliação inicial (R$ 199) e segue com o plano. Se não houver indicação para o nosso cuidado, nada é cobrado e indicamos o melhor caminho."}}, {"@type": "Question", "name": "A Homie vende remédios ou tem parceria com farmácias e laboratórios?", "acceptedAnswer": {"@type": "Answer", "text": "Não. A Homie é uma clínica independente: não vende medicamentos, não indica marcas e não tem vínculo comercial com farmácias ou laboratórios. Se houver prescrição, a receita é sua e você compra onde preferir. Nenhum profissional da equipe é remunerado por prescrição."}}, {"@type": "Question", "name": "Preciso fazer consulta por vídeo?", "acceptedAnswer": {"@type": "Answer", "text": "Nem sempre. A jornada mistura etapas no seu tempo, por mensagem e no app, com conversas ao vivo por vídeo. A equipe indica o vídeo quando ele faz diferença para a sua segurança ou para o plano, e você escolhe o horário. Se o seu caso pedir exame físico, indicamos uma avaliação presencial."}}, {"@type": "Question", "name": "Quem faz parte da equipe de saúde?", "acceptedAnswer": {"@type": "Answer", "text": "Médicos e enfermeiros com registro ativo nos seus conselhos, apoiados por assistentes de inteligência artificial nas orientações de alimentação, atividade física e saúde emocional, sempre revisadas pela equipe. Todo o cuidado segue os protocolos da direção técnica da clínica, e decisões sobre o tratamento são sempre médicas."}}, {"@type": "Question", "name": "Vou receber remédio?", "acceptedAnswer": {"@type": "Answer", "text": "O tratamento é decidido a partir da sua avaliação. Ele pode ou não incluir medicamento. A Homie não vende remédios: se houver receita, você compra na farmácia que preferir."}}, {"@type": "Question", "name": "Preciso ter plano de saúde?", "acceptedAnswer": {"@type": "Answer", "text": "Não. O atendimento é particular. Se o seu plano tiver reembolso, você pode pedir a devolução de parte do valor dos atendimentos individuais com a nota fiscal que enviamos."}}, {"@type": "Question", "name": "Quem pode ser atendido?", "acceptedAnswer": {"@type": "Answer", "text": "Pessoas a partir de 18 anos, de qualquer gênero, em todo o Brasil. Algumas condições precisam de atendimento presencial, e nesse caso a gente orienta para onde ir."}}, {"@type": "Question", "name": "Como cancelo?", "acceptedAnswer": {"@type": "Answer", "text": "Pelo app, a qualquer momento, sem multa. O mês já pago segue ativo até o fim."}}]}</script>
+</head>
+<body data-pagina="inicio">
+<div id="app"></div>
+<noscript><p style="font-family: sans-serif; padding: 24px">Para usar o site, ative o JavaScript ou fale com a equipe pelo WhatsApp (11) 97098-5331.</p></noscript>
+<template id="dc-template">
+<div style="font-family: Jost, 'Gill Sans', system-ui, sans-serif; color: #17222E; background: #FAF8F2; font-size: 18px; line-height: 1.55; font-weight: 400">
+
+<!-- NAV -->
+<header style="background: #FAF8F2; border-bottom: 1px solid #E6E1D3">
+<nav aria-label="Principal" style="max-width: 1200px; margin: 0 auto; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#topo" style="display: flex; align-items: center"><img src="assets/logo-navy.png" alt="Homie Health" style="height: 44px; width: auto; display: block"></a>
+<div class="hh-navlinks" style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px; font-size: 16px">
+<a href="#para-quem" style="text-decoration: none; color: #17222E">Para quem é</a>
+<a href="#como-funciona" style="text-decoration: none; color: #17222E">Como funciona</a>
+<a href="#planos" style="text-decoration: none; color: #17222E">Planos</a>
+<a href="#reembolso" style="text-decoration: none; color: #17222E">Reembolso</a>
+<a href="#equipe" style="text-decoration: none; color: #17222E">Equipe</a>
+<a href="#duvidas" style="text-decoration: none; color: #17222E">Dúvidas</a>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<a href="#" data-wa="LP-MENU" style="font-size: 16px; text-decoration: none; color: #003153; padding: 12px 8px; font-weight: 500">WhatsApp</a>
+<a href="avaliacao-1.html" style="font-size: 16px; text-decoration: none; background: #003153; color: #FFFFFF; padding: 12px 20px; border-radius: 999px; font-weight: 500">Começar avaliação</a>
+</div>
+</nav>
+</header>
+
+<!-- HERO: uma mensagem, uma ação -->
+<section id="topo" style="background: #FAF8F2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 80px 24px 88px; display: flex; flex-wrap: wrap; align-items: center; gap: 56px">
+<div style="flex: 1 1 480px; min-width: 0">
+<p style="margin: 0 0 20px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Cuidado digital para emagrecimento e saúde metabólica</p>
+<h1 style="margin: 0 0 24px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(40px, 5vw, 64px); line-height: 1.06; color: #003153; letter-spacing: -0.01em">Emagrecer com método. Com uma equipe de saúde do seu lado.</h1>
+<p style="margin: 0 0 36px; font-size: 21px; font-weight: 300; color: #2E3A47; max-width: 36ch">Uma equipe multiprofissional cuida do seu plano numa jornada digital, no ritmo que você precisa.</p>
+<a href="avaliacao-1.html" style="display: inline-block; background: #D4AF37; color: #001E33; text-decoration: none; padding: 18px 32px; border-radius: 999px; font-size: 18px; font-weight: 500">Começar minha avaliação</a>
+<p style="margin: 16px 0 0; font-size: 15px; color: #5A6470">Questionário gratuito de 8 minutos. Você só paga se a equipe confirmar que pode ajudar.</p>
+<p style="margin: 10px 0 0; font-size: 15px; color: #2E3A47">Prefere conversar antes? <a href="https://wa.me/5511970985331?text=Ol%C3%A1%21%20Quero%20falar%20com%20a%20equipe%20da%20Homie.%20%28%23LP-HERO.direto%29" data-wa="LP-HERO" style="color: #003153; font-weight: 500">Fale com a equipe no WhatsApp</a></p>
+</div>
+<div style="flex: 1 1 420px; min-width: 0">
+<div class="hh-hero-art" style="position: relative; background: #003153; border-radius: 28px; height: 500px; overflow: hidden">
+<svg role="img" aria-label="Ilustração: celular com a conversa entre um paciente e a equipe de saúde, cercado pelo plano e pelos prazos de resposta" viewBox="0 0 440 500" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style="position: absolute; inset: 0">
+<defs><pattern id="stars" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M28 14 C29 23 33 27 42 28 C33 29 29 33 28 42 C27 33 23 29 14 28 C23 27 27 23 28 14Z" fill="none" stroke="#D4AF37" stroke-width="1.2" opacity="0.45"></path></pattern></defs>
+<rect width="440" height="500" fill="url(#stars)"></rect>
+<circle cx="225" cy="200" r="160" fill="#0B3D63"></circle>
+<rect x="150" y="40" width="160" height="320" rx="28" fill="#001E33"></rect>
+<rect x="162" y="62" width="136" height="282" rx="16" fill="#EFEAE0"></rect>
+<rect x="162" y="62" width="136" height="38" rx="16" fill="#003153"></rect>
+<rect x="162" y="84" width="136" height="16" fill="#003153"></rect>
+<circle cx="182" cy="81" r="10" fill="#FAF8F2"></circle>
+<rect x="198" y="74" width="62" height="6" rx="3" fill="#FFFFFF"></rect>
+<rect x="198" y="84" width="40" height="5" rx="2.5" fill="#9FB6C9"></rect>
+<rect x="210" y="114" width="78" height="30" rx="10" fill="#F3E6B8"></rect>
+<rect x="218" y="122" width="54" height="5" rx="2.5" fill="#8A7A45"></rect>
+<rect x="218" y="132" width="36" height="5" rx="2.5" fill="#8A7A45" opacity="0.6"></rect>
+<rect x="172" y="154" width="92" height="44" rx="10" fill="#FFFFFF"></rect>
+<rect x="180" y="162" width="40" height="5" rx="2.5" fill="#003153"></rect>
+<rect x="180" y="172" width="70" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="180" y="182" width="58" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="172" y="206" width="84" height="34" rx="10" fill="#FFFFFF"></rect>
+<rect x="180" y="214" width="40" height="5" rx="2.5" fill="#003153"></rect>
+<rect x="180" y="224" width="60" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="216" y="248" width="72" height="26" rx="10" fill="#F3E6B8"></rect>
+<rect x="224" y="257" width="48" height="5" rx="2.5" fill="#8A7A45"></rect>
+<rect x="184" y="286" width="92" height="22" rx="8" fill="#003153"></rect>
+<rect x="194" y="294" width="72" height="6" rx="3" fill="#D4AF37"></rect>
+<rect x="44" y="96" width="112" height="74" rx="16" fill="#FAF8F2"></rect>
+<circle cx="66" cy="120" r="10" fill="#C68A62"></circle><circle cx="86" cy="120" r="10" fill="#E2B08A"></circle><circle cx="106" cy="120" r="10" fill="#8D5A3B"></circle>
+<rect x="58" y="142" width="84" height="6" rx="3" fill="#003153"></rect>
+<rect x="58" y="154" width="56" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="300" y="210" width="112" height="86" rx="16" fill="#FAF8F2"></rect>
+<rect x="314" y="226" width="12" height="12" rx="3" fill="#10BEAA"></rect><rect x="332" y="229" width="64" height="6" rx="3" fill="#C9C1AC"></rect>
+<rect x="314" y="246" width="12" height="12" rx="3" fill="#10BEAA"></rect><rect x="332" y="249" width="54" height="6" rx="3" fill="#C9C1AC"></rect>
+<rect x="314" y="266" width="12" height="12" rx="3" fill="none" stroke="#C9C1AC" stroke-width="2"></rect><rect x="332" y="269" width="60" height="6" rx="3" fill="#C9C1AC"></rect>
+<circle cx="352" cy="96" r="30" fill="#D4AF37"></circle>
+<path d="M352 78 V96 L364 103" fill="none" stroke="#001E33" stroke-width="4" stroke-linecap="round"></path>
+<path d="M392 170 C393 179 397 183 406 184 C397 185 393 189 392 198 C391 189 387 185 378 184 C387 183 391 179 392 170Z" fill="#D4AF37"></path>
+<path d="M60 230 C60.6 235 63 237.4 68 238 C63 238.6 60.6 241 60 246 C59.4 241 57 238.6 52 238 C57 237.4 59.4 235 60 230Z" fill="#D4AF37"></path>
+</svg>
+<div style="position: absolute; left: 28px; right: 28px; bottom: 28px; background: #FAF8F2; border-radius: 20px; padding: 18px 20px; display: flex; gap: 14px; align-items: center">
+<div aria-hidden="true" style="flex: 0 0 48px; height: 48px; border-radius: 50%; background: #003153; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 9h8M8 12h5"></path></svg></div>
+<div style="min-width: 0">
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 17px; color: #003153">Equipe de saúde respondeu</p>
+<p style="margin: 2px 0 0; font-size: 15px; color: #2E3A47">Sua dúvida foi respondida em 1 h 12 min. Seu plano já foi atualizado.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- COMPROMISSOS (SLAs) -->
+<section aria-label="Nossos compromissos de atendimento" style="background: #003153; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 36px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 36px; color: #D4AF37">48 h</p><p style="margin: 0; font-size: 15px; color: #D9E2EA">para a equipe analisar sua avaliação inicial</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 36px; color: #D4AF37">2 h úteis</p><p style="margin: 0; font-size: 15px; color: #D9E2EA">para responder suas mensagens no WhatsApp</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 36px; color: #D4AF37">30 min</p><p style="margin: 0; font-size: 15px; color: #D9E2EA">para avaliação clínica de sinais de alerta, no horário de atendimento</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 36px; color: #D4AF37">72 h</p><p style="margin: 0; font-size: 15px; color: #D9E2EA">para uma conversa por vídeo, quando ela for necessária</p></div>
+</div>
+</section>
+
+<!-- PARA QUEM É (situações, não departamentos) -->
+<section id="para-quem" aria-labelledby="h-necessidade" style="background: #FFFFFF; border-bottom: 1px solid #E6E1D3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 88px 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px 56px; align-items: flex-end; margin: 0 0 40px">
+<div style="flex: 1 1 440px; min-width: 0">
+<p style="margin: 0 0 16px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Para quem é a Homie</p>
+<h2 id="h-necessidade" style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Você se reconhece em alguma dessas situações?</h2>
+</div>
+<p style="flex: 1 1 400px; min-width: 0; margin: 0; font-size: 18px; color: #2E3A47">Cada pessoa chega por um motivo. Escolha o seu: a avaliação começa por ele, e a equipe de saúde monta o plano em torno do que mais pesa hoje.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px">
+<a data-objetivo="efeito_sanfona" href="avaliacao-1.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 22px; padding: 22px; color: #17222E">
+<svg role="img" aria-label="Ilustração: mulher de cerca de 35 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#F3E6B8"></circle><circle cx="42" cy="40" r="10" fill="#1E1410"></circle><circle cx="50" cy="30" r="10" fill="#1E1410"></circle><circle cx="62" cy="27" r="11" fill="#1E1410"></circle><circle cx="74" cy="31" r="10" fill="#1E1410"></circle><circle cx="80" cy="42" r="9" fill="#1E1410"></circle><circle cx="39" cy="53" r="8" fill="#1E1410"></circle><circle cx="81" cy="55" r="8" fill="#1E1410"></circle><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#003153"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#8D5A3B"></rect><circle cx="60" cy="50" r="20" fill="#8D5A3B"></circle><circle cx="48" cy="34" r="7" fill="#1E1410"></circle><circle cx="60" cy="31" r="8" fill="#1E1410"></circle><circle cx="72" cy="34" r="7" fill="#1E1410"></circle></svg>
+<span style="font-family: Raleway, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25; color: #003153">“Já tentei de tudo e o peso volta”</span>
+<span style="font-size: 15px; color: #2E3A47">Dietas, academia, aplicativos. Perde, recupera e ainda carrega a culpa e a fome emocional.</span>
+<span style="font-size: 15px; color: #003153; font-weight: 500; margin-top: auto">Quero sair do efeito sanfona →</span>
+</a>
+<a data-objetivo="sem_tempo" href="avaliacao-1.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 22px; padding: 22px; color: #17222E">
+<svg role="img" aria-label="Ilustração: Marina, 41 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#E0F5F2"></circle><path d="M38 50 Q36 22 60 22 Q84 22 82 50 Q84 74 78 86 L76 52 Q72 38 60 38 Q48 38 44 54 L42 86 Q36 74 38 50 Z" fill="#2E1F18"></path><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#10BEAA"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#C68A62"></rect><circle cx="60" cy="50" r="20" fill="#C68A62"></circle><path d="M40 48 Q41 28 60 28 Q80 29 80 46 Q70 36 56 37 Q46 39 40 48 Z" fill="#2E1F18"></path><circle cx="41" cy="56" r="2.5" fill="#D4AF37"></circle></svg>
+<span style="font-family: Raleway, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25; color: #003153">“Não tenho tempo para consulta”</span>
+<span style="font-size: 15px; color: #2E3A47">Agenda cheia, filhos, trabalho. Precisa de cuidado que caiba no celular, no horário dela.</span>
+<span style="font-size: 15px; color: #003153; font-weight: 500; margin-top: auto">Quero cuidado no meu ritmo →</span>
+</a>
+<a data-objetivo="inicio_tratamento" href="avaliacao-1.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 22px; padding: 22px; color: #17222E">
+<svg role="img" aria-label="Ilustração: Rafael, 36 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#E6E1D3"></circle><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#24567D"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#E2B08A"></rect><circle cx="60" cy="50" r="20" fill="#E2B08A"></circle><path d="M40 48 Q40 28 60 28 Q80 28 80 48 Q74 38 60 37 Q46 38 40 48 Z" fill="#3B2A20"></path></svg>
+<span style="font-family: Raleway, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25; color: #003153">“Comecei o tratamento e tenho dúvidas”</span>
+<span style="font-size: 15px; color: #2E3A47">Enjoo, intestino preso, medo de errar. Quer alguém para perguntar antes de desistir.</span>
+<span style="font-size: 15px; color: #003153; font-weight: 500; margin-top: auto">Quero ser acompanhado →</span>
+</a>
+<a data-objetivo="exames" href="avaliacao-1.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 22px; padding: 22px; color: #17222E">
+<svg role="img" aria-label="Ilustração: homem de cerca de 55 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#DCE6EE"></circle><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#FAF8F2"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#B57A55"></rect><circle cx="60" cy="50" r="20" fill="#B57A55"></circle><path d="M40 46 Q42 30 60 30 Q78 30 80 46 Q74 39 60 38 Q46 39 40 46 Z" fill="#8A8F96"></path><path d="M42 54 Q44 73 60 75 Q76 73 78 54 Q72 64 60 64 Q48 64 42 54 Z" fill="#8A8F96"></path></svg>
+<span style="font-family: Raleway, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25; color: #003153">“Meus exames começaram a mudar”</span>
+<span style="font-size: 15px; color: #2E3A47">Glicemia, pressão e colesterol subindo. Quer agir antes que vire doença.</span>
+<span style="font-size: 15px; color: #003153; font-weight: 500; margin-top: auto">Quero cuidar dos meus exames →</span>
+</a>
+<a data-objetivo="manutencao" href="calculadora.html" style="display: flex; flex-direction: column; gap: 12px; text-decoration: none; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 22px; padding: 22px; color: #17222E">
+<svg role="img" aria-label="Ilustração: mulher de cerca de 60 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#FDECE3"></circle><circle cx="60" cy="25" r="9" fill="#B8B8B8"></circle><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#C2410C"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#D9A27E"></rect><circle cx="60" cy="50" r="20" fill="#D9A27E"></circle><path d="M40 48 Q40 29 60 29 Q80 29 80 48 Q73 37 60 37 Q47 37 40 48 Z" fill="#B8B8B8"></path><circle cx="53" cy="52" r="5" fill="none" stroke="#003153" stroke-width="2"></circle><circle cx="67" cy="52" r="5" fill="none" stroke="#003153" stroke-width="2"></circle><path d="M58 52 H62" stroke="#003153" stroke-width="2"></path></svg>
+<span style="font-family: Raleway, sans-serif; font-weight: 700; font-size: 19px; line-height: 1.25; color: #003153">“Parei o tratamento e quero manter”</span>
+<span style="font-size: 15px; color: #2E3A47">Perdeu peso e agora tem medo de recuperar tudo. Quer um plano de manutenção.</span>
+<span style="font-size: 15px; color: #003153; font-weight: 500; margin-top: auto">Calcular meu risco de reganho →</span>
+</a>
+</div>
+</div>
+</section>
+
+<!-- COMO FUNCIONA: PERSONA + JORNADA -->
+<section id="como-funciona" aria-labelledby="h-como" style="background: #FAF8F2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 96px 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 16px 56px; align-items: flex-end; margin: 0 0 40px">
+<div style="flex: 1 1 440px; min-width: 0">
+<p style="margin: 0 0 16px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Sua jornada</p>
+<h2 id="h-como" style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Uma jornada digital que se ajusta a você, não o contrário</h2>
+</div>
+<p style="flex: 1 1 400px; min-width: 0; margin: 0; font-size: 18px; color: #2E3A47">Parte do cuidado acontece no seu tempo, por mensagem e no app (assíncrono). Parte acontece ao vivo, por vídeo (síncrono). A equipe decide com você o que cada momento pede.</p>
+</div>
+
+<!-- Persona (fio da história), alternável -->
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: center; background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 24px; padding: 20px 24px; margin: 0 0 28px">
+<sc-if value="{{isMarina}}" hint-placeholder-val="{{ true }}"><svg role="img" aria-label="Ilustração: Marina, 41 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#E0F5F2"></circle><path d="M38 50 Q36 22 60 22 Q84 22 82 50 Q84 74 78 86 L76 52 Q72 38 60 38 Q48 38 44 54 L42 86 Q36 74 38 50 Z" fill="#2E1F18"></path><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#10BEAA"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#C68A62"></rect><circle cx="60" cy="50" r="20" fill="#C68A62"></circle><path d="M40 48 Q41 28 60 28 Q80 29 80 46 Q70 36 56 37 Q46 39 40 48 Z" fill="#2E1F18"></path><circle cx="41" cy="56" r="2.5" fill="#D4AF37"></circle></svg></sc-if>
+<sc-if value="{{isRafael}}" hint-placeholder-val="{{ false }}"><svg role="img" aria-label="Ilustração: Rafael, 36 anos" viewBox="0 0 120 120" width="88" height="88" style="display: block; flex: 0 0 88px"><circle cx="60" cy="60" r="60" fill="#E6E1D3"></circle><path d="M18 120 Q22 88 60 84 Q98 88 102 120 Z" fill="#24567D"></path><rect x="52" y="64" width="16" height="24" rx="6" fill="#E2B08A"></rect><circle cx="60" cy="50" r="20" fill="#E2B08A"></circle><path d="M40 48 Q40 28 60 28 Q80 28 80 48 Q74 38 60 37 Q46 38 40 48 Z" fill="#3B2A20"></path></svg></sc-if>
+<div style="flex: 1 1 380px; min-width: 0">
+<p style="margin: 0 0 4px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #5A6470; font-weight: 500">Na prática</p>
+<p style="margin: 0; font-size: 18px; color: #17222E"><strong style="font-family: Raleway, sans-serif; font-weight: 700; color: #003153">{{pTitle}}</strong> {{pBio}}</p>
+<p style="margin: 6px 0 0; font-size: 13px; color: #5A6470">Personas ilustrativas, criadas para representar quem atendemos.</p>
+</div>
+<div style="flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px">
+<p id="ver-jornada" style="margin: 0; font-size: 14px; font-weight: 500; color: #3A4552">Ver a jornada de</p>
+<div role="group" aria-labelledby="ver-jornada" style="display: flex; gap: 8px">
+<button type="button" onClick="{{pickMarina}}" aria-pressed="{{marinaPressed}}" style="{{marinaBtn}}">Marina, 41</button>
+<button type="button" onClick="{{pickRafael}}" aria-pressed="{{rafaelPressed}}" style="{{rafaelBtn}}">Rafael, 36</button>
+</div>
+</div>
+</div>
+
+<!-- Jornada ilustrada -->
+<h3 style="margin: 0 0 24px; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; color: #003153">Os primeiros 90 dias {{pOf}}</h3>
+<ol style="list-style: none; margin: 0 0 72px; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 20px">
+
+<li style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #F3EEE2">
+<circle cx="70" cy="70" r="46" fill="#E6DCC4"></circle>
+<rect x="110" y="20" width="62" height="104" rx="12" fill="#003153"></rect>
+<rect x="118" y="32" width="46" height="80" rx="6" fill="#FAF8F2"></rect>
+<rect x="124" y="42" width="8" height="8" rx="2" fill="#10BEAA"></rect><rect x="136" y="44" width="22" height="4" rx="2" fill="#C9C1AC"></rect>
+<rect x="124" y="58" width="8" height="8" rx="2" fill="#10BEAA"></rect><rect x="136" y="60" width="18" height="4" rx="2" fill="#C9C1AC"></rect>
+<rect x="124" y="74" width="8" height="8" rx="2" fill="none" stroke="#C9C1AC" stroke-width="1.5"></rect><rect x="136" y="76" width="20" height="4" rx="2" fill="#C9C1AC"></rect>
+<rect x="124" y="94" width="34" height="10" rx="5" fill="#D4AF37"></rect>
+<circle cx="214" cy="56" r="26" fill="#FFFFFF" stroke="#003153" stroke-width="3"></circle>
+<path d="M214 40 V56 L226 62" fill="none" stroke="#003153" stroke-width="3" stroke-linecap="round"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #003153; background: #F3E6B8; padding: 2px 10px; border-radius: 999px">Dia 0</span><span style="font-size: 13px; color: #0B6E62; background: #E0F5F2; padding: 2px 10px; border-radius: 999px">Assíncrono</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Avaliação online</h4>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">{{j1}}</p>
+</div>
+</li>
+
+<li style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #F3EEE2">
+<circle cx="210" cy="72" r="48" fill="#E6DCC4"></circle>
+<rect x="70" y="26" width="84" height="100" rx="10" fill="#FFFFFF" stroke="#003153" stroke-width="3"></rect>
+<rect x="84" y="44" width="56" height="6" rx="3" fill="#003153"></rect>
+<rect x="84" y="58" width="46" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="84" y="70" width="52" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<rect x="84" y="82" width="38" height="5" rx="2.5" fill="#C9C1AC"></rect>
+<path d="M190 34 L222 46 V72 C222 92 208 104 190 110 C172 104 158 92 158 72 V46 Z" fill="#003153"></path>
+<path d="M176 72 L187 83 L206 62" fill="none" stroke="#D4AF37" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #003153; background: #F3E6B8; padding: 2px 10px; border-radius: 999px">Até 48 h · você só paga se seguir</span><span style="font-size: 13px; color: #0B6E62; background: #E0F5F2; padding: 2px 10px; border-radius: 999px">Assíncrono</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">A equipe analisa o caso</h4>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">{{j2}}</p>
+</div>
+</li>
+
+<li style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #F3EEE2">
+<circle cx="76" cy="66" r="44" fill="#E6DCC4"></circle>
+<rect x="74" y="24" width="132" height="86" rx="8" fill="#003153"></rect>
+<rect x="82" y="32" width="56" height="70" rx="4" fill="#24567D"></rect>
+<rect x="142" y="32" width="56" height="70" rx="4" fill="#24567D"></rect>
+<circle cx="110" cy="58" r="12" fill="#C68A62"></circle><path d="M92 102 Q94 76 110 74 Q126 76 128 102 Z" fill="#10BEAA"></path>
+<circle cx="170" cy="58" r="12" fill="#E2B08A"></circle><path d="M152 102 Q154 76 170 74 Q186 76 188 102 Z" fill="#FAF8F2"></path>
+<rect x="56" y="110" width="168" height="10" rx="5" fill="#1B2A3A"></rect>
+<circle cx="226" cy="36" r="14" fill="#D4AF37"></circle>
+<path d="M221 30 L233 36 L221 42 Z" fill="#001E33"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #003153; background: #F3E6B8; padding: 2px 10px; border-radius: 999px">Até 72 h, se necessário</span><span style="font-size: 13px; color: #FFFFFF; background: #003153; padding: 2px 10px; border-radius: 999px">Síncrono</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Conversa por vídeo, quando faz diferença</h4>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">{{j3}}</p>
+</div>
+</li>
+
+<li style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #F3EEE2">
+<circle cx="200" cy="70" r="46" fill="#E6DCC4"></circle>
+<rect x="64" y="26" width="104" height="92" rx="10" fill="#FFFFFF" stroke="#003153" stroke-width="3"></rect>
+<rect x="64" y="26" width="104" height="22" rx="10" fill="#003153"></rect>
+<rect x="64" y="38" width="104" height="10" fill="#003153"></rect>
+<circle cx="88" cy="66" r="6" fill="#10BEAA"></circle><circle cx="116" cy="66" r="6" fill="#10BEAA"></circle><circle cx="144" cy="66" r="6" fill="#C9C1AC"></circle>
+<circle cx="88" cy="94" r="6" fill="#C9C1AC"></circle><circle cx="116" cy="94" r="6" fill="#D4AF37"></circle><circle cx="144" cy="94" r="6" fill="#C9C1AC"></circle>
+<circle cx="208" cy="76" r="30" fill="#FFFFFF" stroke="#003153" stroke-width="3"></circle>
+<path d="M194 76 Q208 56 222 76 Q208 96 194 76 Z" fill="#10BEAA"></path>
+<path d="M208 62 V90" stroke="#0E9F8E" stroke-width="2"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #003153; background: #F3E6B8; padding: 2px 10px; border-radius: 999px">Semana 1</span><span style="font-size: 13px; color: #0B6E62; background: #E0F5F2; padding: 2px 10px; border-radius: 999px">Assíncrono</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Plano no app</h4>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">{{j4}}</p>
+</div>
+</li>
+
+<li style="background: #003153; border: 1px solid #003153; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #0B3D63">
+<circle cx="74" cy="70" r="46" fill="#24567D"></circle>
+<rect x="36" y="36" width="120" height="34" rx="14" fill="#F3E6B8"></rect>
+<rect x="48" y="48" width="78" height="6" rx="3" fill="#8A7A45"></rect>
+<rect x="110" y="80" width="134" height="40" rx="14" fill="#FAF8F2"></rect>
+<rect x="122" y="92" width="96" height="6" rx="3" fill="#003153"></rect>
+<rect x="122" y="104" width="64" height="6" rx="3" fill="#C9C1AC"></rect>
+<circle cx="226" cy="44" r="20" fill="#D4AF37"></circle>
+<path d="M226 32 V44 L234 49" fill="none" stroke="#001E33" stroke-width="3" stroke-linecap="round"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #001E33; background: #D4AF37; padding: 2px 10px; border-radius: 999px">Semana 2</span><span style="font-size: 13px; color: #FFFFFF; border: 1px solid #5C7A93; padding: 1px 10px; border-radius: 999px">Assíncrono + síncrono se precisar</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #FFFFFF">Dúvida no WhatsApp</h4>
+<p style="margin: 0; font-size: 15px; color: #D9E2EA">{{j5}}</p>
+</div>
+</li>
+
+<li style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column">
+<svg aria-hidden="true" viewBox="0 0 280 140" width="100%" style="display: block; height: auto; background: #F3EEE2">
+<circle cx="214" cy="68" r="46" fill="#E6DCC4"></circle>
+<rect x="56" y="24" width="140" height="96" rx="10" fill="#FFFFFF" stroke="#003153" stroke-width="3"></rect>
+<path d="M72 50 L100 62 L124 58 L150 80 L178 92" fill="none" stroke="#10BEAA" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+<circle cx="178" cy="92" r="6" fill="#003153"></circle>
+<path d="M72 106 H182" stroke="#E0D9C8" stroke-width="2"></path>
+<path d="M232 50 A26 26 0 1 1 210 40" fill="none" stroke="#003153" stroke-width="4" stroke-linecap="round"></path>
+<path d="M206 30 L212 41 L200 44" fill="none" stroke="#003153" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path>
+</svg>
+<div style="padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center"><span style="font-size: 13px; font-weight: 500; color: #003153; background: #F3E6B8; padding: 2px 10px; border-radius: 999px">Mês 1 a 3</span><span style="font-size: 13px; color: #0B6E62; background: #E0F5F2; padding: 2px 10px; border-radius: 999px">Assíncrono</span><span style="font-size: 13px; color: #FFFFFF; background: #003153; padding: 2px 10px; border-radius: 999px">Síncrono</span></div>
+<h4 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Retornos e ajustes</h4>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">{{j6}}</p>
+</div>
+</li>
+</ol>
+
+<!-- Etapa no WhatsApp -->
+<div style="display: flex; flex-wrap: wrap; gap: 48px; align-items: center">
+<div style="flex: 1 1 400px; min-width: 0">
+<p style="margin: 0 0 12px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Semana 2, na prática</p>
+<h3 style="margin: 0 0 20px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(26px, 2.6vw, 34px); color: #003153; line-height: 1.2">Começou o tratamento e surgiu um efeito colateral? Fale com quem já conhece você.</h3>
+<p style="margin: 0 0 20px; font-size: 18px; color: #2E3A47">Enjoo, intestino preso e falta de apetite são comuns no início e costumam melhorar. Mas ninguém precisa passar por isso sem orientação, nem decidir sozinho se continua.</p>
+<ul style="margin: 0 0 28px; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px">
+<li style="display: flex; gap: 12px; font-size: 17px; color: #2E3A47"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 22px; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg><span>Quem responde é da sua equipe de saúde e tem acesso ao seu prontuário.</span></li>
+<li style="display: flex; gap: 12px; font-size: 17px; color: #2E3A47"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 22px; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg><span>Dúvidas do dia a dia: resposta em até 2 horas úteis.</span></li>
+<li style="display: flex; gap: 12px; font-size: 17px; color: #2E3A47"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 22px; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg><span>Sinais de alerta: avaliação clínica em até 30 minutos.</span></li>
+<li style="display: flex; gap: 12px; font-size: 17px; color: #2E3A47"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 22px; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg><span>Se precisar, a conversa por vídeo é marcada ali mesmo, em até 72 horas.</span></li>
+<li style="display: flex; gap: 12px; font-size: 17px; color: #2E3A47"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 22px; margin-top: 3px"><path d="M5 12l4 4 10-10"></path></svg><span>Atendimento de segunda a sexta, das 8h às 20h, e aos sábados, das 8h às 14h.</span></li>
+</ul>
+<p style="margin: 0; font-size: 15px; color: #5A6470; padding: 16px 18px; background: #FFFFFF; border-radius: 14px; border: 1px solid #E6E1D3">O WhatsApp não é canal de emergência. Em caso de urgência, ligue 192 ou vá ao pronto-socorro mais próximo.</p>
+</div>
+
+<figure aria-label="Exemplo de conversa entre uma paciente e a equipe de saúde, rodando como no celular" style="flex: 0 1 380px; min-width: 300px; margin: 0">
+<div class="hh-phone" style="background: #001E33; border-radius: 40px; padding: 12px; box-shadow: 0 24px 60px rgba(0,30,51,0.18)">
+<div style="background: #EFEAE0; border-radius: 30px; overflow: hidden">
+<div style="background: #003153; padding: 16px 18px; display: flex; align-items: center; gap: 12px">
+<div aria-hidden="true" style="width: 40px; height: 40px; border-radius: 50%; background: #FAF8F2; display: flex; align-items: center; justify-content: center; overflow: hidden; flex: 0 0 40px"><img src="assets/logo-navy.png" alt="" style="width: 34px; height: auto"></div>
+<div style="min-width: 0; flex: 1 1 auto">
+<p style="margin: 0; color: #FFFFFF; font-weight: 500; font-size: 16px">Homie · Equipe de saúde e assistente de IA</p>
+<p style="margin: 0; color: #C9D6E1; font-size: 13px">{{statusLine}}</p>
+</div>
+</div>
+<div ref="{{setChat}}" class="hh-chat" style="height: 440px; overflow-y: auto; scroll-behavior: smooth; padding: 16px 14px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14.5px; line-height: 1.45">
+<sc-for list="{{msgs}}" as="m" hint-placeholder-count="3">
+<sc-if value="{{m.isDate}}" hint-placeholder-val="{{ false }}">
+<p class="hh-msg" style="margin: 0 auto 4px; background: #FAF8F2; color: #3A4552; font-size: 12px; padding: 4px 12px; border-radius: 999px">{{m.text}}</p>
+</sc-if>
+<sc-if value="{{m.isOut}}" hint-placeholder-val="{{ true }}">
+<div class="hh-msg hh-out" style="align-self: flex-end; max-width: 84%; background: #F3E6B8; color: #17222E; padding: 10px 12px; border-radius: 14px 14px 4px 14px; white-space: pre-line">{{m.text}}<span style="display: block; text-align: right; font-size: 11px; color: #5A6470; margin-top: 4px">{{m.time}}</span></div>
+</sc-if>
+<sc-if value="{{m.isIn}}" hint-placeholder-val="{{ false }}">
+<div class="hh-msg hh-in" style="align-self: flex-start; max-width: 84%; background: #FFFFFF; color: #17222E; padding: 10px 12px; border-radius: 14px 14px 14px 4px; white-space: pre-line"><span style="display: block; font-size: 12px; font-weight: 500; color: #003153; margin-bottom: 2px">{{m.who}}</span>{{m.text}}<span style="display: block; text-align: right; font-size: 11px; color: #5A6470; margin-top: 4px">{{m.time}}</span></div>
+</sc-if>
+<sc-if value="{{m.isEvent}}" hint-placeholder-val="{{ false }}">
+<div class="hh-msg" style="align-self: center; background: #003153; color: #FFFFFF; font-size: 13px; padding: 8px 14px; border-radius: 12px; display: flex; gap: 8px; align-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>{{m.text}}</div>
+</sc-if>
+</sc-for>
+<sc-if value="{{typingIn}}" hint-placeholder-val="{{ false }}">
+<div class="hh-msg" aria-hidden="true" style="align-self: flex-start; background: #FFFFFF; padding: 10px 14px; border-radius: 14px 14px 14px 4px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; font-weight: 500; color: #003153">{{typingWho}}</span>
+<span style="display: flex; gap: 4px; align-items: center; height: 10px"><span class="hh-dot" style="width: 7px; height: 7px; border-radius: 50%; background: #8A8F96"></span><span class="hh-dot hh-d2" style="width: 7px; height: 7px; border-radius: 50%; background: #8A8F96"></span><span class="hh-dot hh-d3" style="width: 7px; height: 7px; border-radius: 50%; background: #8A8F96"></span></span>
+</div>
+</sc-if>
+<sc-if value="{{typingOut}}" hint-placeholder-val="{{ false }}">
+<div class="hh-msg" aria-hidden="true" style="align-self: flex-end; background: #F3E6B8; padding: 12px 14px; border-radius: 14px 14px 4px 14px; display: flex; gap: 4px; align-items: center"><span class="hh-dot" style="width: 7px; height: 7px; border-radius: 50%; background: #8A7A45"></span><span class="hh-dot hh-d2" style="width: 7px; height: 7px; border-radius: 50%; background: #8A7A45"></span><span class="hh-dot hh-d3" style="width: 7px; height: 7px; border-radius: 50%; background: #8A7A45"></span></div>
+</sc-if>
+</div>
+<div style="background: #FAF8F2; border-top: 1px solid #E0D9C8; padding: 10px 14px; display: flex; gap: 8px; align-items: center">
+<div aria-hidden="true" style="flex: 1 1 auto; background: #FFFFFF; border-radius: 999px; padding: 9px 14px; font-size: 13px; color: #8A8F96">Mensagem</div>
+<button type="button" onClick="{{togglePause}}" aria-label="{{pauseLabel}}" style="width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; border: 0; background: #003153; color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M8 5v14l11-7z"></path></svg></sc-if>
+<sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></sc-if>
+</button>
+<button type="button" onClick="{{replay}}" aria-label="Recomeçar a conversa" style="width: 44px; height: 44px; flex: 0 0 44px; border-radius: 50%; border: 2px solid #003153; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 102.3-5.7"></path><path d="M4 4v5h5"></path></svg></button>
+</div>
+</div>
+</div>
+<figcaption style="margin: 14px 8px 0; font-size: 13px; color: #5A6470; text-align: center">História ilustrativa, com paciente fictícia. Mensagens do assistente de IA são revisadas pela equipe antes do envio.</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<!-- PLANOS -->
+<section id="planos" aria-labelledby="h-planos" style="background: #FAF8F2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 96px 24px">
+<h2 id="h-planos" style="margin: 0 0 12px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Preço claro, antes de qualquer coisa</h2>
+<p style="margin: 0 0 40px; font-size: 19px; color: #2E3A47; max-width: 62ch">Sem fidelidade e sem multa. Você cancela quando quiser, pelo próprio app. Medicamentos, se prescritos, não estão incluídos e são comprados onde você preferir.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px">
+
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 22px; color: #003153">Avaliação inicial</h3>
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 40px; color: #003153">R$ 199</p>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Questionário grátis. Você só paga se a equipe confirmar que pode ajudar.</p>
+<ul style="margin: 0; padding-left: 20px; font-size: 16px; color: #2E3A47; display: flex; flex-direction: column; gap: 6px">
+<li>Questionário e envio de exames pelo app, sem custo</li>
+<li>Análise da equipe em até 48 h</li>
+<li>Se houver indicação: plano inicial e pedidos de exame</li>
+<li>Conversa por vídeo de 30 min, quando indicada</li>
+<li>Sem indicação, nada é cobrado</li>
+</ul>
+<a href="avaliacao-1.html" style="margin-top: auto; text-align: center; border: 2px solid #003153; color: #003153; text-decoration: none; padding: 14px; border-radius: 999px; font-weight: 500">Começar avaliação</a>
+</div>
+
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
+<h3 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 22px; color: #003153">Essencial</h3>
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 40px; color: #003153">R$ 249<span style="font-size: 18px; font-weight: 500">/mês</span></p>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Para quem já tem um plano definido e quer acompanhamento contínuo, principalmente no seu tempo.</p>
+<ul style="margin: 0; padding-left: 20px; font-size: 16px; color: #2E3A47; display: flex; flex-direction: column; gap: 6px">
+<li>WhatsApp com a equipe, resposta em até 2 h úteis</li>
+<li>Check-in mensal e revisão do plano pelo app</li>
+<li>1 conversa por vídeo por trimestre</li>
+<li>Análise de exames em até 2 dias úteis</li>
+</ul>
+<a href="avaliacao-1.html" style="margin-top: auto; text-align: center; border: 2px solid #003153; color: #003153; text-decoration: none; padding: 14px; border-radius: 999px; font-weight: 500">Começar avaliação</a>
+</div>
+
+<div style="background: #003153; color: #FFFFFF; border-radius: 24px; padding: 32px; display: flex; flex-direction: column; gap: 14px; position: relative">
+<span style="position: absolute; top: -14px; left: 32px; background: #D4AF37; color: #001E33; font-size: 13px; font-weight: 500; padding: 4px 12px; border-radius: 999px">Mais escolhido</span>
+<h3 style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 22px; color: #D4AF37">Integrado</h3>
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 40px; color: #FFFFFF">R$ 449<span style="font-size: 18px; font-weight: 500">/mês</span></p>
+<p style="margin: 0; font-size: 16px; color: #D9E2EA">Para quem está começando ou precisa de mais presença da equipe.</p>
+<ul style="margin: 0; padding-left: 20px; font-size: 16px; color: #D9E2EA; display: flex; flex-direction: column; gap: 6px">
+<li>Tudo do Essencial</li>
+<li>Até 2 conversas por vídeo por mês com a equipe</li>
+<li>Plano alimentar e de rotina revisado a cada 15 dias</li>
+<li>Apoio para fome emocional e hábitos</li>
+<li>Nota fiscal por atendimento individual</li>
+</ul>
+<a href="avaliacao-1.html" style="margin-top: auto; text-align: center; background: #D4AF37; color: #001E33; text-decoration: none; padding: 16px; border-radius: 999px; font-weight: 500">Começar avaliação</a>
+</div>
+</div>
+<p style="margin: 20px 0 0; font-size: 14px; color: #5A6470">Quem segue para um plano mensal em até 30 dias tem o valor da avaliação inicial descontado da primeira mensalidade. Contratação pela internet: você pode desistir em até 7 dias, com devolução integral do valor pago (Código de Defesa do Consumidor, art. 49). Veja a <a href="cancelamento.html">política de cancelamento</a>.</p>
+</div>
+</section>
+
+<!-- REEMBOLSO -->
+<section id="reembolso" aria-labelledby="h-reembolso" style="background: #FFFFFF; border-top: 1px solid #E6E1D3; border-bottom: 1px solid #E6E1D3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 96px 24px; display: flex; flex-wrap: wrap; gap: 56px">
+<div style="flex: 1 1 420px; min-width: 0">
+<p style="margin: 0 0 16px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Plano de saúde</p>
+<h2 id="h-reembolso" style="margin: 0 0 20px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Tem plano com reembolso? Parte do valor pode voltar para você.</h2>
+<p style="margin: 0 0 20px; font-size: 18px; color: #2E3A47">Somos uma clínica. Cada atendimento individual gera nota fiscal em nome do profissional que atendeu, com o registro no conselho, que é o que a operadora pede para analisar o reembolso. A nota sai em até 24 horas.</p>
+<p style="margin: 0 0 24px; font-size: 18px; color: #2E3A47">Teleconsulta também pode ser reembolsada. Nosso time de atendimento ajuda você a montar o pedido.</p>
+<div style="background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 20px; padding: 22px 24px; margin: 0 0 28px">
+<p style="margin: 0 0 12px; font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: #5A6470; font-weight: 500">Exemplo ilustrativo · plano Integrado, um mês com 2 conversas por vídeo</p>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; text-align: center">
+<div><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; color: #003153">R$ 449</p><p style="margin: 0; font-size: 13px; color: #5A6470">mensalidade</p></div>
+<div><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; color: #0B6E62">− R$ 240</p><p style="margin: 0; font-size: 13px; color: #5A6470">2 notas × R$ 120 de reembolso*</p></div>
+<div><p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; color: #003153">R$ 209</p><p style="margin: 0; font-size: 13px; color: #5A6470">custo final no mês</p></div>
+</div>
+<p style="margin: 12px 0 0; font-size: 13px; color: #5A6470">*Valores hipotéticos. Cada nota corresponde a um atendimento individual realizado, pelo valor desse atendimento; o reembolso segue a tabela do seu contrato. A avaliação inicial feita por mensagens e o acompanhamento pelo WhatsApp, em geral, não geram reembolso.</p>
+</div>
+<a href="#" data-wa="LP-REEMBOLSO" style="display: inline-block; border: 2px solid #003153; color: #003153; text-decoration: none; padding: 14px 26px; border-radius: 999px; font-size: 17px; font-weight: 500">Verificar meu plano</a>
+</div>
+<div style="flex: 1 1 420px; min-width: 0; background: #FAF8F2; border-radius: 24px; padding: 36px">
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px">
+<li style="display: flex; gap: 16px"><span style="flex: 0 0 32px; height: 32px; border-radius: 50%; background: #D4AF37; color: #001E33; display: flex; align-items: center; justify-content: center; font-weight: 500">1</span><span style="font-size: 17px"><strong style="font-weight: 500; color: #003153">Você é atendido e paga.</strong> Pix ou cartão.</span></li>
+<li style="display: flex; gap: 16px"><span style="flex: 0 0 32px; height: 32px; border-radius: 50%; background: #D4AF37; color: #001E33; display: flex; align-items: center; justify-content: center; font-weight: 500">2</span><span style="font-size: 17px"><strong style="font-weight: 500; color: #003153">Em até 24 h, enviamos nota fiscal e relatório</strong> de cada atendimento individual.</span></li>
+<li style="display: flex; gap: 16px"><span style="flex: 0 0 32px; height: 32px; border-radius: 50%; background: #D4AF37; color: #001E33; display: flex; align-items: center; justify-content: center; font-weight: 500">3</span><span style="font-size: 17px"><strong style="font-weight: 500; color: #003153">Você pede o reembolso</strong> no app ou site do seu plano.</span></li>
+<li style="display: flex; gap: 16px"><span style="flex: 0 0 32px; height: 32px; border-radius: 50%; background: #D4AF37; color: #001E33; display: flex; align-items: center; justify-content: center; font-weight: 500">4</span><span style="font-size: 17px"><strong style="font-weight: 500; color: #003153">A operadora analisa e paga</strong> pela tabela do contrato, em até 30 dias, conforme regra da ANS.</span></li>
+</ol>
+<p style="margin: 28px 0 0; font-size: 14px; color: #5A6470; border-top: 1px solid #E6E1D3; padding-top: 18px">O valor e a cobertura dependem do seu contrato. Planos com livre escolha de prestadores reembolsam dentro dos limites do contrato. O acompanhamento por mensagens faz parte da assinatura e, em geral, não gera reembolso. Não garantimos valores de reembolso.</p>
+</div>
+</div>
+</section>
+
+<!-- EQUIPE DE SAÚDE + SLAs -->
+<section id="equipe" aria-labelledby="h-equipe" style="background: #003153; color: #FFFFFF">
+<div style="max-width: 1200px; margin: 0 auto; padding: 96px 24px">
+<h2 id="h-equipe" style="margin: 0 0 12px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #FFFFFF; line-height: 1.15">Uma equipe de saúde que conversa entre si</h2>
+<p style="margin: 0 0 40px; font-size: 19px; color: #D9E2EA; max-width: 62ch">Profissionais habilitados, com registro ativo nos seus conselhos, trabalham no mesmo prontuário e no mesmo plano. Você não repete sua história, e quem precisa entrar no cuidado entra.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; margin: 0 0 56px">
+<div style="background: #0B3D63; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path><path d="M10 13h6M10 17h4"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #FFFFFF">Um prontuário, um plano</h3>
+<p style="margin: 0; font-size: 16px; color: #D9E2EA">Tudo o que você conta e envia fica num lugar só, visível para toda a equipe que cuida de você.</p>
+</div>
+<div style="background: #0B3D63; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3"></circle><circle cx="16" cy="9" r="3"></circle><path d="M3 19c0-3 2.5-5 5-5s5 2 5 5M11 19c0-3 2.5-5 5-5s5 2 5 5"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #FFFFFF">A pessoa certa, na hora certa</h3>
+<p style="margin: 0; font-size: 16px; color: #D9E2EA">A equipe se organiza conforme o que você precisa a cada fase, por mensagem ou por vídeo.</p>
+</div>
+<div style="background: #0B3D63; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#D4AF37" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #FFFFFF">Protocolo e direção técnica</h3>
+<p style="margin: 0; font-size: 16px; color: #D9E2EA">O cuidado segue protocolos revisados pela direção técnica da clínica. Decisões sobre medicamentos são sempre médicas.</p>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; margin: 0 0 56px">
+<div style="flex: 1 1 420px; min-width: 0; background: #FAF8F2; color: #17222E; border-radius: 20px; padding: 24px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap">
+<div aria-hidden="true" style="flex: 0 0 96px; height: 96px; border-radius: 50%; background: #E6E1D3; border: 2px dashed #8A8F96; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #5A6470; text-align: center">foto real</div>
+<div style="flex: 1 1 240px; min-width: 0">
+<p style="margin: 0 0 4px; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: #5A6470; font-weight: 500">Direção técnica</p>
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 700; font-size: 20px; color: #003153">Vinicius Moura Vieira</p>
+<p style="margin: 2px 0 8px; font-size: 15px; color: #2E3A47">Médico · CRM-RJ 52967980 · CRM-SP 205609</p>
+<p style="margin: 0; font-size: 15px; color: #2E3A47">Responde pelos protocolos clínicos, pela segurança do cuidado e pela qualidade da equipe. [Minicurrículo: formação e experiência, sem anunciar especialidade sem RQE.]</p>
+</div>
+</div>
+<div style="flex: 1 1 320px; min-width: 0; background: #0B3D63; border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-family: Raleway, sans-serif; font-weight: 600; font-size: 18px; color: #FFFFFF">Cuidado com base em evidência</p>
+<p style="margin: 0; font-size: 15px; color: #D9E2EA">Protocolos baseados nas diretrizes brasileiras de obesidade (ABESO e SBEM), revisados pela direção técnica.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+<span style="font-size: 13px; color: #001E33; background: #D4AF37; padding: 4px 12px; border-radius: 999px">Inscrita no CREMERJ</span>
+<span style="font-size: 13px; color: #001E33; background: #D4AF37; padding: 4px 12px; border-radius: 999px">CNES ativo</span>
+<span style="font-size: 13px; color: #001E33; background: #D4AF37; padding: 4px 12px; border-radius: 999px">Dados conforme a LGPD</span>
+<span style="font-size: 13px; color: #001E33; background: #D4AF37; padding: 4px 12px; border-radius: 999px">Clínica independente</span>
+</div>
+</div>
+</div>
+
+<div style="background: #0B3D63; border: 1px solid #D4AF37; border-radius: 20px; padding: 22px 24px; margin: 0 0 56px">
+<p style="margin: 0 0 6px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 18px; color: #D4AF37">Como usamos inteligência artificial</p>
+<p style="margin: 0; font-size: 16px; color: #FFFFFF">Parte do acompanhamento de alimentação, atividade física e saúde emocional é feita por assistentes de inteligência artificial treinados em protocolos clínicos. Cada orientação é revisada pela equipe antes de chegar a você. Diagnóstico, prescrição e decisões sobre o tratamento são sempre de um médico. Você pode pedir para falar com uma pessoa da equipe a qualquer momento e recusar o uso de IA nas etapas em que houver alternativa.</p>
+</div>
+
+<h3 style="margin: 0 0 20px; font-family: Raleway, sans-serif; font-weight: 700; font-size: 26px; color: #FFFFFF">Nossos compromissos de atendimento</h3>
+<div style="overflow-x: auto; background: #FAF8F2; border-radius: 20px">
+<table style="border-collapse: collapse; width: 100%; min-width: 560px; color: #17222E; font-size: 16px">
+<thead><tr>
+<th style="text-align: left; padding: 16px 20px; border-bottom: 1px solid #E0D9C8; font-family: Raleway, sans-serif; color: #003153">Situação</th>
+<th style="text-align: left; padding: 16px 20px; border-bottom: 1px solid #E0D9C8; font-family: Raleway, sans-serif; color: #003153">Formato</th>
+<th style="text-align: right; padding: 16px 20px; border-bottom: 1px solid #E0D9C8; font-family: Raleway, sans-serif; color: #003153">Prazo</th>
+</tr></thead>
+<tbody>
+<tr><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Análise da avaliação inicial</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Assíncrono</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8; text-align: right; font-weight: 500">até 48 h</td></tr>
+<tr><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Dúvidas do dia a dia no WhatsApp</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Assíncrono</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8; text-align: right; font-weight: 500">até 2 h úteis</td></tr>
+<tr><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Sinais de alerta relatados no horário de atendimento</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Avaliação clínica</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8; text-align: right; font-weight: 500">até 30 min</td></tr>
+<tr><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Conversa por vídeo indicada pela equipe</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Síncrono</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8; text-align: right; font-weight: 500">até 72 h</td></tr>
+<tr><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Análise de exames enviados</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8">Assíncrono</td><td style="padding: 14px 20px; border-bottom: 1px solid #E0D9C8; text-align: right; font-weight: 500">até 2 dias úteis</td></tr>
+<tr><td style="padding: 14px 20px">Nota fiscal e relatório para reembolso</td><td style="padding: 14px 20px">Digital</td><td style="padding: 14px 20px; text-align: right; font-weight: 500">até 24 h</td></tr>
+</tbody>
+</table>
+</div>
+<p style="margin: 14px 0 0; font-size: 14px; color: #C9D6E1">Horário de atendimento: segunda a sexta, das 8h às 20h; sábado, das 8h às 14h. Fora desse horário, mensagens são respondidas no próximo período útil. Urgências: 192.</p>
+</div>
+</section>
+
+<!-- TECNOLOGIA -->
+<section aria-labelledby="h-tec" style="background: #FAF8F2">
+<div style="max-width: 1200px; margin: 0 auto; padding: 96px 24px">
+<h2 id="h-tec" style="margin: 0 0 12px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Tecnologia a serviço do cuidado</h2>
+<p style="margin: 0 0 40px; font-size: 19px; color: #2E3A47; max-width: 60ch">A tecnologia organiza. Quem decide é a equipe de saúde, com você.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px">
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10v8H4z"></path><path d="M14 10l5-3v8l-5-3"></path><path d="M3 20h8M16 4h5v5"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #003153">Síncrono e assíncrono</h3>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Mensagens, formulários e envio de exames no seu tempo. Vídeo ao vivo quando a equipe e você acharem melhor.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"></path><rect x="10" y="8" width="5" height="4" rx="1"></rect><path d="M11 8V7a1.5 1.5 0 013 0v1"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #003153">WhatsApp com a equipe</h3>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Pelo WhatsApp oficial da clínica, com resposta em até 2 horas úteis. Cada conversa fica registrada no seu prontuário.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"></path><path d="M14 3v5h5"></path><path d="M10 13h6M10 17h4"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #003153">Receitas e pedidos digitais</h3>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Pedidos de exame, receitas e relatórios com assinatura digital. Se houver receita, ela é sua: você escolhe onde comprar.</p>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E6E1D3; border-radius: 20px; padding: 28px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#003153" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>
+<h3 style="margin: 14px 0 8px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 20px; color: #003153">Seus dados protegidos</h3>
+<p style="margin: 0; font-size: 16px; color: #2E3A47">Dados de saúde tratados conforme a LGPD, só para o seu atendimento. Nada é vendido ou compartilhado para propaganda.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- MANUTENÇÃO (chamada para a calculadora) -->
+<section id="manutencao" aria-labelledby="h-manut" style="background: #FFFFFF; border-top: 1px solid #E6E1D3; border-bottom: 1px solid #E6E1D3">
+<div style="max-width: 1200px; margin: 0 auto; padding: 72px 24px; display: flex; flex-wrap: wrap; gap: 40px; align-items: center">
+<div style="flex: 1 1 480px; min-width: 0">
+<p style="margin: 0 0 12px; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase; color: #5A6470; font-weight: 500">Calculadora de manutenção</p>
+<h2 id="h-manut" style="margin: 0 0 16px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(28px, 3vw, 38px); color: #003153; line-height: 1.15">Parou ou pensa em parar o tratamento?</h2>
+<p style="margin: 0 0 24px; font-size: 18px; color: #2E3A47">Veja, com base em estudos clínicos, quanto peso costuma voltar em 12 meses e por que a manutenção precisa de plano. Leva 1 minuto e nada é enviado sem a sua permissão.</p>
+<a href="calculadora.html" style="display: inline-block; background: #003153; color: #FFFFFF; text-decoration: none; padding: 16px 28px; border-radius: 999px; font-size: 17px; font-weight: 500">Abrir a calculadora</a>
+</div>
+<div style="flex: 1 1 360px; min-width: 0; background: #FAF8F2; border: 1px solid #E6E1D3; border-radius: 24px; padding: 24px">
+<svg role="img" aria-label="Ilustração: curva de peso que sobe após interromper o tratamento, comparada a uma linha estável de quem segue acompanhado" viewBox="0 0 360 180" width="100%" style="display: block; height: auto">
+<path d="M20 40 H340 M20 80 H340 M20 120 H340 M20 160 H340" stroke="#E0D9C8" stroke-width="1"></path>
+<path d="M20 150 Q120 140 180 110 T340 70 L340 128 Q200 150 20 150 Z" fill="#F6DCCB"></path>
+<path d="M20 150 Q110 130 180 104 T340 92" fill="none" stroke="#C2410C" stroke-width="3" stroke-linecap="round"></path>
+<path d="M20 150 H340" stroke="#10A37F" stroke-width="3" stroke-linecap="round"></path>
+<circle cx="20" cy="150" r="5" fill="#003153"></circle>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: #3A4552; margin-top: 8px">
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 16px; height: 3px; background: #10A37F"></span>Segue acompanhado</span>
+<span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 16px; height: 3px; background: #C2410C"></span>Interrompe sem plano</span>
+</div>
+</div>
+</div>
+</section>
+
+<!-- DÚVIDAS -->
+<section id="duvidas" aria-labelledby="h-duvidas" style="background: #FFFFFF; border-top: 1px solid #E6E1D3">
+<div style="max-width: 860px; margin: 0 auto; padding: 96px 24px">
+<h2 id="h-duvidas" style="margin: 0 0 32px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(30px, 3.4vw, 42px); color: #003153; line-height: 1.15">Dúvidas frequentes</h2>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Quando eu pago?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">O questionário e o envio de exames são gratuitos. A equipe analisa em até 48 horas e, se confirmar que pode ajudar, você paga a avaliação inicial (R$ 199) e segue com o plano. Se não houver indicação para o nosso cuidado, nada é cobrado e indicamos o melhor caminho.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">A Homie vende remédios ou tem parceria com farmácias e laboratórios?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Não. A Homie é uma clínica independente: não vende medicamentos, não indica marcas e não tem vínculo comercial com farmácias ou laboratórios. Se houver prescrição, a receita é sua e você compra onde preferir. Nenhum profissional da equipe é remunerado por prescrição.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Preciso fazer consulta por vídeo?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Nem sempre. A jornada mistura etapas no seu tempo, por mensagem e no app, com conversas ao vivo por vídeo. A equipe indica o vídeo quando ele faz diferença para a sua segurança ou para o plano, e você escolhe o horário. Se o seu caso pedir exame físico, indicamos uma avaliação presencial.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Quem faz parte da equipe de saúde?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Médicos e enfermeiros com registro ativo nos seus conselhos, apoiados por assistentes de inteligência artificial nas orientações de alimentação, atividade física e saúde emocional, sempre revisadas pela equipe. Todo o cuidado segue os protocolos da direção técnica da clínica, e decisões sobre o tratamento são sempre médicas.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Vou receber remédio?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">O tratamento é decidido a partir da sua avaliação. Ele pode ou não incluir medicamento. A Homie não vende remédios: se houver receita, você compra na farmácia que preferir.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Preciso ter plano de saúde?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Não. O atendimento é particular. Se o seu plano tiver reembolso, você pode pedir a devolução de parte do valor dos atendimentos individuais com a nota fiscal que enviamos.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Quem pode ser atendido?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Pessoas a partir de 18 anos, de qualquer gênero, em todo o Brasil. Algumas condições precisam de atendimento presencial, e nesse caso a gente orienta para onde ir.</p>
+</details>
+<details style="border-top: 1px solid #E6E1D3; border-bottom: 1px solid #E6E1D3; padding: 20px 0">
+<summary style="display: flex; justify-content: space-between; gap: 16px; font-family: Raleway, sans-serif; font-weight: 600; font-size: 19px; color: #003153">Como cancelo?<span class="faq-plus" aria-hidden="true" style="font-size: 24px; line-height: 1; transition: transform .2s">+</span></summary>
+<p style="margin: 14px 0 0; font-size: 17px; color: #2E3A47">Pelo app, a qualquer momento, sem multa. O mês já pago segue ativo até o fim.</p>
+</details>
+</div>
+</section>
+
+<!-- CTA FINAL -->
+<section aria-labelledby="h-cta" style="background: #D4AF37">
+<div style="max-width: 1200px; margin: 0 auto; padding: 80px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 32px">
+<h2 id="h-cta" style="margin: 0; flex: 1 1 480px; font-family: Raleway, sans-serif; font-weight: 700; font-size: clamp(28px, 3vw, 40px); color: #001E33; line-height: 1.15">Cuidar da saúde fica mais leve quando você não está sozinho.</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center">
+<a href="avaliacao-1.html" style="background: #003153; color: #FFFFFF; text-decoration: none; padding: 18px 32px; border-radius: 999px; font-size: 18px; font-weight: 500">Começar minha avaliação</a>
+<a href="https://wa.me/5511970985331?text=Ol%C3%A1%21%20Quero%20falar%20com%20a%20equipe%20da%20Homie.%20%28%23LP-CTAFINAL.direto%29" data-wa="LP-CTAFINAL" style="border: 2px solid #001E33; color: #001E33; text-decoration: none; padding: 16px 26px; border-radius: 999px; font-size: 17px; font-weight: 500">Falar no WhatsApp</a>
+</div>
+</div>
+</section>
+
+<!-- RODAPÉ REGULATÓRIO -->
+<footer style="background: #001E33; color: #D9E2EA; font-size: 15px">
+<div style="max-width: 1200px; margin: 0 auto; padding: 64px 24px 40px; display: flex; flex-wrap: wrap; gap: 48px; justify-content: space-between">
+<div style="flex: 1 1 280px; min-width: 0">
+<img src="assets/logo-gold.png" alt="Homie Health" style="height: 48px; width: auto; display: block; margin-bottom: 20px">
+<p style="margin: 0; max-width: 36ch">Clínica de saúde independente, com equipe multiprofissional e jornada digital, síncrona e assíncrona. Não vendemos medicamentos.</p>
+</div>
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0 0 6px; color: #D4AF37; font-weight: 500">Responsabilidade técnica</p>
+<p style="margin: 0">Homie Saúde Integral Ltda · CNPJ 31.291.763/0001-62</p>
+<p style="margin: 0">Inscrição no CREMERJ nº [Nº] · CNES nº [Nº]</p>
+<p style="margin: 0">Diretor Técnico: Vinicius Moura Vieira · MÉDICO · CRM-RJ 52967980 · CRM-SP 205609</p>
+<p style="margin: 0">R. Marquês de São Vicente, 188, Loja C · Gávea · Rio de Janeiro/RJ · CEP 22451-042</p>
+<p style="margin: 12px 0 0">Atendimento: <a href="https://wa.me/5511970985331?text=Ol%C3%A1%21%20Quero%20falar%20com%20a%20equipe%20da%20Homie.%20%28%23LP-RODAPE.direto%29" data-wa="LP-RODAPE" style="color: #D9E2EA">WhatsApp (11) 97098-5331</a></p>
+<p style="margin: 0">E-mail: [E-MAIL DE CONTATO] · Encarregado de dados (LGPD): [NOME] · [E-MAIL]</p>
+<p style="margin: 12px 0 0">Usamos assistentes de inteligência artificial revisados pela equipe. Decisões clínicas são sempre de um médico.</p>
+</div>
+</div>
+<div style="max-width: 1200px; margin: 0 auto; padding: 24px; border-top: 1px solid #1F3E57; display: flex; flex-wrap: wrap; gap: 24px; justify-content: space-between">
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<a href="termos.html" style="color: #D9E2EA">Termos de uso</a>
+<a href="privacidade.html" style="color: #D9E2EA">Política de privacidade</a>
+<a href="cancelamento.html" style="color: #D9E2EA">Política de cancelamento</a>
+</div>
+<p style="margin: 0; color: #D9E2EA">Este serviço não atende emergências. Em caso de urgência, ligue 192.</p>
+</div>
+</footer>
+
+<!-- CTA FIXO (celular) -->
+<div class="hh-sticky" style="display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #FAF8F2; border-top: 1px solid #E0D9C8; padding: 10px 16px; gap: 12px; align-items: center; justify-content: space-between">
+<span style="font-size: 14px; color: #3A4552">Questionário grátis · 8 min</span>
+<a href="avaliacao-1.html" style="background: #D4AF37; color: #001E33; text-decoration: none; padding: 12px 20px; border-radius: 999px; font-size: 16px; font-weight: 500">Começar avaliação</a>
+</div>
+
+<!-- AVISO DE COOKIES -->
+<sc-if value="{{showCookie}}" hint-placeholder-val="{{ false }}">
+<div class="hh-cookie" role="region" aria-label="Aviso de cookies" style="position: fixed; left: 24px; bottom: 24px; z-index: 30; max-width: 420px; background: #FFFFFF; border: 1px solid #E0D9C8; border-radius: 18px; padding: 18px 20px; box-shadow: 0 12px 40px rgba(0,30,51,0.18); display: flex; flex-direction: column; gap: 12px">
+<p style="margin: 0; font-size: 14px; color: #2E3A47">Usamos cookies essenciais para o site funcionar e, com a sua permissão, cookies de medição. Dados de saúde nunca são usados para publicidade. <a href="privacidade.html">Política de privacidade</a></p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{acceptCookies}}" style="font-family: Jost, sans-serif; font-size: 15px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #003153; color: #FFFFFF; cursor: pointer">Aceitar</button>
+<button type="button" onClick="{{essentialCookies}}" style="font-family: Jost, sans-serif; font-size: 15px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #C9C1AC; background: #FFFFFF; color: #17222E; cursor: pointer">Só os essenciais</button>
+</div>
+</div>
+</sc-if>
+
+</div>
+</template>
+<script src="js/config.js" defer></script>
+<script src="js/dc-lite.js" defer></script>
+<script src="js/homie-origem.js" defer></script>
+<script src="js/paginas/inicio.js" defer></script>
+</body>
+</html>
