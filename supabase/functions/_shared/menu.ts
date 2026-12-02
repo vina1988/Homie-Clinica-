@@ -26,6 +26,51 @@ export const MENU = {
   ],
 };
 
+/**
+ * Elegibilidade por fase da jornada. O paciente é identificado pelo número do WhatsApp (pacientes.wa_id, com as
+ * variantes do nono dígito) e a fase vem de pacientes.etapa. Cada fase só vê, e só consegue abrir, o que faz sentido:
+ * quem ainda não tem plano de cuidado não registra check-in, não vê evolução nem receita.
+ */
+export type Fase = "prospect" | "avaliacao" | "tratamento" | "sem_medicacao" | "inativo";
+export function faseDoPaciente(etapa?: string | null): Fase {
+  switch (etapa) {
+    case "aguardando_medico": case "consulta_agendada": return "avaliacao";
+    case "em_tratamento": case "manutencao": return "tratamento";
+    case "nao_elegivel": case "bloqueado": return "sem_medicacao";
+    case "pausado": case "encerrado": return "inativo";
+    default: return "prospect"; // novo, consentimento, triagem ou sem etapa
+  }
+}
+const ITEM = Object.fromEntries(MENU.itens.map((i) => [i.id, i])) as Record<string, { id: string; titulo: string; descricao: string }>;
+const EXTRA: Record<string, { id: string; titulo: string; descricao: string }> = {
+  "m:comecar": { id: "m:comecar", titulo: "Começar avaliação", descricao: "Questionário de saúde gratuito" },
+  "m:como": { id: "m:como", titulo: "Como funciona", descricao: "Jornada, equipe e custos" },
+  "status": { id: "status", titulo: "Ver andamento", descricao: "Onde está a sua avaliação" },
+  "m:arquivos_exame": { id: "m:arquivos", titulo: "Enviar exames", descricao: "Foto ou PDF dos seus exames" },
+  "m:retomar": { id: "m:retomar", titulo: "Retomar acompanhamento", descricao: "Voltar a falar com a equipe" },
+};
+const POR_FASE: Record<Fase, string[]> = {
+  prospect: ["m:comecar", "m:como", "m:privacidade", "humano"],
+  avaliacao: ["status", "m:arquivos_exame", "m:sintoma", "m:como", "m:privacidade", "humano"],
+  tratamento: MENU.itens.map((i) => i.id),
+  sem_medicacao: ["m:plano", "m:agendar", "m:aprender", "m:arquivos", "m:privacidade", "humano"],
+  inativo: ["m:retomar", "m:arquivos", "m:privacidade", "humano"],
+};
+export function menuDaFase(etapa?: string | null) {
+  const fase = faseDoPaciente(etapa);
+  return POR_FASE[fase].map((id) => EXTRA[id] ?? ITEM[id]).filter(Boolean);
+}
+/** Itens do menu que exigem plano de cuidado (ou fase específica). Comandos fora desta lista ficam livres. */
+const RESTRITOS = ["m:plano", "m:checkin", "m:agendar", "m:receita", "m:aprender", "m:evolucao", "m:arquivos", "m:sintoma", "m:retomar", "m:comecar", "ag:", "ev:", "cont:"];
+export function podeAbrir(id: string, etapa?: string | null): boolean {
+  if (!RESTRITOS.some((r) => id === r || (r.endsWith(":") && id.startsWith(r)))) return true;
+  const ids = POR_FASE[faseDoPaciente(etapa)];
+  const base = id.startsWith("ag:") ? "m:agendar" : id.startsWith("ev:") ? "m:evolucao" : id.startsWith("cont:") ? "m:aprender" : id;
+  if (base === "m:arquivos") return ids.includes("m:arquivos") || ids.includes("m:arquivos_exame");
+  if (id === "ag:minha") return true; // consulta já marcada pela equipe: o paciente sempre pode ver ou remarcar
+  return ids.includes(base);
+}
+
 // Conteúdo de exemplo da trilha (a versão final é escrita e aprovada pela equipe clínica).
 export const CONTEUDOS: { id: string; fase: string; titulo: string; texto: string }[] = [
   { id: "c1", fase: "inicio", titulo: "Como aplicar a caneta", texto: "Aplique sempre no mesmo dia da semana, na barriga, coxa ou braço, trocando o local a cada semana. Guarde a caneta na geladeira antes do primeiro uso. Se esquecer, fale com a equipe antes de aplicar em dobro: nunca dobre a dose." },
@@ -52,6 +97,38 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   const { s, pac, waId, id, enviar } = c;
   const [mod, arg] = [id.split(":")[0], id.split(":").slice(1).join(":")];
   const tarefa = (t: Record<string, unknown>) => s.from("tarefas").insert({ paciente_id: pac.id, ...t });
+
+  // Elegibilidade: opção fora da fase do paciente não abre (vale também para atalhos digitados e botões antigos)
+  if (!podeAbrir(id, pac.etapa)) {
+    const fase = faseDoPaciente(pac.etapa);
+    const msg = fase === "prospect"
+      ? "Essa opção fica disponível depois que você começar o acompanhamento com um plano de cuidado. O primeiro passo é a avaliação gratuita, feita aqui mesmo."
+      : fase === "avaliacao"
+      ? "Essa opção fica disponível depois que o médico revisar a sua avaliação e o seu plano de cuidado começar. Enquanto isso, posso mostrar o andamento ou receber os seus exames."
+      : fase === "inativo"
+      ? "Seu acompanhamento está pausado ou encerrado, então essa opção não está ativa. Se quiser voltar, a equipe retoma com você."
+      : "Essa opção não faz parte do seu plano atual. Se tiver dúvida, a equipe explica.";
+    const botoes = fase === "prospect" ? [{ id: "m:comecar", titulo: "Começar avaliação" }, { id: "humano", titulo: "Falar com a equipe" }]
+      : fase === "avaliacao" ? [{ id: "status", titulo: "Ver andamento" }, { id: "m:arquivos", titulo: "Enviar exames" }, { id: "humano", titulo: "Falar com a equipe" }]
+      : fase === "inativo" ? [{ id: "m:retomar", titulo: "Retomar" }, { id: "humano", titulo: "Falar com a equipe" }]
+      : VOLTAR;
+    return enviar(() => wa.botoes(waId, msg, botoes), `fora da fase: ${id}`);
+  }
+
+  if (id === "m:comecar") {
+    if (["questionario", "questionario_pausado"].includes(c.conv?.estado)) {
+      return enviar(() => wa.botoes(waId, "Você já começou a sua avaliação. Quer continuar de onde parou? O que você já respondeu está salvo.", [{ id: "q:continuar", titulo: "Continuar" }, { id: "humano", titulo: "Falar com a equipe" }]), "avaliação em andamento");
+    }
+    return c.iniciarQuestionario("triagem_inicial", "Vamos começar a sua avaliação. São perguntas de saúde que o médico precisa para indicar o melhor caminho para você.");
+  }
+  if (id === "m:como") {
+    const t = "*Como funciona a Homie*\n\n1. Você responde a avaliação de saúde aqui pelo WhatsApp. É gratuita.\n2. Um médico da equipe analisa em até 48 horas.\n3. Se a equipe puder ajudar, você recebe o plano de cuidado, com médico, nutrição, psicologia e atividade física, e o acompanhamento acontece por aqui.\n4. Se a equipe não puder ajudar, nada é cobrado.";
+    return enviar(() => wa.botoes(waId, t, faseDoPaciente(pac.etapa) === "prospect" ? [{ id: "m:comecar", titulo: "Começar avaliação" }, { id: "humano", titulo: "Falar com a equipe" }] : VOLTAR), "como funciona");
+  }
+  if (id === "m:retomar") {
+    await tarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: new Date(Date.now() + 24 * 3600_000).toISOString(), descricao: "Paciente pausado ou encerrado pediu para retomar o acompanhamento." });
+    return enviar(() => wa.botoes(waId, "Que bom ter você de volta. Avisei a equipe, que fala com você por aqui para combinar a retomada.", VOLTAR), "retomar");
+  }
 
   if (id === "m:plano") {
     const { data: planos } = await s.from("planos_cuidado").select("dominio, acoes").eq("paciente_id", pac.id).eq("status", "ativo");

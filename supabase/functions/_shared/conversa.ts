@@ -25,7 +25,7 @@ import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes }
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
-import { MENU, tratarMenu, NAO_TRATADO } from "./menu.ts";
+import { MENU, tratarMenu, NAO_TRATADO, menuDaFase, podeAbrir } from "./menu.ts";
 import { MARCA, CANAL_DIRETO } from "./marca.ts";
 
 const DT = MARCA.diretorTecnico;
@@ -369,7 +369,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   if (idInterativo === "menu" || /^(menu|in[ií]cio|ajuda|op[cç][oõ]es)$/i.test(textoLivre.trim())) {
     if (!emFluxoFechado || /^menu$/i.test(textoLivre.trim()) || idInterativo === "menu") {
       if (conv.estado === "questionario") await setEstado("acompanhamento", {}); // pausa o questionário; retoma pelo menu
-      return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+      return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", menuDaFase(pac.etapa)), "menu");
     }
   }
   if (idInterativo === "dose:ok") {
@@ -760,7 +760,10 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   }
 
   async function textoLivreForaDeQuestionario() {
-    if (/^(check-?in|checkin)$/i.test(textoLivre) || idInterativo === "checkin") return iniciarQuestionario("seguimento_semanal");
+    if (/^(check-?in|checkin)$/i.test(textoLivre) || idInterativo === "checkin") {
+      if (!podeAbrir("m:checkin", pac.etapa)) { const r = await tratarMenu({ s, pac, conv, waId, id: "m:checkin", enviar, iniciarQuestionario }); if (r !== NAO_TRATADO) return; }
+      return iniciarQuestionario("seguimento_semanal");
+    }
   if (idInterativo === "reav") return iniciarQuestionario("reavaliacao_trimestral");
   if (idInterativo === "rastreio") return iniciarQuestionario("rastreio_bem_estar");
 
@@ -807,7 +810,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const msg = linhas.join("\n\n");
       return enviar(() => wa.botoes(waId, msg, [{ id: "humano", titulo: "Falar com a equipe" }]), `status: ${msg}`);
     }
-    if (!textoLivre) return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", MENU.itens), "menu");
+    if (!textoLivre) return enviar(() => wa.lista(waId, MENU.texto, "Abrir menu", menuDaFase(pac.etapa)), "menu");
     // FAQ aprovada pela direção técnica (determinística, antes da IA)
     const faqs = paraCanal(await faqsAprovadas(s), pac.canal ?? CANAL_DIRETO);
     const hit = buscarFAQ(textoLivre, faqs);
@@ -862,7 +865,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const aviso = avisoEmRevisao(r.prazo);
       return enviar(() => wa.texto(waId, aviso), aviso);
     }
-    if (c.intencao === "check_in") return iniciarQuestionario("seguimento_semanal");
+    if (c.intencao === "check_in" && podeAbrir("m:checkin", pac.etapa)) return iniciarQuestionario("seguimento_semanal");
     if (c.intencao === "agendar") {
       await criarTarefa({ tipo: "teleconsulta", prioridade: "normal", sla_ate: horasDepois(24), descricao: `Pedido de consulta: ${c.resumo_para_equipe}` });
       return enviar(() => wa.texto(waId, "Pedido de consulta registrado. A equipe envia opções de horário por aqui."), "agendar");
