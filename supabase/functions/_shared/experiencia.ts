@@ -78,3 +78,11 @@ export async function duplicadoRecente(s: any, conversaId: string, conteudo: str
   const { data } = await s.from("mensagens").select("id").eq("conversa_id", conversaId).eq("direcao", "saida").eq("conteudo", conteudo).gte("created_at", new Date(Date.now() - segundos * 1000).toISOString()).limit(1);
   return !!data?.length;
 }
+
+/**
+ * Rótulo das mensagens geradas por IA no WhatsApp (Res. CFM 2.454/2026: transparência sobre o uso de IA),
+ * coerente com a landing. "revisado" quando um profissional validou antes do envio (fila de validação).
+ */
+export function rotuloIA(texto: string, revisado = false): string {
+  return `*Assistente de IA${revisado ? " · revisado pela equipe" : ""}*\n${texto}`;
+}

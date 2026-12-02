@@ -24,7 +24,7 @@
   *  indicadores { canal?, coorte? }                  → painel de operação e desfecho clínico (clinica.indicadores)
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
-import { duplicadoRecente } from "../_shared/experiencia.ts";
+import { duplicadoRecente, rotuloIA } from "../_shared/experiencia.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
 
@@ -235,7 +235,7 @@ Deno.serve(async (req) => {
       const status = decisao === "editar" && texto !== it.proposta ? "editada" : "aprovada";
       const { data: mudou } = await s.from("ia_saidas").update({ status, final: texto, validado_por: prof.id, validado_em: agora }).eq("id", it.id).eq("status", "pendente").select("id");
       if (!mudou?.length) return json({ erro: "este item já foi validado por outra pessoa" }, 409);
-      const r = await enviarWA(p!.wa_id, { type: "text", text: { body: texto } });
+      const r = await enviarWA(p!.wa_id, { type: "text", text: { body: rotuloIA(texto, true) } });
       await s.from("ia_saidas").update({ enviado_em: r.erro ? null : agora, envio_erro: r.erro ?? null, wa_message_id: r.id ?? null }).eq("id", it.id);
       await s.from("mensagens").insert({ conversa_id: conv!.id, direcao: "saida", autor: "ia", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, tipo: "text",
         payload: { type: "text", text: { body: texto }, ia_saida_id: it.id, validado_por: prof.id, status_validacao: status } });

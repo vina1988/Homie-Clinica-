@@ -19,7 +19,8 @@ import { avaliarRastreio } from "./rastreio.ts";
 import { avaliarRetorno, triarTexto, EVENTOS, SINTOMAS_GI } from "./engine.ts";
 import { gerarParecer } from "./parecer.ts";
 import { faqsAprovadas, buscarFAQ, faqParaIA, paraCanal } from "./faq.ts";
-import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano } from "./experiencia.ts";
+import { sinalFrustracao, prazoEquipe, seriaRepeticao, ajudaContextual, precisaAvisoHumano, rotuloIA } from "./experiencia.ts";
+import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido } from "./questionarios.ts";
@@ -38,6 +39,15 @@ const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaú
 type Ctx = { qid?: string; idx?: number; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
 
 // deno-lint-ignore no-explicit-any
+/** Formas equivalentes de um celular brasileiro no WhatsApp (com e sem o nono dígito). */
+export function variantesBR(waId: string): string[] {
+  const d = String(waId ?? "").replace(/\D/g, "");
+  if (!d.startsWith("55")) return [d];
+  if (d.length === 13 && d[4] === "9") return [d, d.slice(0, 4) + d.slice(5)];
+  if (d.length === 12 && /[6-9]/.test(d[4])) return [d, d.slice(0, 4) + "9" + d.slice(4)];
+  return [d];
+}
+
 const ESTADOS_TEMPORARIOS = ["coleta_email", "coleta_dados", "aguardando_arquivo"];
 
 /** CPF (com ou sem pontuação) vira ***.***.***-NN antes de ir para o histórico. */
@@ -76,6 +86,19 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
 
   // Paciente e conversa
   let { data: pac } = await s.from("pacientes").select("*").eq("wa_id", waId).maybeSingle();
+  if (!pac) {
+    // Brasil: o WhatsApp pode identificar o celular com ou sem o nono dígito. Quem se cadastrou pela landing
+    // com o número digitado é encontrado pela outra forma, e o cadastro passa a usar o identificador real.
+    const alt = variantesBR(waId).filter((v) => v !== waId);
+    if (alt.length) {
+      const { data: outro } = await s.from("pacientes").select("*").in("wa_id", alt).limit(1).maybeSingle();
+      if (outro) {
+        await s.from("pacientes").update({ wa_id: waId }).eq("id", outro.id);
+        await s.from("auditoria").insert({ acao: "WA_ID_NORMALIZADO", tabela: "pacientes", registro_id: outro.id, dados: { motivo: "nono dígito" } });
+        pac = { ...outro, wa_id: waId };
+      }
+    }
+  }
   if (!pac) ({ data: pac } = await s.from("pacientes").insert({ wa_id: waId, nome: contato?.profile?.name ?? null }).select().single());
   let { data: conv } = await s.from("conversas").select("*").eq("paciente_id", pac.id).maybeSingle();
   if (!conv) ({ data: conv } = await s.from("conversas").insert({ paciente_id: pac.id }).select().single());
@@ -192,6 +215,26 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     return enviar(() => wa.texto(waId, "Pronto, dados completos ✓ O médico vai emitir a sua receita digital e eu te envio aqui assim que estiver assinada."), "dados completos");
   }
 
+  // Origem: código HM da landing ou referência de botão (#BOTAO.canal.campanha) liga a conversa ao canal certo
+  if (textoLivre && conv.estado !== "questionario") {
+    const v = await vincularConversa(waId, textoLivre, pac.id).catch((e) => { console.error("vincularConversa", e); return null; });
+    if (v?.tipo === "avaliacao") {
+      if (v.paciente_id && v.paciente_id !== pac.id) {
+        // O número informado no site não é o que abriu a conversa: a equipe unifica antes de seguir
+        await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "alta", sla_ate: horasDepois(2), descricao: `A avaliação ${v.codigo} foi enviada pela landing com outro número de WhatsApp. Unificar o cadastro com este número antes de seguir.` });
+        await setEstado(conv.estado, ctx, { modo: "humano" });
+        const t = `Recebemos sua avaliação (código ${v.codigo}). O número informado no site é diferente deste, então a equipe vai unificar seu cadastro e responde por aqui ${prazoEquipe()}.`;
+        return enviar(() => wa.texto(waId, t), "avaliação landing: número diferente");
+      }
+      const primeiro = String(pac.nome ?? "").split(" ")[0] || null;
+      const msg = mensagemAvaliacaoRecebida(primeiro, v.codigo, DT);
+      await enviar(() => wa.botoes(waId, msg, [{ id: "ia:recusar", titulo: "Prefiro sem IA" }]), `avaliação recebida (${v.codigo})`);
+      // Só o complemento do que faltou na landing (as respostas do site já estão no motor)
+      if (conv.estado === "boas_vindas_site" && ctx.respostas) return iniciarQuestionario("triagem_inicial", "Para completar, faltam algumas perguntas de segurança que o médico precisa.", ctx.respostas, ctx.resposta_id);
+      return;
+    }
+  }
+
   // 0) Arquivo recebido (exame, foto): guarda no prontuário antes de qualquer outra coisa
   let arquivo: { id: string; paciente_id: string; caminho: string; mime: string; tipo: string; metadados: Record<string, unknown> } | null = null;
   let midiaFalhou = false;
@@ -276,6 +319,14 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   if (idInterativo === "q:repetir" && conv.estado === "questionario" && ctx.qid) {
     const item = QUESTIONARIOS[ctx.qid].itens[ctx.idx!];
     return enviar(() => wa.perguntar(waId, item, ""), item.texto);
+  }
+  // Recusa da IA a qualquer momento (Res. CFM 2.454/2026): perguntas de segurança seguem fixas, dúvidas vão para a equipe
+  if (idInterativo === "ia:recusar") {
+    await s.from("consentimentos").insert({ paciente_id: pac.id, tipo: "uso_ia", versao_termo: TERMO_VERSAO, aceito: false, canal: "whatsapp", evidencia: { wa_message_id: m.id, origem: "recusa no WhatsApp" } });
+    await s.from("conversas").update({ sem_ia: true }).eq("id", conv.id);
+    conv.sem_ia = true;
+    const t = `Combinado: seguimos sem inteligência artificial. As perguntas de segurança continuam automáticas (são fixas, sem IA) e toda dúvida que você escrever vai direto para a equipe.${conv.estado === "questionario" ? " Pode responder a última pergunta normalmente." : ""}`;
+    return enviar(() => wa.texto(waId, t), "sem IA");
   }
   if (idInterativo === "consent:repetir") {
     const msg = MSG_CONSENT();
@@ -751,7 +802,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         if (r.precisa_profissional) await criarTarefa({ tipo: TAREFA_PILAR[pilar] ?? "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(48), descricao: `${ag.nome}: paciente precisa de plano individual (${r.motivo ?? "pedido do paciente"}). Avaliar encaminhamento a profissional parceiro. Mensagem: "${textoLivre.slice(0, 200)}"` });
         if (!r.fora_escopo && r.resposta) {
           const p = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: ag.id, versao_agente: ag.versao, categoria: ag.categoria_saida, entrada: textoLivre, proposta: r.resposta, modelo: MODELO });
-          if (p.modo === "direto") return enviar(() => wa.botoes(waId, r.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), r.resposta, "ia");
+          if (p.modo === "direto") return enviar(() => wa.botoes(waId, rotuloIA(r.resposta), [{ id: "humano", titulo: "Falar com a equipe" }]), r.resposta, "ia");
           const aviso = avisoEmRevisao(p.prazo);
           return enviar(() => wa.texto(waId, aviso), aviso);
         }
@@ -769,7 +820,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     if (c.intencao === "duvida_servico" && c.resposta) {
       const r = await proporSaida(s, { paciente_id: pac.id, conversa_id: conv.id, agente: "atendimento", categoria: "resposta_servico", entrada: textoLivre, proposta: c.resposta, modelo: MODELO });
-      if (r.modo === "direto") return enviar(() => wa.botoes(waId, c.resposta, [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
+      if (r.modo === "direto") return enviar(() => wa.botoes(waId, rotuloIA(c.resposta), [{ id: "humano", titulo: "Falar com a equipe" }]), c.resposta, "ia");
       const aviso = avisoEmRevisao(r.prazo);
       return enviar(() => wa.texto(waId, aviso), aviso);
     }
