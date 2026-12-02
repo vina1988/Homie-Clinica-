@@ -1,5 +1,5 @@
 /*
- * homie-intake.js — envia a avaliação e os contatos da calculadora para a plataforma (função intake-landing).
+ * homie-intake.js — envia a avaliação e os contatos da calculadora e das ferramentas para a plataforma (função intake-landing).
  * Usa o Cloudflare Turnstile para barrar robôs. Se o envio falhar, oferece o WhatsApp como alternativa.
  */
 (function () {
@@ -67,6 +67,14 @@
         if (window.HomieOrigem) window.HomieOrigem.track('calculadora_lead_enviado', {});
         return j;
       });  // a tela só confirma depois da resposta; em caso de erro, a página oferece tentar de novo ou o WhatsApp
+    },
+    // Ferramentas educativas (página ferramentas.html): ferramenta = imc | gasto | proteina | passos | hba1c | caneta
+    enviarLeadFerramenta: function (lead) {
+      var body = { tipo: 'lead_ferramenta', lead: lead, origem: origem() };
+      return post(body).then(function (j) {
+        if (window.HomieOrigem) window.HomieOrigem.track('ferramenta_lead_enviado', { ferramenta: lead.ferramenta });
+        return j;
+      });
     }
   };
 })();

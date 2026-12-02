@@ -3,11 +3,12 @@
 Uso: python3 ferramentas/gerar-site.py   (rodar na raiz do kit)"""
 import re, html, json
 SRC='fontes-canvas/'; OUT='site/'
-LINKS={'Main.dc.html':'index.html','Calculadora.dc.html':'calculadora.html','Avaliacao.dc.html':'avaliacao-1.html','Avaliacao2.dc.html':'avaliacao-2.html','Avaliacao3.dc.html':'avaliacao-3.html','Avaliacao4.dc.html':'avaliacao-4.html','Confirmacao.dc.html':'confirmacao.html','Pagamento.dc.html':'pagamento.html'}
+LINKS={'Main.dc.html':'index.html','Calculadora.dc.html':'calculadora.html','Ferramentas.dc.html':'ferramentas.html','Avaliacao.dc.html':'avaliacao-1.html','Avaliacao2.dc.html':'avaliacao-2.html','Avaliacao3.dc.html':'avaliacao-3.html','Avaliacao4.dc.html':'avaliacao-4.html','Confirmacao.dc.html':'confirmacao.html','Pagamento.dc.html':'pagamento.html'}
 BLOBS={'/_blob/2baffd1eca45937463cdd137c33cb67c':'assets/logo-navy.png','/_blob/1a53617153d9a1cf384ab8f5198b36f3':'assets/logo-gold.png'}
 PAGES=[
  ('Main.dc.html','inicio','Homie Health — clínica digital para emagrecimento e saúde metabólica','Clínica de saúde independente com equipe multiprofissional e jornada digital para emagrecer com método. Questionário gratuito: você só paga se a equipe confirmar que pode ajudar.',False),
  ('Calculadora.dc.html','calculadora','Calculadora de manutenção do peso — Homie Health','Veja, com base em estudos clínicos, quanto peso costuma voltar em 12 meses quando o tratamento para obesidade é interrompido e como planejar a manutenção.',False),
+ ('Ferramentas.dc.html','ferramentas','Ferramentas gratuitas de saúde — Homie Health','Calculadoras educativas de IMC e cintura, gasto calórico, proteína, passos, hemoglobina glicada e checagem de compra segura de canetas. O cálculo é feito no seu aparelho.',False),
  ('Avaliacao.dc.html','avaliacao-1','Avaliação gratuita — Homie Health','Questionário de saúde gratuito.',True),
  ('Avaliacao2.dc.html','avaliacao-2','Avaliação · saúde — Homie Health','',True),
  ('Avaliacao3.dc.html','avaliacao-3','Avaliação · exames — Homie Health','',True),
@@ -50,7 +51,7 @@ for src,pid,title,desc,noindex in PAGES:
     if pid=='inicio':
         ld='<script type="application/ld+json">'+json.dumps(CLINIC,ensure_ascii=False)+'</script>\n<script type="application/ld+json">'+json.dumps(faq_ld(markup),ensure_ascii=False)+'</script>'
     scripts=['js/config.js','js/dc-lite.js','js/homie-origem.js']
-    if pid in ('calculadora','avaliacao-4'): scripts.append('js/homie-intake.js')
+    if pid in ('calculadora','ferramentas','avaliacao-4'): scripts.append('js/homie-intake.js')
     if pid.startswith('avaliacao') or pid=='confirmacao': scripts.append('js/homie-funnel.js')
     scripts.append(f'js/paginas/{pid}.js')
     doc=f'''<!doctype html>

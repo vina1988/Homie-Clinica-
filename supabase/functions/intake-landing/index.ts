@@ -9,6 +9,7 @@
  *  { tipo: "avaliacao", paciente{nome,email,whatsapp,nascimento}, respostas{...}, consentimentos{lgpd_saude,telemedicina,whatsapp,termos},
  *    origem{primeiro,ultimo,ref_link,objetivo,cta}, turnstile_token, versao_consentimento, pagina }
  *  { tipo: "lead_calculadora", lead{nome,email,whatsapp,situacao,consentimentos{resumo,conteudo},entradas}, origem{...}, turnstile_token, ... }
+ *  { tipo: "lead_ferramenta", lead{ferramenta,nome,email,whatsapp,consentimentos{resumo,conteudo},entradas,resultado}, origem{...}, turnstile_token, ... }
  * Respostas: 200 { ok: true, codigo? } · 4xx { ok: false, erro }
  *
  * Segredos (Edge Functions › Secrets): TURNSTILE_SECRET, ALLOWED_ORIGINS, INTAKE_HASH_SALT,
@@ -66,6 +67,22 @@ async function resolverCanal(recebido: string | null) {
   const { data } = await clinica().from("canais").select("codigo, ativo").eq("codigo", recebido).maybeSingle();
   if (data) return { canal: data.codigo, canal_recebido: null };
   return { canal: "direto", canal_recebido: recebido };
+}
+
+const FERRAMENTAS = ["imc", "gasto", "proteina", "passos", "hba1c", "caneta"];
+
+// Só números e textos curtos, no máximo 12 campos: as ferramentas mandam medidas, não texto livre.
+function limparEntradas(e: unknown): Record<string, number | string | boolean> {
+  const out: Record<string, number | string | boolean> = {};
+  if (!e || typeof e !== "object") return out;
+  for (const [k, v] of Object.entries(e as Record<string, unknown>).slice(0, 12)) {
+    const chave = String(k).replace(/[^a-z0-9_]/gi, "").slice(0, 20);
+    if (!chave) continue;
+    if (typeof v === "number" && isFinite(v)) out[chave] = Math.round(v * 100) / 100;
+    else if (typeof v === "boolean") out[chave] = v;
+    else if (typeof v === "string") out[chave] = v.slice(0, 40);
+  }
+  return out;
 }
 
 async function registrarOrigem(tipo: string, o: any, ipHash: string, extra: Record<string, unknown> = {}) {
@@ -159,6 +176,27 @@ Deno.serve(async (req) => {
       });
       if (error) throw error;
       // Envio do resumo por e-mail (Resend) fica para a próxima versão; registrar aqui quando existir.
+      return resp({ ok: true }, 200, origin);
+    }
+
+    // ---------------- Contato das ferramentas educativas (não é paciente) ----------------
+    if (b.tipo === "lead_ferramenta") {
+      const l = b.lead ?? {};
+      const ferramenta = String(l.ferramenta ?? "");
+      if (!FERRAMENTAS.includes(ferramenta)) return resp({ ok: false, erro: "ferramenta desconhecida" }, 422, origin);
+      const tel = String(l.whatsapp ?? "").replace(/\D/g, "");
+      const email = String(l.email ?? "").trim().slice(0, 160);
+      if (!l.consentimentos?.resumo) return resp({ ok: false, erro: "consentimento ausente" }, 422, origin);
+      if (!email && tel.length < 10) return resp({ ok: false, erro: "contato ausente" }, 422, origin);
+      const origemRow = await registrarOrigem("lead_ferramenta", b.origem, ipHash);
+      const { error } = await clinica().from("leads_calculadora").insert({
+        origem_id: origemRow.id, ferramenta,
+        nome: txt(l.nome, 80), email: email || null, whatsapp: tel || null, situacao: null,
+        consent_resumo: true, consent_conteudo: !!l.consentimentos?.conteudo,
+        versao_consentimento: txt(b.versao_consentimento, 40),
+        entradas: { valores: limparEntradas(l.entradas), resultado: txt(l.resultado, 300) },
+      });
+      if (error) throw error;
       return resp({ ok: true }, 200, origin);
     }
 
