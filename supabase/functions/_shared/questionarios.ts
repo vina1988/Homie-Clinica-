@@ -110,8 +110,8 @@ export const TRIAGEM_INICIAL: Questionario = {
     ], bloco: "ABESO R11" },
     { id: "glp_produto", campo: "glp1.produto", texto: "Qual?", tipo: "escolha", opcoes: [
       { id: "wegovy", titulo: "Wegovy (caneta)", valor: "wegovy" }, { id: "ozempic", titulo: "Ozempic", valor: "ozempic" }, { id: "mounjaro", titulo: "Mounjaro", valor: "mounjaro" },
-      { id: "saxenda", titulo: "Saxenda", valor: "saxenda" }, { id: "lira", titulo: "Victoza ou outra liraglutida", valor: "liraglutida" }, { id: "oral", titulo: "Wegovy comprimido ou Rybelsus", valor: "semaglutida_oral" },
-      { id: "similar", titulo: "Ozivy, Semavy ou outra semaglutida", valor: "semaglutida_similar" }, { id: "manip", titulo: "Manipulado ou sem marca", valor: "manipulado" },
+      { id: "saxenda", titulo: "Saxenda", valor: "saxenda" }, { id: "lira", titulo: "Victoza ou liraglutida", valor: "liraglutida" }, { id: "oral", titulo: "Wegovy oral ou Rybelsus", valor: "semaglutida_oral" },
+      { id: "similar", titulo: "Ozivy, Semavy ou similar", valor: "semaglutida_similar" }, { id: "manip", titulo: "Manipulado ou sem marca", valor: "manipulado" },
       { id: "outra", titulo: "Outra", valor: "outra" }, { id: "nsei", titulo: "Não sei", valor: "nao_sei" },
     ], condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "ABESO R32; catálogo Anvisa" },
     { id: "glp_dose", campo: "glp1.dose_mg", texto: "Qual a dose, em mg? (ex.: 0,25 · 1 · 2,4 · 5). Se não souber, responda \"não sei\".", tipo: "numero", min: 0, max: 50, unidade: "mg", condicao: [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }], bloco: "Bula do produto", opcional: true },
@@ -170,11 +170,11 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "resist", campo: "estilo.resistido_vezes_semana", texto: "Quantas vezes por semana você faz musculação ou exercício de força?", tipo: "numero", min: 0, max: 14, bloco: "ABESO R3" },
     // Estágios de mudança (Prochaska e DiClemente, modelo transteórico): adapta o plano ao momento do paciente
     { id: "est_alim", campo: "prochaska.alimentacao", intro: "Agora 2 perguntas sobre o seu momento. Não existe resposta certa.", texto: "Sobre mudar a sua alimentação, qual frase combina mais com você hoje?", tipo: "escolha", opcoes: [
-      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Talvez em até 6 meses", valor: "contemplacao" },
       { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
     ], bloco: "Modelo transteórico (Prochaska)" },
     { id: "est_ativ", campo: "prochaska.atividade", texto: "E sobre se movimentar mais (caminhada, treino, esporte)?", tipo: "escolha", opcoes: [
-      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Talvez em até 6 meses", valor: "contemplacao" },
       { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
     ], bloco: "Modelo transteórico (Prochaska)" },
     { id: "proteina", campo: "estilo.proteina_refeicoes", texto: "Ontem, em quantas refeições você comeu proteína (ovo, carne, frango, peixe, laticínio, feijão)?", tipo: "escolha", opcoes: [
@@ -212,11 +212,11 @@ export const REAVALIACAO_TRIMESTRAL: Questionario = {
   id: "reavaliacao_trimestral", versao: 1, dominio: "mental", titulo: "Reavaliação trimestral",
   itens: [
     { id: "est_alim", campo: "prochaska.alimentacao", texto: "Hoje, sobre a sua alimentação, qual frase combina mais com você?", tipo: "escolha", opcoes: [
-      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Talvez em até 6 meses", valor: "contemplacao" },
       { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
     ], bloco: "Modelo transteórico (Prochaska)" },
     { id: "est_ativ", campo: "prochaska.atividade", texto: "E sobre se movimentar?", tipo: "escolha", opcoes: [
-      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Penso em mudar em 6 meses", valor: "contemplacao" },
+      { id: "pc", titulo: "Não penso nisso agora", valor: "pre_contemplacao" }, { id: "c", titulo: "Talvez em até 6 meses", valor: "contemplacao" },
       { id: "p", titulo: "Começo no próximo mês", valor: "preparacao" }, { id: "a", titulo: "Já mudei há < 6 meses", valor: "acao" }, { id: "m", titulo: "Já mudei há > 6 meses", valor: "manutencao" },
     ], bloco: "Modelo transteórico (Prochaska)" },
     { id: "phq9_1", campo: "phq9.0", texto: `Nas últimas 2 semanas, com que frequência você teve: ${phqTxt[0].toLowerCase()}?`, tipo: "escolha", opcoes: PHQ, bloco: "PHQ-2" },
