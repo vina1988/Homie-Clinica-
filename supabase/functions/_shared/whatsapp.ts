@@ -70,6 +70,7 @@ export function perguntar(to: string, item: Item, progresso: string) {
   const rod = progresso ? `\n\n_${progresso}_` : "";
   const corpo = `${item.intro ? item.intro + "\n\n" : ""}${item.texto}${rod}`;
   const ops = item.opcoes ?? [];
+  if (item.imagem && (item.tipo === "numero" || item.tipo === "texto")) return enviar({ to, type: "image", image: { link: item.imagem, caption: corta(corpo, 1024) } });
   if ((item.tipo === "sim_nao" || item.tipo === "escolha") && ops.length <= 3 && ops.every((o) => o.titulo.length <= 20)) {
     return botoes(to, corpo, ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo })));
   }

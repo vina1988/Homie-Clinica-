@@ -72,10 +72,10 @@ test("v4 leva às mesmas rotas, flags e cenários do motor que a v3 (20 personas
   }
 });
 
-test("caso típico (mulher de 30 anos, sem doenças, sem remédio, sem caneta): no máximo 27 perguntas (v6: nome e nascimento no lugar da idade, maior peso e 3 de fechamento)", () => {
+test("caso típico (mulher de 30 anos, sem doenças, sem remédio, sem caneta): no máximo 28 perguntas (v6: identificação, maior peso, cintura e 3 de fechamento)", () => {
   const { n } = percorrer(TRIAGEM_INICIAL, {}, { nome: "Ana Teste", nascimento: "1996-06-15", sexo: "F", peso: 85, altura: 162, glp_uso: "nao" });
   const { n: n3 } = percorrer(TRIAGEM_INICIAL_V3, {}, { idade: 30, sexo: "F", peso: 85, altura: 162, glp_uso: "nao" });
-  assert.ok(n <= 27, `v6 fez ${n} perguntas`);
+  assert.ok(n <= 28, `v6 fez ${n} perguntas`);
   assert.ok(n < n3 - 15, `v4 (${n}) deveria ser bem menor que a v3 (${n3})`);
 });
 

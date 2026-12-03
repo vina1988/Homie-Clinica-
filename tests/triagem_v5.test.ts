@@ -91,3 +91,12 @@ test("textos revisados: gestação com descrição, lista de situações (inclui
   const m = historicoDaTriagem({ sexo: "M", auditc: [1, 1, 1] } as any).find((x) => /AUDIT-C/.test(x.descricao))!;
   assert.match(f.descricao, /uso de risco/); assert.doesNotMatch(m.descricao, /uso de risco/);
 });
+
+test("cintura entra na triagem com imagem de orientação, aceita não sei e aparece na tarefa com cintura/altura", () => {
+  const it = item("cintura");
+  assert.ok(ids.indexOf("cintura") === ids.indexOf("peso_max_m") + 1);
+  assert.match(it.imagem!, /\/img\/medir-cintura\.png$/);
+  assert.ok(it.aceitaNaoSei && !it.opcional);
+  const r = { rota: "revisao_assincrona", imc: 31, flags: [], desvios: [], salvaguardas_bloqueantes: [] };
+  assert.ok(descricaoAvaliacao(r, { cintura_cm: 98, altura_cm: 165 }).includes("Cintura 98 cm (cintura/altura 0,59, acima de 0,5)."));
+});

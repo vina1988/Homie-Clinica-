@@ -2541,6 +2541,7 @@ function bolha(m) {
   const p = m.payload || { type: "text", text: { body: m.conteudo } };
   d.className = "msg";
   if (p.type === "text") d.innerHTML = fmt(p.text?.body);
+  else if (p.type === "image") d.innerHTML = `<img src="${esc((p.image?.link || "").replace(/^https?:\/\/[^/]+/, ""))}" alt="" style="max-width:100%;border-radius:8px;display:block;margin-bottom:6px">${fmt(p.image?.caption || "")}`;
   else if (p.type === "template") d.innerHTML = `<i>[template ${esc(p.template?.name)}]</i>`;
   else if (p.type === "interactive" && p.interactive.type === "button") {
     d.innerHTML = fmt(p.interactive.body.text) + `<div class="bts">${p.interactive.action.buttons.map((b) => `<button data-id="${esc(b.reply.id)}" data-t="${esc(b.reply.title)}">${esc(b.reply.title)}</button>`).join("")}</div>`;

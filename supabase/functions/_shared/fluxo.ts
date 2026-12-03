@@ -73,6 +73,7 @@ export function descricaoAvaliacao(r: any, respostas: Record<string, unknown> = 
     (alertas.length ? ` Alertas: ${alertas.join("; ")}.` : "") +
     (desvios.length ? ` Flexibilizações: ${desvios.join("; ")}.` : "") +
     (antes.length ? ` Antes da receita: ${antes.join("; ")}.` : "") +
+    (Number(respostas.cintura_cm) > 0 && Number(respostas.altura_cm) > 0 ? ` Cintura ${respostas.cintura_cm} cm (cintura/altura ${(Number(respostas.cintura_cm) / Number(respostas.altura_cm)).toFixed(2).replace(".", ",")}${Number(respostas.cintura_cm) / Number(respostas.altura_cm) >= 0.5 ? ", acima de 0,5" : ""}).` : "") +
     (SAUDE_TXT[respostas.saude_autoavaliacao as string] ? ` Saúde autoavaliada: ${SAUDE_TXT[respostas.saude_autoavaliacao as string]}.` : "") +
     (respostas._fora_cobertura ? " Fora da área de entrega: receita para farmácia local e aviso quando a entrega chegar." : "") +
     (relatoLivre(respostas.info_adicional) ? `\nRelato do paciente: "${relatoLivre(respostas.info_adicional)!.slice(0, 500)}"` : "");

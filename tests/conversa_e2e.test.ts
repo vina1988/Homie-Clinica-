@@ -15,7 +15,7 @@ async function manda(de: string, x: Record<string, unknown>) { wa.caixaSaida.len
 const txt = (de: string, b: string) => manda(de, { type: "text", text: { body: b } });
 const toque = (de: string, id: string, lista = false) => manda(de, { type: "interactive", interactive: lista ? { type: "list_reply", list_reply: { id, title: id } } : { type: "button_reply", button_reply: { id, title: id } } });
 const conv = (de: string) => tabelas.conversas.find((c) => c.paciente_id === tabelas.pacientes.find((p) => p.wa_id === de)?.id)!;
-const corpo = (o: any) => o.text?.body ?? o.interactive?.body?.text ?? "";
+const corpo = (o: any) => o.text?.body ?? o.interactive?.body?.text ?? o.image?.caption ?? "";
 function validar(out: any[], onde: string) {
   assert.ok(out.length > 0, `${onde}: sem resposta`);
   for (const o of out) {
@@ -39,11 +39,11 @@ async function responder(de: string, por: Record<string, unknown>, ate?: string)
   return guarda;
 }
 
-test("paciente típica: consentimento, 26 perguntas, avaliação registrada e tarefa na fila", async () => {
+test("paciente típica: consentimento, 28 perguntas, avaliação registrada e tarefa na fila", async () => {
   const de = "5500099000001";
   validar(await txt(de, "Oi"), "oi"); validar(await toque(de, "canal:s"), "consentimento");
   const n = await responder(de, { idade: 30, sexo: "F", peso: 85, altura: 162, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
-  assert.ok(n <= 27, `${n} perguntas`);
+  assert.ok(n <= 28, `${n} perguntas`);
   const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
   assert.equal(pac.etapa, "aguardando_medico");
   assert.ok(tabelas.avaliacoes.some((a) => a.paciente_id === pac.id && a.rota === "revisao_assincrona"));
@@ -181,4 +181,14 @@ test("v6: CEP fora da cobertura avisa no início, marca a lista de aviso e a tri
   const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
   assert.equal(p.fora_cobertura, true); assert.ok(p.aviso_entrega_desde);
   (tabelas as any).cobertura_entrega = [];
+});
+
+test("cintura: a pergunta sai como imagem com legenda", async () => {
+  const de = "5500099000099";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  await responder(de, { idade: 33, sexo: "F", peso: 88, altura: 160 }, "cintura");
+  const c = conv(de).contexto as any; assert.equal(c.item_id, "cintura");
+  const out = await txt(de, "não sei");
+  assert.notEqual((conv(de).contexto as any).item_id, "cintura");
+  validar(out, "após cintura");
 });

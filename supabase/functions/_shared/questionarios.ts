@@ -22,6 +22,8 @@ export interface Item {
   aceitaNaoSei?: boolean;
   /** Texto com validação própria: nome completo ou data (dd/mm/aaaa). */
   formato?: "nome" | "data" | "cep";
+  /** Imagem de orientação enviada junto com a pergunta (a pergunta vira a legenda). */
+  imagem?: string;
   intro?: string;          // frase curta antes da pergunta (abre um bloco)
   /** Lista múltipla: rótulo da linha "0" (nenhuma), sempre mostrada primeiro. */
   nenhuma?: string;
@@ -32,6 +34,8 @@ export interface Item {
 }
 export interface Questionario { id: string; versao: number; dominio: "medico" | "nutricional" | "mental" | "fisico"; titulo: string; itens: Item[] }
 
+/** Ilustração de como medir a cintura (arte própria, servida com o console). */
+export const IMG_CINTURA = (Deno.env.get("URL_CONSOLE") ?? "https://clinica.healthops.com.br") + "/img/medir-cintura.png";
 const SN: Opcao[] = [{ id: "s", titulo: "Sim", valor: true }, { id: "n", titulo: "Não", valor: false }];
 const PHQ: Opcao[] = [
   { id: "0", titulo: "Nenhuma vez", valor: 0 }, { id: "1", titulo: "Vários dias", valor: 1 },
@@ -218,6 +222,7 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "altura", campo: "altura_cm", texto: "E a sua altura, em centímetros? (ex.: 168)", tipo: "numero", min: 120, max: 230, unidade: "cm", bloco: "B1" },
     { id: "peso_max_f", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida (fora de gestação)? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "F" }], bloco: "ABESO R8", aceitaNaoSei: true },
     { id: "peso_max_m", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "M" }], bloco: "ABESO R8", aceitaNaoSei: true },
+    { id: "cintura", campo: "cintura_cm", texto: "Agora a medida da sua *cintura*: ela mostra a gordura da barriga, que pesa no risco à saúde. Siga a imagem e responda em centímetros (ex.: 98). Se não tiver como medir agora, responda \"não sei\".", tipo: "numero", min: 50, max: 250, unidade: "cm", imagem: IMG_CINTURA, bloco: "ABESO R2; diretriz ABESO/SBEM 2025 (cintura e cintura/altura)", aceitaNaoSei: true },
 
     // 2. Gestação: uma pergunta no lugar de três
     { id: "gestacao", campo: "gestacao", intro: "Agora, perguntas de segurança.", texto: "Alguma destas situações vale para você hoje?", tipo: "escolha", opcoes: [
