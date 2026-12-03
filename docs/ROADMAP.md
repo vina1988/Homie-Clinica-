@@ -52,6 +52,16 @@ Cada versão tem um critério de saída: só avança quando ele é cumprido.
 - [ ] Reunião diária de 15 minutos com a fila e os indicadores
 - [ ] Revisão de 100% das conversas da IA no fim de cada dia
 
+### Entregue em 02 e 03/12/2026 (triagem v6)
+- [x] Identificação no início da triagem: nome completo, data de nascimento (idade calculada) e CEP
+- [x] Cobertura de entrega configurável no console; fora da área: aviso, receita para farmácia local e lista de aviso
+- [x] Maior peso da vida e cintura obrigatória (aceitam "não sei"); cintura enviada com ilustração (`prototipo/img/medir-cintura.png`)
+- [x] Remédios em texto livre ou foto, no histórico como "a confirmar"
+- [x] Fechamento: autoavaliação de saúde (PNS/IBGE), relato livre com alerta e motivação
+- [x] CPF, endereço completo e e-mail só na coleta da receita
+- [x] Alerta de consentimento exige só telessaúde (migração 0048); histórico da conversa no console até 1.000 mensagens
+- [x] AUDIT-C no histórico com corte por sexo; textos revisados (gestação, situações confirmadas por médico, remédios)
+
 ## Evoluções futuras mapeadas (01/12/2026)
 
 Origem: benchmarks Found, Form, 9am e biblioteca de widgets da Bolt Pharmacy. Ficam fora do lançamento de dezembro; a versão-alvo é indicativa e só se confirma no planejamento de janeiro. Detalhe nos documentos "Homie · Landing: ajustes de 01/12 e ideias das referências" e "Homie · Verificador de reembolso e ideias da 9am e da Found". Os itens do canal WhatsApp também estão em `clinica.canal_melhorias` (título "Evolução futura: …"), para a revisão semanal.
@@ -63,7 +73,9 @@ Origem: benchmarks Found, Form, 9am e biblioteca de widgets da Bolt Pharmacy. Fi
 | ✅ Página "Ferramentas" (no ar em 02/12/2026): IMC e cintura, gasto calórico, proteína, passos, glicada e caneta segura, com captação de lead (`lead_ferramenta`) | Landing | feito | — |
 | ✅ Verificador de compra segura de canetas (incluído na página Ferramentas) | Landing | feito | — |
 | Jornada em linha do tempo com a conversa no WhatsApp de cada fase | Landing | v1.3 | Canvas |
-| Objetivos como primeira pergunta da avaliação | Triagem v4 | v1.3 | Versionamento de questionário |
+| Objetivos como primeira pergunta da avaliação (a motivação já fecha a triagem v6) | Triagem | v1.3 | Versionamento de questionário |
+| Aviso automático a quem aguarda a entrega chegar à região | WhatsApp e console (Cobertura de entrega) | v1.3 | Modelo aprovado pela Meta; regiões da logística |
+| Passagem dos dados do quiz da Bolt por código temporário e API (aceite "enviar à clínica parceira") | Integração Bolt → WhatsApp | v1.3 | Desenvolvimento do lado da Bolt; acordo de compartilhamento |
 | Pré-avaliação a partir do verificador de elegibilidade | Landing → WhatsApp | v1.3 | Decisões 1 e 2 do canal único |
 | Documentos legais separados (termos, telessaúde com IA, privacidade, cancelamento, WhatsApp) | Landing | v1.3 | Revisão jurídica |
 | Conteúdo pós-prescrição (horário e segurança da aplicação, efeitos colaterais, linhas do tempo) | WhatsApp | v1.4 | Aprovação médica; detector de risco |
