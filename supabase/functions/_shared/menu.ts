@@ -168,8 +168,8 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
   }
   // ---------- agenda real (teleconsulta) ----------
   const DOM_AREA = ["medico", "nutricional", "mental", "fisico"];
-  const NOME_AREA: Record<string, string> = { medico: "médica", nutricional: "de nutrição", mental: "de psicologia", fisico: "de educação física" };
-  const DOM_PAPEL: Record<string, string> = { medico: "medico", diretor_tecnico: "medico", nutricionista: "nutricional", psicologo: "mental", educador_fisico: "fisico", enfermagem: "enfermagem" };
+  const NOME_AREA: Record<string, string> = { medico: "médica", nutricional: "de nutrição", mental: "de psicologia", fisico: "de educação física", farmaceutico: "farmacêutica" };
+  const DOM_PAPEL: Record<string, string> = { medico: "medico", diretor_tecnico: "medico", nutricionista: "nutricional", psicologo: "mental", educador_fisico: "fisico", farmaceutico: "farmaceutico", enfermagem: "enfermagem" };
   // deno-lint-ignore no-explicit-any
   const mostrarConsulta = async (a: any, intro = "Você já tem uma consulta marcada") => {
     const { data: pr } = await s.from("profissionais").select("nome, conselho, registro, uf").eq("id", a.profissional_id).single();

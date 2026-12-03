@@ -15,8 +15,8 @@ import { db, json, cors } from "../_shared/db.ts";
 import { modeloEmail, enviarEmail } from "../_shared/email.ts";
 import { autenticar, MODULOS, NIVEIS, type Modulo, type Nivel, type Sessao, pode } from "../_shared/acesso.ts";
 
-const PAPEIS = ["diretor_tecnico", "medico", "enfermagem", "nutricionista", "psicologo", "educador_fisico", "suporte", "gestor"];
-const CONSELHO: Record<string, string> = { diretor_tecnico: "CRM", medico: "CRM", enfermagem: "COREN", nutricionista: "CRN", psicologo: "CRP", educador_fisico: "CREF" };
+const PAPEIS = ["diretor_tecnico", "medico", "enfermagem", "nutricionista", "psicologo", "educador_fisico", "farmaceutico", "suporte", "gestor"];
+const CONSELHO: Record<string, string> = { diretor_tecnico: "CRM", medico: "CRM", enfermagem: "COREN", nutricionista: "CRN", psicologo: "CRP", educador_fisico: "CREF", farmaceutico: "CRF" };
 const NAO_CLINICOS = ["suporte", "gestor"];
 const MODULOS_CLINICOS: Modulo[] = ["ficha", "prescricao", "seguimento"];
 const UFS = "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" ");

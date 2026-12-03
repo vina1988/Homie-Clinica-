@@ -14,7 +14,7 @@ export const PROVEDOR = Deno.env.get("VIDEO_PROVEDOR") ?? "jitsi";
 export const SALA_URL_BASE = Deno.env.get("SALA_URL_BASE") ?? "https://clinica.healthops.com.br/sala.html";
 export const linkSala = (token: string) => `${SALA_URL_BASE}#${token}`;
 const ATIVOS = ["marcado", "confirmado", "em_andamento"];
-const PAPEIS_DOMINIO: Record<string, string[]> = { medico: ["medico", "diretor_tecnico"], nutricional: ["nutricionista"], mental: ["psicologo"], fisico: ["educador_fisico"], enfermagem: ["enfermagem"] };
+const PAPEIS_DOMINIO: Record<string, string[]> = { medico: ["medico", "diretor_tecnico"], nutricional: ["nutricionista"], mental: ["psicologo"], fisico: ["educador_fisico"], enfermagem: ["enfermagem"], farmaceutico: ["farmaceutico"] };
 
 export async function configAgenda(s: S) {
   const { data } = await s.from("agenda_config").select("*").eq("id", 1).single();

@@ -311,6 +311,7 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
         <tr style="cursor:default"><td>Nutrição</td><td>CRN</td><td>Área nutricional e plano alimentar</td><td>Telenutrição só com TCLE aceito (Res. CFN 760/2023)</td></tr>
         <tr style="cursor:default"><td>Psicologia</td><td>CRP</td><td>Resumo necessário à equipe</td><td>Registro completo em arquivo sigiloso, visível só para psicólogos (Res. CFP 5/2025)</td></tr>
         <tr style="cursor:default"><td>Educação física</td><td>CREF</td><td>Área física e plano de exercício</td><td>Registro ativo no sistema Confef/CREFs (Res. Confef 542/2024)</td></tr>
+        <tr style="cursor:default"><td>Farmácia</td><td>CRF</td><td>Área farmacêutica: conciliação de medicamentos, orientação de uso e armazenamento, acompanhamento de efeitos</td><td>Não prescreve o tratamento; prescrição farmacêutica só de isentos de prescrição (Res. CFF 585 e 586/2013; telefarmácia, Res. CFF 727/2022)</td></tr>
         <tr style="cursor:default"><td>Atendimento administrativo</td><td>—</td><td>Nada</td><td>Sem acesso a avaliação, exames, condutas e receitas</td></tr>
       </table>
       <p class="muted">Todos os profissionais de saúde leem o prontuário único. Cada um escreve só na própria área. Parceiros que encaminham pacientes não têm acesso à plataforma.</p></div>
@@ -544,7 +545,7 @@ async function iniciarSessao() {
   }
   carregar();
 }
-const PAPEL_NOME = { diretor_tecnico: "Diretor técnico", medico: "Médico", enfermagem: "Enfermagem", nutricionista: "Nutrição", psicologo: "Psicologia", educador_fisico: "Educação física", suporte: "Atendimento administrativo", gestor: "Gestão" };
+const PAPEL_NOME = { diretor_tecnico: "Diretor técnico", medico: "Médico", enfermagem: "Enfermagem", nutricionista: "Nutrição", psicologo: "Psicologia", educador_fisico: "Educação física", farmaceutico: "Farmácia", suporte: "Atendimento administrativo", gestor: "Gestão" };
 
 // ---------- dicionários ----------
 const FASES = { "1_triagem": "Triagem", "2_avaliacao_medica": "Avaliação médica", "3_consulta": "Consulta agendada", "4_inicio": "Início (sem. 0–3)", "5_titulacao": "Titulação (sem. 4–15)", "6_resposta": "Resposta (sem. 16+)", "7_manutencao": "Manutenção", "8_pausado": "Pausado", "9_sem_farmaco": "Sem fármaco", "10_encerrado": "Encerrado" };
@@ -1660,7 +1661,7 @@ async function renderProntidao() {
   const box = $("#prontidao"); if (!box) return;
   if (!posso("equipe", "administrar")) { box.innerHTML = ""; return; }
   if (!prontidaoCache || Date.now() - prontidaoEm > 60000) { try { prontidaoCache = await api({ acao: "prontidao" }, URL_K); prontidaoEm = Date.now(); } catch (e) { box.innerHTML = ""; return; } }
-  const d = prontidaoCache, PAP = { medico: "médico", diretor_tecnico: "diretor técnico", enfermagem: "enfermagem", nutricionista: "nutrição", psicologo: "psicologia", educador_fisico: "educação física", suporte: "suporte", gestor: "gestão" };
+  const d = prontidaoCache, PAP = { medico: "médico", diretor_tecnico: "diretor técnico", enfermagem: "enfermagem", nutricionista: "nutrição", psicologo: "psicologia", educador_fisico: "educação física", farmaceutico: "farmácia", suporte: "suporte", gestor: "gestão" };
   const essOk = d.regua.essenciais.filter((r) => r.status === "aprovada").length, essTot = d.regua.essenciais.length;
   const itens = [
     { ok: essOk === essTot, titulo: `Régua: ${essOk} de ${essTot} contatos essenciais aprovados`, porque: `Sem aprovação, não saem ${d.regua.essenciais.filter((r) => r.status !== "aprovada").map((r) => r.nome.toLowerCase()).join(", ") || "—"}. Total aprovado: ${d.regua.aprovadas} de ${d.regua.total}.`, ir: "#/regua", acao: "Revisar a régua" },
