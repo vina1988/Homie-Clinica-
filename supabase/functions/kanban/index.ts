@@ -185,7 +185,7 @@ Deno.serve(async (req) => {
     if (b.acao === "mensagens") {
       const { data: conv } = await s.from("conversas").select("id, estado, modo, ultima_entrada_em").eq("paciente_id", b.paciente_id).maybeSingle();
       if (!conv) return json({ mensagens: [] });
-      const { data: brutas } = await s.from("mensagens").select("direcao, autor, conteudo, payload, created_at").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(60);
+      const { data: brutas } = await s.from("mensagens").select("direcao, autor, conteudo, payload, created_at").eq("conversa_id", conv.id).order("created_at", { ascending: false }).limit(1000);
       // Mensagens automáticas guardam um rótulo interno (ex.: "reforço scoff_4") usado contra repetição; o console mostra o texto que o paciente recebeu
       const visivel = (p: any): string | null => {
         if (!p || typeof p !== "object") return null;
