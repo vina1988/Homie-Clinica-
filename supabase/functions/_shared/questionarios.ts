@@ -18,6 +18,8 @@ export interface Item {
   condicao?: Condicao[];   // todas precisam ser verdadeiras
   bloco: string;           // referência do protocolo
   opcional?: boolean;
+  /** Obrigatória (perguntada a todos, inclusive a quem veio do site), mas aceita "não sei". */
+  aceitaNaoSei?: boolean;
   intro?: string;          // frase curta antes da pergunta (abre um bloco)
   /** Lista múltipla: rótulo da linha "0" (nenhuma), sempre mostrada primeiro. */
   nenhuma?: string;
@@ -202,13 +204,15 @@ const COMORB_LISTA = ["pre_diabetes", "has", "dislipidemia", "dcv", "ic", "mash"
 const GLP_ATIVO: Condicao[] = [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }];
 
 export const TRIAGEM_INICIAL: Questionario = {
-  id: "triagem_inicial", versao: 4, dominio: "medico", titulo: "Avaliação inicial",
+  id: "triagem_inicial", versao: 5, dominio: "medico", titulo: "Avaliação inicial",
   itens: [
     // 1. Dados básicos (IMC)
     { id: "idade", campo: "idade", intro: "Primeiro, alguns dados básicos.", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
     { id: "sexo", campo: "sexo", texto: "Qual o seu sexo biológico? Usamos só para os cálculos de saúde.", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
     { id: "peso", campo: "peso_kg", texto: "Qual o seu peso hoje, em kg? Se puder, pese-se de manhã, sem roupa pesada.", tipo: "numero", min: 35, max: 350, unidade: "kg", bloco: "B1" },
     { id: "altura", campo: "altura_cm", texto: "E a sua altura, em centímetros? (ex.: 168)", tipo: "numero", min: 120, max: 230, unidade: "cm", bloco: "B1" },
+    { id: "peso_max_f", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida (fora de gestação)? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "F" }], bloco: "ABESO R8", aceitaNaoSei: true },
+    { id: "peso_max_m", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "M" }], bloco: "ABESO R8", aceitaNaoSei: true },
 
     // 2. Gestação: uma pergunta no lugar de três
     { id: "gestacao", campo: "gestacao", intro: "Agora, perguntas de segurança.", texto: "Alguma destas situações vale para você hoje?", tipo: "escolha", opcoes: [
@@ -313,9 +317,17 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "audit_3", campo: "auditc.2", texto: "Com que frequência você toma 6 ou mais doses numa mesma ocasião?", tipo: "escolha", opcoes: AUDQ3, condicao: [{ campo: "auditc.0", op: "gte", valor: 1 }], bloco: "B3" },
 
     // 9. Exames
-    { id: "exames", campo: "exames_recentes", texto: "Última pergunta: você fez exames de sangue nos últimos 6 meses?", tipo: "escolha", opcoes: [
+    { id: "exames", campo: "exames_recentes", texto: "Sobre exames: você fez exames de sangue nos últimos 6 meses?", tipo: "escolha", opcoes: [
       { id: "envio", titulo: "Sim, envio agora", valor: "envio_agora" }, { id: "depois", titulo: "Sim, não tenho aqui", valor: "tem_sem_acesso" }, { id: "nao", titulo: "Não fiz", valor: "nao" },
     ], bloco: "ABESO (orientação 4); política Homie" },
+
+    // 10. Fechamento: autoavaliação (PNS/IBGE), relato livre (lido pelo médico; sinal de alerta vira urgência) e motivação
+    { id: "saude_auto", campo: "saude_autoavaliacao", intro: "Para terminar, 3 perguntas rápidas.", texto: "Em geral, como você avalia a sua saúde?", tipo: "escolha", opcoes: [
+      { id: "mb", titulo: "Muito boa", valor: "muito_boa" }, { id: "b", titulo: "Boa", valor: "boa" }, { id: "r", titulo: "Regular", valor: "regular" },
+      { id: "ru", titulo: "Ruim", valor: "ruim" }, { id: "mr", titulo: "Muito ruim", valor: "muito_ruim" },
+    ], bloco: "Autoavaliação de saúde (PNS/IBGE)" },
+    { id: "info_extra", campo: "info_adicional", texto: "Tem mais alguma coisa sobre a sua saúde que o médico deveria saber e que não perguntamos? Se não tiver, responda \"não\".", tipo: "texto", bloco: "Relato livre (revisão médica)" },
+    { id: "objetivo", campo: "estilo.objetivo", texto: "Para fechar: em poucas palavras, o que mais te motiva a cuidar do peso agora?", tipo: "texto", bloco: "OMS C1" },
   ],
 };
 
@@ -444,7 +456,7 @@ export function condicaoOk(item: Item, resp: Record<string, unknown>): boolean {
 export function respondido(it: Item, resp: Record<string, unknown>): boolean {
   if (it.preenche?.length && it.preenche.every((c) => getCampo(resp, c) !== undefined)) return true;
   const v = getCampo(resp, it.campo);
-  return v !== undefined && !(v === null && !it.opcional);
+  return v !== undefined && !(v === null && !it.opcional && !it.aceitaNaoSei);
 }
 /** Próximo item aplicável e ainda não respondido (respostas vindas do site já contam como respondidas). */
 export function proximoItem(q: Questionario, indiceAtual: number, resp: Record<string, unknown>): number {
@@ -455,6 +467,15 @@ export function proximoItem(q: Questionario, indiceAtual: number, resp: Record<s
   return -1;
 }
 
+/** Relato livre útil (descarta "não", "nada" e equivalentes). */
+export function relatoLivre(v: unknown): string | null {
+  const t = typeof v === "string" ? v.trim() : "";
+  if (!t || /^(n[aã]o|nada|nenhuma?|n[aã]o tenho|n[aã]o,? obrigad[oa]|t[aá] tudo certo|nada a declarar|s[oó] isso)[.!]*$/i.test(t)) return null;
+  return t;
+}
+/** Sinal de alerta em texto livre: vira tarefa urgente e mensagem de segurança na hora. */
+export const ALERTA_RELATO = /dor (forte )?(no|n[ao]) peito|aperto no peito|falta de ar|sem ar|desmai|sangr|gr[aá]vida|suic|me matar|me ferir|tirar (a )?minha vida|convuls|v[oô]mito.{0,15}sangue|vomitando sem parar/i;
+
 /** Itens obrigatórios que o site não coletou (vão para o complemento no WhatsApp). */
 export function itensFaltantes(q: Questionario, resp: Record<string, unknown>): Item[] {
   return q.itens.filter((it) => !it.opcional && condicaoOk(it, resp) && !respondido(it, resp));
@@ -463,7 +484,7 @@ export function itensFaltantes(q: Questionario, resp: Record<string, unknown>): 
 /** Interpretação determinística; retorna undefined se não entender (aí entra o LLM). */
 export function interpretar(item: Item, texto: string): unknown {
   const t = texto.trim().toLowerCase();
-  if (item.opcional && /^(n[aã]o sei|pular|sei l[aá]|n[aã]o lembro|n[aã]o medi|n[aã]o tenho( fita)?)\.?$/.test(t)) return null;
+  if ((item.opcional || item.aceitaNaoSei) && /^(n[aã]o sei|pular|sei l[aá]|n[aã]o lembro|n[aã]o medi|n[aã]o tenho( fita)?)\.?$/.test(t)) return null;
   if (item.tipo === "texto") return texto.trim().slice(0, 500);
   if (item.tipo === "numero") {
     const m = t.replace(",", ".").match(/-?\d+(\.\d+)?/); if (!m) return undefined;

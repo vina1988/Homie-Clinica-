@@ -29,7 +29,7 @@ async function responder(de: string, por: Record<string, unknown>, ate?: string)
   while (conv(de).estado === "questionario" && guarda++ < 80) {
     const c = conv(de).contexto as any, it = QUESTIONARIOS[c.qid].itens.find((i: any) => i.id === c.item_id)!;
     if (it.id === ate) break;
-    const v = it.id in por ? por[it.id] : it.tipo === "sim_nao" ? false : it.tipo === "multipla" ? [] : it.tipo === "texto" ? "não sei" : it.tipo === "numero" ? (it.opcional ? "não sei" : 0) : it.opcoes![0].valor;
+    const v = it.id in por ? por[it.id] : it.tipo === "sim_nao" ? false : it.tipo === "multipla" ? [] : it.tipo === "texto" ? "não sei" : it.tipo === "numero" ? (it.opcional || it.aceitaNaoSei ? "não sei" : 0) : it.opcoes![0].valor;
     let out;
     if (it.tipo === "numero" || it.tipo === "texto") out = await txt(de, String(v));
     else if (it.tipo === "multipla") out = await txt(de, (v as unknown[]).map((x) => it.opcoes!.find((o: any) => o.valor === x)!.id).join(", ") || "0");
@@ -39,11 +39,11 @@ async function responder(de: string, por: Record<string, unknown>, ate?: string)
   return guarda;
 }
 
-test("paciente típica: consentimento, 21 perguntas, avaliação registrada e tarefa na fila", async () => {
+test("paciente típica: consentimento, 25 perguntas, avaliação registrada e tarefa na fila", async () => {
   const de = "5500099000001";
   validar(await txt(de, "Oi"), "oi"); validar(await toque(de, "canal:s"), "consentimento");
   const n = await responder(de, { idade: 30, sexo: "F", peso: 85, altura: 162, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
-  assert.ok(n <= 22, `${n} perguntas`);
+  assert.ok(n <= 26, `${n} perguntas`);
   const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
   assert.equal(pac.etapa, "aguardando_medico");
   assert.ok(tabelas.avaliacoes.some((a) => a.paciente_id === pac.id && a.rota === "revisao_assincrona"));
@@ -119,4 +119,22 @@ test("não elegível que toca 'Enviar meus dados' não entra na coleta da receit
   assert.equal(conv(de).estado, "aguardando_medico");
   assert.ok(!JSON.stringify(out).includes("CPF"));
   assert.ok(tabelas.tarefas.some((t) => t.paciente_id === p.id && t.tipo === "escalonamento_conversa"));
+});
+
+test("v5: maior peso abaixo do de hoje pede confirmação uma vez; relato com sinal de alerta vira urgência (dor no peito, gravidez e desmaio já caem no alerta geral da conversa)", async () => {
+  const de = "5500099000095";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  const por = { idade: 41, sexo: "F", peso: 90, altura: 165, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" };
+  await responder(de, por, "peso_max_f");
+  const r1 = await txt(de, "80");
+  assert.match(corpo(r1.at(-1)), /menor que o seu peso de hoje/);
+  await txt(de, "80");
+  assert.equal((conv(de).contexto as any).respostas.peso_max_vida_kg, 90);
+  await responder(de, por, "info_extra");
+  const r2 = await txt(de, "tive sangramento fora do período este mês");
+  assert.ok(r2.some((o) => /192/.test(corpo(o))), "sem mensagem de segurança");
+  await responder(de, por);
+  const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
+  assert.ok(tabelas.tarefas.some((t) => t.paciente_id === pac.id && t.tipo === "urgencia" && /Relato livre/.test(String(t.descricao))));
+  assert.ok(tabelas.tarefas.some((t) => t.paciente_id === pac.id && /\nRelato do paciente: "tive sangramento/.test(String(t.descricao))));
 });

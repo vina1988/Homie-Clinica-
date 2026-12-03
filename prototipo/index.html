@@ -2620,7 +2620,7 @@ async function abrir(t) {
   const flags = t.flags || av?.flags || [];
   const avId = av?.id;
   $("#det").innerHTML = `<div style="display:flex;justify-content:space-between"><div><b style="font-size:15px">${esc(t.nome)}</b> <span class="muted">· ${esc(t.etapa)}</span></div><a class="btn sec sm" href="#/paciente/${t.paciente_id}" style="text-decoration:none">Abrir ficha</a></div>
-    <div class="muted" style="white-space:pre-wrap">${esc(t.descricao)}</div>
+    ${(() => { const [d, rel] = String(t.descricao || "").split("\nRelato do paciente: "); return `<div class="muted" style="white-space:pre-wrap">${esc(d)}</div>${rel ? `<div class="flag" style="border-left:3px solid #b54708;background:#fffaeb"><b>Relato livre do paciente</b> <span class="muted">(ler antes de decidir)</span><br>${esc(rel.replace(/^"|"$/g, ""))}</div>` : ""}`; })()}
     ${(t.imc ?? av?.imc) ? `<h3>Triagem automática <span class="muted" style="font-weight:400;font-size:12px">protocolo ${esc(av?.versao_protocolo || "v0.1")}</span></h3><div>IMC <b>${String(t.imc ?? av?.imc).replace(".", ",")}</b> · destino: <b>${esc(ROTA_NOME[t.rota ?? av?.rota] || (t.rota ?? av?.rota))}</b>${av ? ` · ${esc((av.cenarios || []).map((c) => CENARIO_NOME[c] || c).join(", "))}` : ""}</div>` : ""}
     ${escoresLegiveis(av?.escores, pj?.paciente?.idade ?? av?.idade ?? null)}
     ${flags.map(flagLegivel).join("")}

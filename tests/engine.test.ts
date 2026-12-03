@@ -156,7 +156,9 @@ test("Questionário: interpretação e condições", () => {
   setCampo(resp, "peso_kg", 90); setCampo(resp, "altura_cm", 175);
   const iAlt = TRIAGEM_INICIAL.itens.findIndex((i) => i.id === "altura");
   const prox = TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iAlt, resp)];
-  assert.equal(prox.id, "cmt"); // pula gestação para homem
+  assert.equal(prox.id, "peso_max_m"); // maior peso na versão masculina
+  setCampo(resp, "peso_max_vida_kg", 100);
+  assert.equal(TRIAGEM_INICIAL.itens[proximoItem(TRIAGEM_INICIAL, iAlt, resp)].id, "cmt"); // pula gestação para homem
   setCampo(resp, "phq9.8", 1);
   assert.deepEqual((resp.phq9 as number[])[8], 1);
 });

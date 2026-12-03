@@ -3,6 +3,7 @@ import { SALVAGUARDA_TEXTO } from "./politica.ts";
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { horasDepois } from "./db.ts";
 import { avaliarInicial, type Respostas } from "./engine.ts";
+import { relatoLivre } from "./questionarios.ts";
 
 const TIPO_TAREFA: Record<string, string> = {
   urgencia: "urgencia", consulta_sincrona: "teleconsulta", revisao_assincrona: "revisao_assincrona",
@@ -38,7 +39,7 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     .eq("paciente_id", pacienteId).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).like("descricao", "PHQ-9 item 9%");
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
-    descricao: descricaoAvaliacao(r),
+    descricao: descricaoAvaliacao(r, respostas),
   });
   const flex = r.nos.N1 === "elegivel_flex_imc27_sem_comorbidade";
   await s.from("pacientes").update({
@@ -59,7 +60,9 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
 const ROTA_TXT: Record<string, string> = { urgencia: "urgência", bloqueado: "bloqueado por contraindicação", nao_elegivel: "não elegível para medicação", consulta_sincrona: "consulta por vídeo", revisao_assincrona: "revisão médica sem vídeo" };
 const DESVIO_TXT: Record<string, string> = { FLEX_IMC27_SEM_COMORB: "IMC 27 a 29,9 sem comorbidade (fora da bula)", FLEX_AVALIACAO_REMOTA: "avaliação 100% remota", FLEX_SINCRONA_NO_LUGAR_PRESENCIAL: "vídeo no lugar de presencial", FLEX_EXAMES_POSTERGADOS: "exames até o primeiro retorno", FLEX_SARCOPENIA_REMOTA: "sarcopenia avaliada por vídeo" };
 // deno-lint-ignore no-explicit-any
-export function descricaoAvaliacao(r: any): string {
+const SAUDE_TXT: Record<string, string> = { muito_boa: "muito boa", boa: "boa", regular: "regular", ruim: "ruim", muito_ruim: "muito ruim" };
+// deno-lint-ignore no-explicit-any
+export function descricaoAvaliacao(r: any, respostas: Record<string, unknown> = {}): string {
   const imc = String(r.imc ?? "").replace(".", ",");
   // deno-lint-ignore no-explicit-any
   const alertas = (r.flags ?? []).map((f: any) => String(f.descricao ?? f.codigo).split(/[:.]/)[0].trim()).filter(Boolean);
@@ -69,5 +72,7 @@ export function descricaoAvaliacao(r: any): string {
   return `Avaliação inicial: ${ROTA_TXT[r.rota] ?? r.rota}, IMC ${imc}.` +
     (alertas.length ? ` Alertas: ${alertas.join("; ")}.` : "") +
     (desvios.length ? ` Flexibilizações: ${desvios.join("; ")}.` : "") +
-    (antes.length ? ` Antes da receita: ${antes.join("; ")}.` : "");
+    (antes.length ? ` Antes da receita: ${antes.join("; ")}.` : "") +
+    (SAUDE_TXT[respostas.saude_autoavaliacao as string] ? ` Saúde autoavaliada: ${SAUDE_TXT[respostas.saude_autoavaliacao as string]}.` : "") +
+    (relatoLivre(respostas.info_adicional) ? `\nRelato do paciente: "${relatoLivre(respostas.info_adicional)!.slice(0, 500)}"` : "");
 }

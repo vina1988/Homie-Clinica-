@@ -24,7 +24,7 @@ import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { tarefaUnica } from "./tarefas.ts";
-import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta } from "./questionarios.ts";
+import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta, ALERTA_RELATO } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO, menuDaFase, podeAbrir } from "./menu.ts";
 import { MARCA, CANAL_DIRETO } from "./marca.ts";
@@ -37,7 +37,7 @@ const LINK_AVALIACAO = MARCA.linkAvaliacao;
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
 const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaúde: o acompanhamento é feito a distância, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo.\n\n2. Inteligência artificial: parte da jornada é conduzida por assistentes de IA treinados nos protocolos da equipe. Eles organizam perguntas e orientam hábitos; as respostas individuais são revisadas pela equipe antes do envio, e as decisões clínicas são sempre de um médico. Você pode recusar a IA e seguir só com a equipe.\n\nTermos: ${LINK_TERMOS}`;
 
-type Ctx = { qid?: string; idx?: number; item_id?: string; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string };
+type Ctx = { qid?: string; idx?: number; item_id?: string; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string; conf_peso_max?: boolean };
 
 // deno-lint-ignore no-explicit-any
 /** Formas equivalentes de um celular brasileiro no WhatsApp (com e sem o nono dígito). */
@@ -727,8 +727,25 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       return enviar(() => wa.perguntar(waId, item, dica), `reforço ${item.id}`);
     }
 
+    // Maior peso da vida abaixo do peso de hoje: confirma uma vez; se repetir abaixo, fica o peso de hoje (é o maior conhecido)
+    const pesoHoje = Number(ctx.respostas?.peso_kg);
+    if (item.campo === "peso_max_vida_kg" && typeof valor === "number" && pesoHoje > 0 && valor < pesoHoje * 0.98) {
+      if (!ctx.conf_peso_max) {
+        await setEstado("questionario", { ...ctx, conf_peso_max: true });
+        const kg = (n: number) => String(n).replace(".", ",");
+        const t = `Esse valor (${kg(valor)} kg) é menor que o seu peso de hoje (${kg(pesoHoje)} kg). Qual foi o maior peso da sua vida? Se o maior é o de hoje, responda ${kg(pesoHoje)}.`;
+        return enviar(() => wa.texto(waId, t), "confirma peso máximo");
+      }
+      valor = pesoHoje;
+    }
     const respostas = { ...(ctx.respostas ?? {}) };
     registrarResposta(item, respostas, valor);
+    ctx.conf_peso_max = false;
+    if (item.campo === "info_adicional" && ALERTA_RELATO.test(String(valor ?? ""))) {
+      await criarTarefa({ tipo: "urgencia", prioridade: "urgente", sla_ate: horasDepois(1), descricao: `Relato livre com sinal de alerta na avaliação inicial: "${String(valor).slice(0, 300)}". Contato humano prioritário.` });
+      const alerta = "Obrigado por contar. Uma pessoa da equipe vai olhar isso com prioridade. Se estiver acontecendo agora (dor no peito, falta de ar, desmaio ou sangramento), ligue 192 ou vá a um pronto-socorro. Se pensar em se machucar, ligue 188 (CVV, 24 horas).";
+      await enviar(() => wa.texto(waId, alerta), alerta);
+    }
     if (item.campo === "phq9.8" && typeof valor === "number" && valor >= 1) {
       const { data: ja } = await s.from("tarefas").select("id").eq("paciente_id", pac.id).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).limit(1).maybeSingle();
       if (!ja) await criarTarefa({ tipo: "urgencia", prioridade: "urgente", sla_ate: horasDepois(1), descricao: `PHQ-9 item 9 = ${valor} na avaliação inicial (pensamentos de se ferir): contato humano imediato.` });
