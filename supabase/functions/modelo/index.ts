@@ -1,5 +1,5 @@
 /**
- * Modelo híbrido (Etapas 2 e 3): biblioteca, agentes, parceiros, encaminhamentos, copiloto da enfermagem e indicadores.
+ * Modelo híbrido (Etapas 2 e 3): biblioteca, agentes, parceiros, encaminhamentos e indicadores.
  *  bib_listar { pilar? }                         → versões da biblioteca (a aprovada mais recente de cada chave é a que os agentes usam)
  *  bib_salvar { chave?, pilar, titulo, conteudo, tags?, referencia? } → nova versão em rascunho (nunca altera versão aprovada)
  *  bib_aprovar { id }                            → só médico ou diretor técnico; arquiva a versão aprovada anterior da mesma chave
@@ -16,12 +16,11 @@
  *  enc_criar { paciente_id, area, parceiro_id?, motivo, enviar? } → cria e, se enviar, propõe ao paciente pelo WhatsApp (aceite + compartilhamento de dados)
  *  enc_atualizar { id, status?, retorno? }
  *  benef_salvar { paciente_id, wellhub?, totalpass?, plano_terapia?, plano_nutricao?, outro? }
- *  enf_fila { incluir_teste? }                   → fila do dia da enfermagem por risco, com motivos e rascunho de mensagem
  *  indicadores_modelo                            → indicador-guia e métricas da IA (90 dias)
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
-import { resumoCopiloto, indicadorGuia, type LinhaFila } from "../_shared/copiloto.ts";
+import { indicadorGuia } from "../_shared/copiloto.ts";
 import { avaliarAgente, avaliarDetector, resumirExecucao, type Caso, type Resultado } from "../_shared/testes_ia.ts";
 import { responderAgente } from "../_shared/agentes.ts";
 import { triarTexto } from "../_shared/engine.ts";
@@ -396,16 +395,6 @@ Deno.serve(async (req) => {
       const { error } = await s.from("paciente_beneficios").upsert(reg);
       if (error) return json({ erro: error.message }, 400);
       return json({ ok: true });
-    }
-
-    // ---------- Copiloto da enfermagem ----------
-    if (b.acao === "enf_fila") {
-      let q = s.from("v_enfermagem_fila").select("*").order("risco", { ascending: false }).limit(100);
-      if (!b.incluir_teste) q = q.eq("teste", false);
-      const { data, error } = await q;
-      if (error) return json({ erro: error.message }, 400);
-      const agora = new Date();
-      return json({ fila: (data ?? []).map((l: LinhaFila & Record<string, unknown>) => ({ ...l, ...resumoCopiloto(l, agora) })) });
     }
 
     // ---------- Indicadores do modelo ----------

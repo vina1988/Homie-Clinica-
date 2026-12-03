@@ -1,9 +1,9 @@
-// Etapas 2 e 3 do modelo híbrido: escolha de conteúdo do agente, rastreio, régua recorrente, copiloto e indicador-guia
+// Etapas 2 e 3 do modelo híbrido: escolha de conteúdo do agente, rastreio, régua recorrente e indicador-guia
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { escolherConteudos, type Conteudo } from "../supabase/functions/_shared/agentes.ts";
 import { avaliarRastreio, rodadaRecorrente, RASTREIO_BEM_ESTAR } from "../supabase/functions/_shared/rastreio.ts";
-import { resumoCopiloto, indicadorGuia } from "../supabase/functions/_shared/copiloto.ts";
+import { indicadorGuia } from "../supabase/functions/_shared/copiloto.ts";
 
 const BIB: Conteudo[] = [
   { id: "1", chave: "alim_enjoo", versao: 1, titulo: "Enjoo no começo do tratamento", conteudo: "Coma porções menores e devagar. Evite frituras.", tags: ["enjoo", "nausea", "vomito"] },
@@ -55,18 +55,6 @@ test("régua recorrente: dia 7, depois a cada 28 dias, com tolerância de 1 dia"
   assert.equal(rodadaRecorrente(36, 7, 28), 1);
   assert.equal(rodadaRecorrente(20, 7, 28), null);
   assert.equal(rodadaRecorrente(3, 7, 28), null);
-});
-
-test("copiloto: motivos e rascunho seguem o sinal principal", () => {
-  const agora = new Date("2026-12-01T12:00:00Z");
-  const base = { paciente_id: "p", nome: "Maria Silva", etapa: "em_tratamento", tarefa_max: null, tarefas_abertas: 0, ea_max: null, ultimo_checkin: "2026-11-15T12:00:00Z", humor: 7, perda_pct: 3, sem_resposta_21d: 0, ia_pendentes: 0, risco: 15 };
-  const r = resumoCopiloto(base, agora);
-  assert.ok(r.motivos.includes("sem check-in há 16 dias"));
-  assert.match(r.rascunho, /^Oi, Maria!/);
-  assert.match(r.rascunho, /Sentimos sua falta/);
-  const ea = resumoCopiloto({ ...base, ea_max: 3, ultimo_checkin: "2026-11-30T12:00:00Z" }, agora);
-  assert.ok(ea.motivos.some((m) => m.includes("evento adverso grave")));
-  assert.match(ea.rascunho, /sintoma/);
 });
 
 test("indicador-guia: só conta perda ≥ 5%, ativo e sem evento grave", () => {

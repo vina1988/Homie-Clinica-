@@ -83,13 +83,13 @@ export const ACOES: Record<string, Record<string, Requisito>> = {
     ultimo: ["seguimento", "ver"], rascunho: ["seguimento", "editar"], personalizar: ["seguimento", "editar"], salvar: ["seguimento", "editar"],
     publicar: ["seguimento", "decidir"], revogar: ["seguimento", "decidir"], conteudos: ["protocolo", "ver"], conteudo_verificar: ["protocolo", "editar"], conteudo_salvar: ["protocolo", "editar"], conteudo_status: ["protocolo", "administrar"],
   },
-  // Modelo híbrido: biblioteca, agentes, parceiros, encaminhamentos, copiloto da enfermagem e indicadores
+  // Modelo híbrido: biblioteca, agentes, parceiros, encaminhamentos e indicadores
   modelo: {
     bib_listar: ["conversa", "ver"], bib_salvar: ["protocolo", "editar"], bib_aprovar: ["protocolo", "administrar"], bib_arquivar: ["protocolo", "administrar"],
     ag_listar: ["protocolo", "ver"], ag_salvar: ["protocolo", "administrar"], ag_testar: ["protocolo", "editar"], ag_liberar: ["protocolo", "administrar"], ag_concluir: ["protocolo", "administrar"], ag_reverter: ["protocolo", "administrar"], ag_caso_salvar: ["protocolo", "editar"],
     par_listar: ["fila", "ver"], par_salvar: ["equipe", "administrar"],
     enc_listar: ["ficha", "ver"], enc_criar: ["ficha", "editar"], enc_atualizar: ["ficha", "editar"], enc_salvar: ["ficha", "editar"], enc_carta_ia: ["ficha", "editar"], enc_emitir: ["ficha", "editar"], enc_pdf: ["ficha", "ver"], enc_enviar: ["ficha", "editar"], enc_compartilhar: ["ficha", "editar"], benef_salvar: ["ficha", "editar"],
-    enf_fila: ["fila", "ver"], indicadores_modelo: ["indicadores", "ver"],
+    indicadores_modelo: ["indicadores", "ver"],
   },
   // Função "prototipo": ficha e decisão inicial servem ao console de produção; o simulador só para quem administra a equipe
   agenda: {

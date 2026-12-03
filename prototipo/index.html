@@ -183,17 +183,14 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   <a href="#/kanban" data-p="kanban"><span class="ic">▥</span>Kanban do funil</a>
   <a href="#/agenda" data-p="agenda"><span class="ic">◷</span>Agenda e teleconsulta<span class="badge" id="bAgenda">–</span></a>
   <a href="#/conversas" data-p="conversas"><span class="ic">✉</span>Conversas (WhatsApp)<span class="badge r" id="bConv">–</span></a>
+  <a href="#/excecoes" data-p="excecoes"><span class="ic">⚖</span>Exceções clínicas<span class="badge r" id="bExc">–</span></a>
+  <div class="grupo">Qualidade e curadoria</div>
   <a href="#/canal" data-p="canal"><span class="ic">◎</span>Qualidade do canal<span class="badge" id="bCanal">–</span></a>
   <a href="#/ia" data-p="ia"><span class="ic">✓</span>Validação de IA<span class="badge" id="bIA">–</span></a>
   <a href="#/conteudos" data-p="conteudos"><span class="ic">▶</span>Conteúdos do plano</a>
-  <a href="#/excecoes" data-p="excecoes"><span class="ic">⚖</span>Exceções clínicas<span class="badge r" id="bExc">–</span></a>
   <div class="grupo">Indicadores</div>
   <a href="#/ind-clinico" data-p="ind-clinico"><span class="ic">⚖</span>Desfecho clínico</a>
   <a href="#/ind-operacao" data-p="ind-operacao"><span class="ic">◔</span>Operação</a>
-  <div class="grupo">Acompanhamento</div>
-  <a href="#/enfermagem" data-p="enfermagem"><span class="ic">✚</span>Meu dia (enfermagem)<span class="badge" id="bEnf">–</span></a>
-  <a href="#/alertas" data-p="alertas"><span class="ic">⚑</span>Alertas clínicos<span class="badge r" id="bAlertas">–</span></a>
-  <a href="#/engajamento" data-p="engajamento"><span class="ic">↺</span>Reengajamento<span class="badge" id="bEng">–</span></a>
   <div class="grupo">Ferramentas</div>
   <a href="#/respostas" data-p="respostas"><span class="ic">✎</span>Respostas prontas<span class="badge" id="bResp">–</span></a>
   <a href="#/regua" data-p="regua"><span class="ic">⏱</span>Régua de contatos</a>
@@ -249,7 +246,7 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
     <div class="filtros">
       <select id="fFase"><option value="">Todas as fases</option></select>
       <select id="fEng"><option value="">Todo engajamento</option></select>
-      <div class="seg" id="fAlerta"><button data-v="" class="on">Todos</button><button data-v="clinico">Com alerta clínico</button><button data-v="tarefa">Com tarefa aberta</button><button data-v="tratamento">Em tratamento</button></div>
+      <div class="seg" id="fAlerta"><button data-v="" class="on">Todos</button><button data-v="clinico">Com alerta clínico</button><button data-v="tarefa">Com tarefa aberta</button><button data-v="risco">Em risco de abandono</button><button data-v="tratamento">Em tratamento</button></div>
       <span class="muted" id="pN"></span>
     </div>
     <div id="pLista"></div>
@@ -301,7 +298,6 @@ div.nv-linha{padding:8px 10px;border:1px solid #eaecf0;border-radius:10px;margin
   <section class="pag" id="pConsulta" hidden><div id="csCorpo"><div class="vazio">Carregando…</div></div></section>
   <section class="pag" id="pConversas" hidden><div id="cvCorpo"></div></section>
   <section class="pag" id="pIA" hidden><div class="abas" id="iaAbas"><button data-a="fila">Fila de validação</button><button data-a="biblioteca">Biblioteca</button><button data-a="agentes">Agentes</button><button data-a="politica">Política</button><button data-a="indicadores">Indicadores do modelo</button><button data-a="inventario">Inventário de IA</button></div><div id="iaCorpo"></div></section>
-  <section class="pag" id="pEnfermagem" hidden><div id="enfCorpo"></div></section>
   <section class="pag" id="pParceiros" hidden><div id="parCorpo"></div></section>
   <section class="pag" id="pCobertura" hidden><div class="card" id="cobBox"></div></section>
   <section class="pag" id="pCanal" hidden><div id="canalCorpo"></div></section>
@@ -529,7 +525,7 @@ new MutationObserver(() => carregarMiniaturas()).observe(document.body, { childL
 document.addEventListener("click", (e) => { const a = e.target.closest?.("[data-abrir]"); if (!a) return; e.preventDefault(); abrirBlob(apiBin({ acao: "arquivo_conteudo", id: a.dataset.abrir }, URL_P)); });
 
 // Menus por módulo: some o que o profissional não pode ver
-const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", alertas: "seguimento", engajamento: "conversa", respostas: "protocolo", regua: "seguimento", equipe: "equipe", agenda: "fila", excecoes: "prescricao", conteudos: "protocolo", conversas: "conversa", ia: "conversa", enfermagem: "fila", parceiros: "fila", canal: "conversa", cobertura: "fila" };
+const MENU_MODULO = { inicio: "fila", tarefas: "fila", pacientes: "fila", kanban: "fila", "ind-clinico": "indicadores", "ind-operacao": "indicadores", respostas: "protocolo", regua: "seguimento", equipe: "equipe", agenda: "fila", excecoes: "prescricao", conteudos: "protocolo", conversas: "conversa", ia: "conversa", parceiros: "fila", canal: "conversa", cobertura: "fila" };
 // Páginas que pedem nível acima de "ver" (Qualidade do canal: só quem administra o canal, isto é, a direção)
 const MENU_NIVEL = { canal: "administrar", excecoes: "decidir" };
 const NIV = ["nenhum", "ver", "editar", "decidir", "administrar"];
@@ -604,7 +600,7 @@ let MOSTRAR_TESTE = (() => { try { return localStorage.getItem("homie_mostrar_te
 const tagTeste = (c) => c.teste ? '<span class="chip" style="background:#fff3cd;color:#7a5a00;border:1px dashed #c9a227">teste</span>' : "";
 // Atualização automática (a cada 30 s): só redesenha telas de lista, preservando a rolagem.
 // Telas com formulário (agenda: disponibilidade/regras, certificado, equipe, régua, respostas, indicadores) não são redesenhadas sozinhas.
-const PAGINAS_AUTO = ["inicio", "tarefas", "pacientes", "alertas", "engajamento", "kanban"];
+const PAGINAS_AUTO = ["inicio", "tarefas", "pacientes", "kanban"];
 const podeRedesenhar = () => PAGINAS_AUTO.includes(pagina) || (pagina === "agenda" && agAba === "proximas");
 async function carregar(auto = false) {
   try {
@@ -631,14 +627,12 @@ function badges() {
   const abertas = tarefas.filter((t) => ["aberta", "em_andamento"].includes(t.status));
   $("#bTarefas").textContent = abertas.length; $("#bTarefas").className = "badge" + (abertas.some((t) => t.sla_estourado || t.prioridade === "urgente") ? " r" : "");
   $("#bPac").textContent = cards.filter((c) => !["10_encerrado", "9_sem_farmaco"].includes(c.fase)).length;
-  $("#bAlertas").textContent = cards.filter(alertaClinico).length;
   $("#bResp").textContent = respostas.filter((r) => r.tipo === "faq" && r.status === "aprovado").length + "/" + respostas.filter((r) => r.tipo === "faq").length;
-  $("#bEng").textContent = cards.filter((c) => ["3_em_risco", "4_inativo"].includes(c.engajamento)).length;
 }
 function render() {
   if (pagina === "inicio") renderInicio();
   if (pagina === "tarefas") renderTarefas();
-  if (["pacientes", "alertas", "engajamento"].includes(pagina)) renderPacientes();
+  if (pagina === "pacientes") renderPacientes();
   if (pagina === "kanban") renderKanban();
   if (pagina === "respostas") renderRespostas();
   if (pagina === "equipe") renderEquipe();
@@ -647,7 +641,6 @@ function render() {
   if (pagina === "certificado") renderCertificado();
   if (pagina === "conversas") renderConversas();
   if (pagina === "ia") renderIA();
-  if (pagina === "enfermagem") renderEnfermagem();
   if (pagina === "parceiros") renderParceiros();
   if (pagina === "canal") renderCanal();
   if (pagina === "excecoes") renderExcecoes();
@@ -1509,25 +1502,6 @@ async function renderIndicadoresModelo(el) {
 }
 
 // ---------- MEU DIA (ENFERMAGEM): fila por risco com motivos e rascunho ----------
-async function renderEnfermagem() {
-  const el = $("#enfCorpo"); el.innerHTML = '<div class="vazio">Carregando…</div>';
-  let d; try { d = await api({ acao: "enf_fila", incluir_teste: MOSTRAR_TESTE }, URL_M); } catch (e) { el.innerHTML = `<p class="erro">${esc(e.message)}</p>`; return; }
-  const fila = (d.fila || []).filter((x) => x.risco > 0);
-  $("#bEnf").textContent = fila.filter((x) => x.risco >= 30).length;
-  el.innerHTML = `<div class="card"><p class="refs" style="margin-top:0">Pacientes ordenados por risco (tarefas abertas, eventos adversos, check-ins atrasados, humor baixo, mensagens sem resposta). O resumo e o rascunho são montados a partir dos dados, sem IA generativa: revise e edite antes de enviar. Enviar pela caixa de conversa assume a conversa.</p></div>
-    ${fila.length ? fila.map((x) => `<div class="card" style="margin-top:10px" data-enf="${x.paciente_id}"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <div><b>${esc(x.nome || "Sem nome")}</b> ${tagTeste(x)} <span class="muted">final ${esc(x.wa_final || "—")} · ${esc(x.etapa)}${x.perda_pct != null ? ` · perda ${x.perda_pct}%` : ""}</span></div>
-        <div><span class="chip ${x.risco >= 50 ? "r" : x.risco >= 30 ? "a" : ""}">risco ${x.risco}</span></div></div>
-      <ul style="margin:6px 0 6px 18px">${x.motivos.map((m) => `<li>${esc(m)}</li>`).join("") || "<li>acompanhamento de rotina</li>"}</ul>
-      <textarea data-txt rows="3" style="width:100%">${esc(x.rascunho)}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn" data-env>Enviar pelo WhatsApp</button><a class="btn sec" href="#/paciente/${x.paciente_id}">Abrir ficha</a></div><div class="erro" data-res></div></div>`).join("") : '<div class="vazio card">Nenhum paciente com sinal de risco agora.</div>'}`;
-  $$("[data-enf]").forEach((card) => (card.querySelector("[data-env]").onclick = async () => {
-    const texto = card.querySelector("[data-txt]").value.trim(); if (!texto) return;
-    try { const r = await api({ acao: "responder", paciente_id: card.dataset.enf, texto }, URL_K); card.querySelector("[data-res]").textContent = r.erro ? "WhatsApp recusou: " + r.erro : ""; if (!r.erro) { card.querySelector("[data-env]").textContent = "Enviado ✓"; card.querySelector("[data-env]").disabled = true; } }
-    catch (e) { card.querySelector("[data-res]").textContent = e.message; }
-  }));
-}
-
 // ---------- PARCEIROS ----------
 const AREAS_P = { psicologia: "Psicologia", nutricao: "Nutrição", exercicio: "Educação física" };
 const MODAL_P = { beneficio_corporativo: "Benefício corporativo", contratacao_direta: "Contratação direta", plano_saude: "Plano de saúde", rede_propria: "Rede própria" };
@@ -1658,14 +1632,17 @@ async function renderEncaminhamentos(alvo, c) {
       } catch (er) { msg.textContent = er.message; b.disabled = false; }
     })); });
 }
-const TITULOS = { cobertura: "Cobertura de entrega", conteudos: "Conteúdos do plano (curadoria)", excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", alertas: "Alertas clínicos", engajamento: "Reengajamento", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", enfermagem: "Meu dia (enfermagem)", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
+const TITULOS = { cobertura: "Cobertura de entrega", conteudos: "Conteúdos do plano (curadoria)", excecoes: "Exceções clínicas", respostas: "Respostas prontas", inicio: "Início", tarefas: "Tarefas", pacientes: "Pacientes", kanban: "Kanban do funil", simulador: "Simulador (site + WhatsApp)", equipe: "Equipe e acessos", regua: "Régua de contatos automáticos", agenda: "Agenda e teleconsulta", consulta: "Teleconsulta", certificado: "Meu certificado digital", conversas: "Conversas do WhatsApp", ia: "Validação de IA", parceiros: "Parceiros", canal: "Qualidade do canal WhatsApp", "ind-clinico": "Indicadores · desfecho clínico", "ind-operacao": "Indicadores · operação", ficha: "Ficha do paciente" };
 function rota() {
   const [, p, id] = (location.hash || "#/inicio").split("/");
   pagina = p || "inicio";
+  // páginas antigas de acompanhamento viraram filtros da lista de pacientes
+  const ANTIGAS = { alertas: "clinico", engajamento: "risco", enfermagem: "tarefa" };
+  if (ANTIGAS[pagina] !== undefined) { fAlerta = ANTIGAS[pagina]; location.hash = "#/pacientes"; return; }
   // simulador retirado do console; página sem acesso pelo perfil volta ao início
   if (pagina === "simulador" || (MENU_MODULO[pagina] && !posso(MENU_MODULO[pagina], MENU_NIVEL[pagina] || "ver"))) { location.hash = "#/inicio"; return; }
   $$("section.pag").forEach((s) => (s.hidden = true));
-  const sec = { cobertura: "#pCobertura", conteudos: "#pConteudos", excecoes: "#pExcecoes", inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", alertas: "#pPacientes", engajamento: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", enfermagem: "#pEnfermagem", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
+  const sec = { cobertura: "#pCobertura", conteudos: "#pConteudos", excecoes: "#pExcecoes", inicio: "#pInicio", tarefas: "#pTarefas", pacientes: "#pPacientes", kanban: "#pKanban", simulador: "#pSimulador", paciente: "#pFicha", respostas: "#pRespostas", regua: "#pRegua", equipe: "#pEquipe", agenda: "#pAgenda", consulta: "#pConsulta", certificado: "#pCertificado", conversas: "#pConversas", ia: "#pIA", parceiros: "#pParceiros", canal: "#pCanal", "ind-clinico": "#pIndClin", "ind-operacao": "#pIndOp" }[pagina] || "#pInicio";
   $(sec).hidden = false;
   $$("nav.side a").forEach((a) => a.classList.toggle("on", a.dataset.p === (pagina === "consulta" ? "agenda" : pagina)));
   $("#titulo").textContent = TITULOS[pagina === "paciente" ? "ficha" : pagina] || "";
@@ -1788,18 +1765,18 @@ const COLS = [
 ];
 const CHAVE = { prioridade: prioridadeCard, fase: (c) => parseInt(c.fase), engajamento: (c) => c.engajamento, farmaco: (c) => c.farmaco || "~", perda_pct: (c) => c.perda_pct ?? -99, alertas: (c) => -alertas(c).filter(([k]) => k !== "v").length, tarefas_abertas: (c) => -c.tarefas_abertas, proxima_acao: (c) => c.proxima_acao };
 function renderPacientes() {
+  $$("#fAlerta button").forEach((x) => x.classList.toggle("on", x.dataset.v === fAlerta));
   const q = $("#busca").value.toLowerCase().trim(), fa = $("#fFase").value, fe = $("#fEng").value;
   let l = cards.filter((c) => (!fa || c.fase === fa) && (!fe || c.engajamento === fe) && (!q || (c.nome || "").toLowerCase().includes(q) || String(c.wa_id).endsWith(q)));
-  if (pagina === "alertas") l = l.filter(alertaClinico);
-  if (pagina === "engajamento") l = l.filter((c) => ["2_atencao", "3_em_risco", "4_inativo"].includes(c.engajamento) && c.fase !== "10_encerrado");
   if (fAlerta === "clinico") l = l.filter(alertaClinico);
   if (fAlerta === "tarefa") l = l.filter((c) => c.tarefas_abertas > 0);
+  if (fAlerta === "risco") l = l.filter((c) => ["2_atencao", "3_em_risco", "4_inativo"].includes(c.engajamento) && c.fase !== "10_encerrado");
   if (fAlerta === "tratamento") l = l.filter((c) => ["4_inicio", "5_titulacao", "6_resposta", "7_manutencao"].includes(c.fase));
   const { col, asc } = ord.pac, f = CHAVE[col];
   l.sort((a, b) => { const x = f(a), y = f(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); });
   $("#pN").textContent = `${l.length} paciente(s)`;
-  $("#pLista").innerHTML = l.length ? `<table class="lista"><tr>${COLS.map(([k, t]) => `<th data-k="${k}" class="${k === col ? "ord" + (asc ? " asc" : "") : ""}">${t}</th>`).join("")}${pagina === "engajamento" ? "<th></th>" : ""}</tr>
-    ${l.map((c) => `<tr data-pid="${c.id}">${COLS.map(([, , fn]) => `<td>${fn(c)}</td>`).join("")}${pagina === "engajamento" ? `<td><button class="btn sm" data-reeng="${c.id}">Reengajar</button></td>` : ""}</tr>`).join("")}</table>` : '<div class="vazio card">Nenhum paciente com esses filtros.</div>';
+  $("#pLista").innerHTML = l.length ? `<table class="lista"><tr>${COLS.map(([k, t]) => `<th data-k="${k}" class="${k === col ? "ord" + (asc ? " asc" : "") : ""}">${t}</th>`).join("")}${fAlerta === "risco" ? "<th></th>" : ""}</tr>
+    ${l.map((c) => `<tr data-pid="${c.id}">${COLS.map(([, , fn]) => `<td>${fn(c)}</td>`).join("")}${fAlerta === "risco" ? `<td><button class="btn sm" data-reeng="${c.id}">Reengajar</button></td>` : ""}</tr>`).join("")}</table>` : '<div class="vazio card">Nenhum paciente com esses filtros.</div>';
   $$("#pLista th[data-k]").forEach((th) => (th.onclick = () => { ord.pac = { col: th.dataset.k, asc: ord.pac.col === th.dataset.k ? !ord.pac.asc : true }; renderPacientes(); }));
   $$("#pLista tr[data-pid]").forEach((tr) => (tr.onclick = (e) => { if (e.target.dataset.reeng) return; location.hash = "#/paciente/" + tr.dataset.pid; }));
   $$("#pLista [data-reeng]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { const r = await api({ acao: "reengajar", paciente_id: b.dataset.reeng }, URL_K); b.textContent = `Enviado (${r.via})`; carregar(); } catch (e) { b.textContent = "Erro"; b.title = e.message; } }));
