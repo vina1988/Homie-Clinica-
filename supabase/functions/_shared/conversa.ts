@@ -24,7 +24,7 @@ import { vincularConversa, mensagemAvaliacaoRecebida } from "./origem.ts";
 import { validarCPF, normalizarNascimento, normalizarCEP, buscarCEP, faltantes } from "./receita.ts";
 import { salvarMidia, extrairExames, verificarBalanca, popularHistorico, type TipoArquivo } from "./prontuario.ts";
 import { tarefaUnica } from "./tarefas.ts";
-import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta, ALERTA_RELATO } from "./questionarios.ts";
+import { QUESTIONARIOS, interpretar, proximoItem, setCampo, condicaoOk, getCampo, itensFaltantes, respondido, registrarResposta, ALERTA_RELATO, lerNome, idadeEm } from "./questionarios.ts";
 import { registrarAvaliacaoInicial } from "./fluxo.ts";
 import { MENU, tratarMenu, NAO_TRATADO, menuDaFase, podeAbrir } from "./menu.ts";
 import { MARCA, CANAL_DIRETO } from "./marca.ts";
@@ -37,7 +37,7 @@ const LINK_AVALIACAO = MARCA.linkAvaliacao;
 const TRIAGEM_WHATSAPP = Deno.env.get("TRIAGEM_WHATSAPP") === "true";
 const MSG_CONSENT = () => `Antes de seguir, duas autorizações:\n\n1. Telessaúde: o acompanhamento é feito a distância, com consentimento livre e esclarecido (Lei 14.510/2022). Você pode pedir atendimento presencial sempre que quiser, e o médico também pode indicá-lo.\n\n2. Inteligência artificial: parte da jornada é conduzida por assistentes de IA treinados nos protocolos da equipe. Eles organizam perguntas e orientam hábitos; as respostas individuais são revisadas pela equipe antes do envio, e as decisões clínicas são sempre de um médico. Você pode recusar a IA e seguir só com a equipe.\n\nTermos: ${LINK_TERMOS}`;
 
-type Ctx = { qid?: string; idx?: number; item_id?: string; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string; conf_peso_max?: boolean };
+type Ctx = { qid?: string; idx?: number; item_id?: string; resposta_id?: string; respostas?: Record<string, unknown>; tentativas?: number; arquivo_tipo?: string; angulo?: string | null; estado_anterior?: string; campo?: string; modo?: "receita" | "cadastro"; msg_final?: string; exames?: string; n?: number; ag_id?: string; conf_peso_max?: boolean; sem_email?: boolean };
 
 // deno-lint-ignore no-explicit-any
 /** Formas equivalentes de um celular brasileiro no WhatsApp (com e sem o nono dígito). */
@@ -199,15 +199,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
   async function coletarDados(inicio: boolean, modoInicial: "receita" | "cadastro" = "receita", extraCtx: Ctx = {}): Promise<unknown> {
     const { data: p } = await s.from("pacientes").select("*").eq("id", pac.id).single();
     const modo = inicio ? modoInicial : (ctx.modo ?? "receita");
-    const base: Ctx = inicio ? { ...extraCtx, modo } : { modo, msg_final: ctx.msg_final, exames: ctx.exames };
+    const base: Ctx = inicio ? { ...extraCtx, modo } : { modo, msg_final: ctx.msg_final, exames: ctx.exames, sem_email: ctx.sem_email };
     // Cadastro (após a triagem): só o necessário para identificar e localizar (UF da telemedicina). CPF e número ficam para a receita (LGPD, minimização).
-    const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero"];
-    const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (!!p!.cep && !p!.numero) : c === "endereco" ? (!p!.cep || !p!.cidade) : f.includes(c)); };
+    const ORDEM = modo === "cadastro" ? ["nome", "data_nascimento", "endereco"] : ["nome", "cpf", "data_nascimento", "endereco", "numero", "email"];
+    const pend = () => { const f = faltantes(p!).map((x) => x.campo); return ORDEM.filter((c) => c === "numero" ? (!!p!.cep && !p!.numero) : c === "endereco" ? (!p!.cep || !p!.cidade) : c === "email" ? (!p!.email && !base.sem_email) : f.includes(c)); };
     const perguntar = async (campo: string, extra = "") => {
       await setEstado("coleta_dados", { ...base, campo });
       const T: Record<string, string> = {
         nome: "Qual o seu *nome completo*? (como no documento)",
         cpf: "Qual o seu *CPF*? (só números)",
+        email: "Qual o seu *e-mail*? Usamos para enviar a receita e avisos do tratamento. Se não tiver, responda \"não tenho\".",
         data_nascimento: "Qual a sua *data de nascimento*? (ex.: 19/12/1990)",
         endereco: modo === "cadastro" ? "Qual o *CEP* da sua casa? (usamos para saber sua cidade e estado)" : "Qual o *CEP* do endereço onde você quer receber o medicamento?",
         numero: `Endereço: ${p!.logradouro || "(rua não encontrada)"}, ${p!.bairro || ""} — ${p!.cidade}/${p!.uf}.\nQual o *número* e o *complemento*? (ex.: 243, apto 32 — ou 243, sem complemento)`,
@@ -235,6 +236,9 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const n = v.replace(/\s+/g, " ").trim();
       if (n.split(" ").length < 2 || /\d/.test(n) || n.length > 120) return perguntar("nome", "Preciso do nome e sobrenome, sem números. ");
       upd.nome = n;
+    } else if (campo === "email") {
+      if (/^(n[aã]o tenho|n[aã]o|sem e-?mail|pular)\b/i.test(v)) { base.sem_email = true; }
+      else { const e = v.toLowerCase(); if (!emailValido(e)) return perguntar("email", "Esse e-mail não parece válido. "); upd.email = e; }
     } else if (campo === "cpf") { const c = validarCPF(v); if (!c) return perguntar("cpf", "Esse CPF não parece válido. "); upd.cpf = c; }
     else if (campo === "data_nascimento") { const d = normalizarNascimento(v); if (!d) return perguntar("data_nascimento", "Não entendi a data (ou ela indica menos de 18 anos). "); upd.data_nascimento = d; }
     else if (campo === "endereco") {
@@ -254,7 +258,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       if (!id) return perguntar("tabagismo");
       upd.tabagismo = id;
     } else return NAO_TRATADO;
-    await s.from("pacientes").update(upd).eq("id", pac.id); Object.assign(p!, upd);
+    if (Object.keys(upd).length) await s.from("pacientes").update(upd).eq("id", pac.id); Object.assign(p!, upd);
     await s.from("auditoria").insert({ acao: "DADOS_RECEITA", tabela: "pacientes", registro_id: pac.id, dados: { campos: Object.keys(upd) } });
     const l = pend();
     if (l.length) return perguntar(l[0], "Anotado ✓ ");
@@ -498,6 +502,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(8), descricao: "Paciente enviou um arquivo que não pôde ser salvo (falha no download da Meta). Pedir reenvio." });
     return enviar(() => wa.texto(waId, "Não consegui salvar o arquivo que você enviou. Pode tentar mandar de novo? Se continuar, a equipe vai te ajudar."), "falha arquivo");
   }
+  if (arquivo && conv.estado === "questionario" && ctx.item_id === "remedios_lista") return responderQuestionario();
   if (arquivo) {
     if (arquivo.tipo === "foto_progresso") {
       const i = ANGULOS.indexOf(String(ctx.angulo ?? "frente"));
@@ -671,6 +676,15 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
       const { data: tri } = await s.from("respostas_questionario").select("respostas").eq("paciente_id", pac.id).eq("questionario_id", "triagem_inicial").order("iniciado_em", { ascending: false }).limit(1).maybeSingle();
       prefill = { ...((tri?.respostas as Record<string, unknown>) ?? {}) };
     }
+    if (qid === "triagem_inicial") {
+      // Identificação já conhecida (site, cadastro anterior) não é perguntada de novo
+      const { data: pId } = await s.from("pacientes").select("nome, data_nascimento").eq("id", pac.id).maybeSingle();
+      const nomeOk = lerNome(String(pId?.nome ?? ""));
+      prefill = { ...prefill };
+      if (nomeOk && prefill.nome_completo === undefined) prefill.nome_completo = nomeOk;
+      if (pId?.data_nascimento && prefill.data_nascimento === undefined) { prefill.data_nascimento = pId.data_nascimento; prefill.idade = idadeEm(String(pId.data_nascimento)); }
+      if (rid && Object.keys(prefill).length) await s.from("respostas_questionario").update({ respostas: prefill }).eq("id", rid);
+    }
     if (!rid) {
       // Garante a versão do questionário no banco (a FK travou pacientes novos quando o código subiu de versão)
       await s.from("questionarios").upsert({ id: q.id, versao: q.versao, dominio: q.dominio, titulo: q.titulo, definicao: q }, { onConflict: "id,versao", ignoreDuplicates: true });
@@ -708,9 +722,11 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     if (idInterativo?.startsWith(`q:${item.id}:`)) {
       const opId = idInterativo.split(":")[2];
       valor = item.opcoes?.find((o) => o.id === opId)?.valor;
+    } else if (arquivo && item.id === "remedios_lista") {
+      valor = "Foto enviada (ver arquivos do prontuário)";
     } else if (textoLivre) {
       valor = interpretar(item, textoLivre);
-      if (valor === undefined && LLM_ATIVO && !conv.sem_ia) {
+      if (valor === undefined && !item.formato && LLM_ATIVO && !conv.sem_ia) {
         const r = await interpretarResposta(item, textoLivre);
         await s.from("interacoes_ia").insert({ conversa_id: conv.id, finalidade: "interpretar_resposta", modelo: MODELO, entrada: textoLivre.slice(0, 500), saida: { item: item.id, valor: r.valor, bruto: r.bruto } });
         if (r.valor !== null && r.valor !== undefined) valor = r.valor;
@@ -723,7 +739,7 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
         await criarTarefa({ tipo: "escalonamento_conversa", prioridade: "normal", sla_ate: horasDepois(4), descricao: `Dificuldade no item ${item.id} do ${q.id}` });
         return enviar(() => wa.botoes(waId, "Parece que essa pergunta ficou confusa. Quer ajuda de alguém da equipe?", [{ id: "humano", titulo: "Falar com a equipe" }]), "oferta humano");
       }
-      const dica = item.tipo === "numero" ? `Responda só com o número${item.unidade ? ` em ${item.unidade}` : ""}.` : item.tipo === "multipla" ? "Responda com os números separados por vírgula." : "Toque em uma das opções.";
+      const dica = item.formato === "nome" ? "Preciso do nome e sobrenome, sem números." : item.formato === "data" ? "Escreva a data assim: 19/12/1990." : item.tipo === "texto" ? "Responda em poucas palavras." : item.tipo === "numero" ? `Responda só com o número${item.unidade ? ` em ${item.unidade}` : ""}.` : item.tipo === "multipla" ? "Responda com os números separados por vírgula." : "Toque em uma das opções.";
       return enviar(() => wa.perguntar(waId, item, dica), `reforço ${item.id}`);
     }
 
@@ -741,6 +757,8 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     const respostas = { ...(ctx.respostas ?? {}) };
     registrarResposta(item, respostas, valor);
     ctx.conf_peso_max = false;
+    if (item.campo === "nome_completo" && typeof valor === "string") await s.from("pacientes").update({ nome: valor }).eq("id", pac.id);
+    if (item.campo === "data_nascimento" && typeof valor === "string") await s.from("pacientes").update({ data_nascimento: valor }).eq("id", pac.id);
     if (item.campo === "info_adicional" && ALERTA_RELATO.test(String(valor ?? ""))) {
       await criarTarefa({ tipo: "urgencia", prioridade: "urgente", sla_ate: horasDepois(1), descricao: `Relato livre com sinal de alerta na avaliação inicial: "${String(valor).slice(0, 300)}". Contato humano prioritário.` });
       const alerta = "Obrigado por contar. Uma pessoa da equipe vai olhar isso com prioridade. Se estiver acontecendo agora (dor no peito, falta de ar, desmaio ou sangramento), ligue 192 ou vá a um pronto-socorro. Se pensar em se machucar, ligue 188 (CVV, 24 horas).";

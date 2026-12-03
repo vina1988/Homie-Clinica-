@@ -90,6 +90,11 @@ export function historicoDaTriagem(r: Record<string, any>): ItemHistorico[] {
   if (r.usa_anticoncepcional_oral) h.push({ tipo: "medicamento", descricao: "Anticoncepcional oral (absorção pode cair com tirzepatida)" });
   if (r.usa_outro_glp1_prescrito) h.push({ tipo: "medicamento", descricao: "Agonista de GLP-1 prescrito em uso na avaliação" });
   if (r.usa_glp1_sem_prescricao) h.push({ tipo: "medicamento", descricao: "Uso de GLP-1 sem prescrição ou manipulado nos últimos 3 meses" });
+  // Lista livre do paciente: entra como medicamento a confirmar (não alimenta o motor)
+  if (typeof r.remedios_texto === "string" && r.remedios_texto.trim()) {
+    const itens = /^Foto enviada/.test(r.remedios_texto) ? [r.remedios_texto] : r.remedios_texto.split(/[;\n]|,(?=\s*[A-Za-zÀ-ú])(?![^()]*\))/).map((x: string) => x.trim()).filter((x: string) => x.length > 1);
+    for (const it of itens.slice(0, 15)) h.push({ tipo: "medicamento", descricao: `${it.slice(0, 120)} (relato do paciente, a confirmar)` });
+  }
   if (r.gestante) h.push({ tipo: "gineco", descricao: "Gestação (ou possibilidade) informada na avaliação" });
   if (r.lactante) h.push({ tipo: "gineco", descricao: "Amamentação informada na avaliação" });
   if (r.planeja_gravidez) h.push({ tipo: "gineco", descricao: "Planeja engravidar nos próximos 6 meses" });

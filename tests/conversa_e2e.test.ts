@@ -29,7 +29,7 @@ async function responder(de: string, por: Record<string, unknown>, ate?: string)
   while (conv(de).estado === "questionario" && guarda++ < 80) {
     const c = conv(de).contexto as any, it = QUESTIONARIOS[c.qid].itens.find((i: any) => i.id === c.item_id)!;
     if (it.id === ate) break;
-    const v = it.id in por ? por[it.id] : it.tipo === "sim_nao" ? false : it.tipo === "multipla" ? [] : it.tipo === "texto" ? "não sei" : it.tipo === "numero" ? (it.opcional || it.aceitaNaoSei ? "não sei" : 0) : it.opcoes![0].valor;
+    const v = it.id in por ? por[it.id] : it.id === "nome" ? "Paciente Teste" : it.id === "nascimento" ? `10/03/${new Date().getFullYear() - Number(por.idade ?? 40) - 1}` : it.tipo === "sim_nao" ? false : it.tipo === "multipla" ? [] : it.tipo === "texto" ? "não sei" : it.tipo === "numero" ? (it.opcional || it.aceitaNaoSei ? "não sei" : 0) : it.opcoes![0].valor;
     let out;
     if (it.tipo === "numero" || it.tipo === "texto") out = await txt(de, String(v));
     else if (it.tipo === "multipla") out = await txt(de, (v as unknown[]).map((x) => it.opcoes!.find((o: any) => o.valor === x)!.id).join(", ") || "0");
@@ -39,11 +39,11 @@ async function responder(de: string, por: Record<string, unknown>, ate?: string)
   return guarda;
 }
 
-test("paciente típica: consentimento, 25 perguntas, avaliação registrada e tarefa na fila", async () => {
+test("paciente típica: consentimento, 26 perguntas, avaliação registrada e tarefa na fila", async () => {
   const de = "5500099000001";
   validar(await txt(de, "Oi"), "oi"); validar(await toque(de, "canal:s"), "consentimento");
   const n = await responder(de, { idade: 30, sexo: "F", peso: 85, altura: 162, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
-  assert.ok(n <= 26, `${n} perguntas`);
+  assert.ok(n <= 27, `${n} perguntas`);
   const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
   assert.equal(pac.etapa, "aguardando_medico");
   assert.ok(tabelas.avaliacoes.some((a) => a.paciente_id === pac.id && a.rota === "revisao_assincrona"));
@@ -66,7 +66,7 @@ test("ideação (PHQ-9 item 9): acolhimento com CVV na hora e mensagem de urgên
 
 test("menu no meio da avaliação pausa; resposta válida retoma; 'pausar' e 'continuar' funcionam", async () => {
   const de = "5500099000003";
-  await txt(de, "Oi"); await toque(de, "canal:s"); await txt(de, "38"); await toque(de, "q:sexo:M");
+  await txt(de, "Oi"); await toque(de, "canal:s"); await txt(de, "João Teste"); await txt(de, "10/03/1987"); await toque(de, "q:sexo:M");
   await txt(de, "menu");
   assert.equal(conv(de).estado, "questionario_pausado");
   const r = await txt(de, "92");
@@ -90,7 +90,7 @@ test("conversa presa num questionário antigo (contexto sem qid) retoma a avalia
   const c = conv(de); c.estado = "questionario"; c.contexto = {};
   const out = await txt(de, "oi, ainda estou aqui");
   validar(out, "contexto antigo");
-  assert.match(corpo(out.at(-1)), /idade/);
+  assert.match(corpo(out.at(-1)), /nome completo/);
   assert.ok(!out.some((o) => /autorização para o atendimento/.test(corpo(o))), "não pede de novo o consentimento já dado");
 });
 
@@ -137,4 +137,34 @@ test("v5: maior peso abaixo do de hoje pede confirmação uma vez; relato com si
   const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
   assert.ok(tabelas.tarefas.some((t) => t.paciente_id === pac.id && t.tipo === "urgencia" && /Relato livre/.test(String(t.descricao))));
   assert.ok(tabelas.tarefas.some((t) => t.paciente_id === pac.id && /\nRelato do paciente: "tive sangramento/.test(String(t.descricao))));
+});
+
+test("v6: identificação salva no cadastro; foto dos remédios responde a pergunta e a triagem segue", async () => {
+  const de = "5500099000096";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  const por = { idade: 52, sexo: "M", peso: 110, altura: 178, usa_remedios: true, remedios: [], glp_uso: "nao", exames: "nao" };
+  await responder(de, por, "remedios_lista");
+  const pac = tabelas.pacientes.find((p) => p.wa_id === de)!;
+  assert.equal(pac.nome, "Paciente Teste"); assert.ok(pac.data_nascimento);
+  const out = await manda(de, { type: "image", image: { mime_type: "image/jpeg" }, _storage_path: `${pac.id}/documento/receita.jpg`, _mime: "image/jpeg" });
+  validar(out, "foto remédios");
+  const c = conv(de).contexto as any;
+  assert.notEqual(c.item_id, "remedios_lista");
+  assert.match(String(c.respostas.remedios_texto), /Foto enviada/);
+  await responder(de, por);
+  assert.equal(conv(de).estado === "aguardando_medico" || conv(de).estado === "coleta_dados", true);
+});
+
+test("v6: na receita, o e-mail entra depois do endereço; 'não tenho' não trava a coleta", async () => {
+  const de = "5500099000097";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  await responder(de, { idade: 45, sexo: "F", peso: 95, altura: 165, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
+  const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
+  Object.assign(p, { etapa: "em_tratamento", cpf: "52998224725", cep: "01310100", logradouro: "Av. Paulista", numero: "1000", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP", email: null });
+  Object.assign(conv(de), { estado: "acompanhamento", contexto: {} });
+  const r1 = await toque(de, "dados:iniciar");
+  assert.match(corpo(r1.at(-1)), /e-mail/i);
+  const r2 = await txt(de, "nao tenho");
+  validar(r2, "sem e-mail");
+  assert.notEqual(conv(de).estado, "coleta_dados");
 });

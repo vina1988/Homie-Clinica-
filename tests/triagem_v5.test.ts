@@ -8,7 +8,7 @@ const ids = TRIAGEM_INICIAL.itens.map((i) => i.id);
 const item = (id: string) => TRIAGEM_INICIAL.itens.find((i) => i.id === id)!;
 
 test("versão 5 e ordem: peso, altura, maior peso; exames e depois autoavaliação, relato e motivação no fim", () => {
-  assert.equal(TRIAGEM_INICIAL.versao, 5);
+  assert.ok(TRIAGEM_INICIAL.versao >= 5);
   assert.deepEqual(ids.slice(ids.indexOf("peso"), ids.indexOf("peso") + 4), ["peso", "altura", "peso_max_f", "peso_max_m"]);
   assert.deepEqual(ids.slice(-4), ["exames", "saude_auto", "info_extra", "objetivo"]);
   assert.ok(!item("exames").texto.startsWith("Última pergunta"));
@@ -48,4 +48,26 @@ test("tarefa do médico mostra autoavaliação e o relato em linha própria", ()
   assert.ok(d.includes("Saúde autoavaliada: regular."));
   assert.ok(d.includes('\nRelato do paciente: "tenho enxaqueca"'));
   assert.ok(!descricaoAvaliacao(r, { info_adicional: "não" }).includes("Relato"));
+});
+
+import { lerNome, lerNascimento, idadeEm, registrarResposta } from "../supabase/functions/_shared/questionarios.ts";
+import { historicoDaTriagem } from "../supabase/functions/_shared/prontuario.ts";
+
+test("v6: nome completo e data de nascimento abrem a triagem; idade passa a ser calculada", () => {
+  assert.deepEqual(ids.slice(0, 3), ["nome", "nascimento", "idade"]);
+  assert.equal(lerNome("Maria"), null); assert.equal(lerNome("Maria 2 Silva"), null); assert.equal(lerNome("  Maria   da Silva "), "Maria da Silva");
+  assert.equal(lerNascimento("31/02/1990"), null); assert.equal(lerNascimento("10/03/1987"), "1987-03-10");
+  const hoje = new Date(Date.UTC(2026, 11, 2));
+  assert.equal(idadeEm("1990-12-19", hoje), 35); assert.equal(idadeEm("1990-12-01", hoje), 36);
+  assert.ok(lerNascimento(`01/01/${new Date().getFullYear() - 15}`), "menor é aceito na leitura: o motor bloqueia com mensagem própria");
+  const r: Record<string, unknown> = {}; registrarResposta(item("nascimento"), r, "1987-03-10");
+  assert.equal(typeof r.idade, "number"); assert.ok(respondido(item("idade"), r), "idade não é perguntada");
+});
+
+test("v6: remédios em texto livre só para quem usa; viram itens a confirmar no histórico", () => {
+  const it = item("remedios_lista");
+  assert.deepEqual(it.condicao, [{ campo: "usa_remedios", op: "eq", valor: true }]);
+  assert.ok(!/prefer/i.test(it.texto));
+  const h = historicoDaTriagem({ remedios_texto: "losartana 50 mg 1x ao dia, metformina 850 mg (2x ao dia); sinvastatina 20 mg" } as any).filter((x) => /a confirmar/.test(x.descricao));
+  assert.equal(h.length, 3);
 });

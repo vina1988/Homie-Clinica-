@@ -20,6 +20,8 @@ export interface Item {
   opcional?: boolean;
   /** Obrigatória (perguntada a todos, inclusive a quem veio do site), mas aceita "não sei". */
   aceitaNaoSei?: boolean;
+  /** Texto com validação própria: nome completo ou data (dd/mm/aaaa). */
+  formato?: "nome" | "data";
   intro?: string;          // frase curta antes da pergunta (abre um bloco)
   /** Lista múltipla: rótulo da linha "0" (nenhuma), sempre mostrada primeiro. */
   nenhuma?: string;
@@ -204,10 +206,13 @@ const COMORB_LISTA = ["pre_diabetes", "has", "dislipidemia", "dcv", "ic", "mash"
 const GLP_ATIVO: Condicao[] = [{ campo: "glp1.uso", op: "umde", valor: ["atual", "recente"] }];
 
 export const TRIAGEM_INICIAL: Questionario = {
-  id: "triagem_inicial", versao: 5, dominio: "medico", titulo: "Avaliação inicial",
+  id: "triagem_inicial", versao: 6, dominio: "medico", titulo: "Avaliação inicial",
   itens: [
     // 1. Dados básicos (IMC)
-    { id: "idade", campo: "idade", intro: "Primeiro, alguns dados básicos.", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
+    { id: "nome", campo: "nome_completo", intro: "Primeiro, seus dados de identificação.", texto: "Qual o seu *nome completo*? (como no documento)", tipo: "texto", formato: "nome", bloco: "Identificação do paciente" },
+    { id: "nascimento", campo: "data_nascimento", texto: "Qual a sua *data de nascimento*? (ex.: 19/12/1990)", tipo: "texto", formato: "data", bloco: "Identificação do paciente",
+      deriva: (v, r) => { if (typeof v === "string") r.idade = idadeEm(v); } },
+    { id: "idade", campo: "idade", intro: "Agora, alguns dados básicos.", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
     { id: "sexo", campo: "sexo", texto: "Qual o seu sexo biológico? Usamos só para os cálculos de saúde.", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
     { id: "peso", campo: "peso_kg", texto: "Qual o seu peso hoje, em kg? Se puder, pese-se de manhã, sem roupa pesada.", tipo: "numero", min: 35, max: 350, unidade: "kg", bloco: "B1" },
     { id: "altura", campo: "altura_cm", texto: "E a sua altura, em centímetros? (ex.: 168)", tipo: "numero", min: 120, max: 230, unidade: "cm", bloco: "B1" },
@@ -275,6 +280,7 @@ export const TRIAGEM_INICIAL: Questionario = {
         r.meds_ganho_peso = ["antipsicotico_estabilizador", "corticoide_cronico", "antidepressivo", "anticonvulsivante"].filter((x) => tem(v, x));
         if (!tem(v, "antidepressivo") && !tem(v, "antipsicotico_estabilizador") && r.psiquiatrico_instavel === undefined) r.psiquiatrico_instavel = false;
       } },
+    { id: "remedios_lista", campo: "remedios_texto", texto: "Escreva o nome e a dose dos remédios que você usa (ex.: losartana 50 mg, 1 vez ao dia). Ou, se for mais fácil, mande uma *foto* da receita ou das caixas.", tipo: "texto", condicao: [{ campo: "usa_remedios", op: "eq", valor: true }], bloco: "ABESO (avaliação inicial): reconciliação medicamentosa" },
     { id: "assist_dm", campo: "tem_medico_assistente_diabetes", texto: "Algum médico acompanha o seu diabetes hoje?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "usa_insulina_ou_sulfonilureia", op: "eq", valor: true }], bloco: "B2" },
     { id: "psiq", campo: "psiquiatrico_instavel", texto: "Nos últimos 6 meses, você foi internado(a) ou mudou de remédio psiquiátrico?", tipo: "sim_nao", opcoes: SN, condicao: [{ campo: "meds_ganho_peso", op: "algumde", valor: ["antidepressivo", "antipsicotico_estabilizador"] }], bloco: "B3" },
 
@@ -467,6 +473,28 @@ export function proximoItem(q: Questionario, indiceAtual: number, resp: Record<s
   return -1;
 }
 
+/** Idade em anos completos a partir de "aaaa-mm-dd". */
+export function idadeEm(iso: string, hoje = new Date()): number {
+  const [a, m, d] = iso.split("-").map(Number);
+  let idade = hoje.getUTCFullYear() - a;
+  if (hoje.getUTCMonth() + 1 < m || (hoje.getUTCMonth() + 1 === m && hoje.getUTCDate() < d)) idade--;
+  return idade;
+}
+/** Data de nascimento (dd/mm/aaaa) → "aaaa-mm-dd"; aceita menores (o motor bloqueia com mensagem própria). */
+export function lerNascimento(v: string, hoje = new Date()): string | null {
+  const m = (v ?? "").trim().match(/^(\d{1,2})[\/\.\- ]?(\d{1,2})[\/\.\- ]?(\d{4})$/);
+  if (!m) return null;
+  const [dd, mm, aaaa] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const dt = new Date(Date.UTC(aaaa, mm - 1, dd));
+  if (dt.getUTCDate() !== dd || dt.getUTCMonth() !== mm - 1 || dt > hoje) return null;
+  const iso = dt.toISOString().slice(0, 10);
+  return idadeEm(iso, hoje) > 110 ? null : iso;
+}
+/** Nome completo: ao menos nome e sobrenome, sem números. */
+export function lerNome(v: string): string | null {
+  const n = (v ?? "").replace(/\s+/g, " ").trim();
+  return n.split(" ").length >= 2 && !/\d/.test(n) && n.length <= 120 ? n : null;
+}
 /** Relato livre útil (descarta "não", "nada" e equivalentes). */
 export function relatoLivre(v: unknown): string | null {
   const t = typeof v === "string" ? v.trim() : "";
@@ -485,6 +513,8 @@ export function itensFaltantes(q: Questionario, resp: Record<string, unknown>): 
 export function interpretar(item: Item, texto: string): unknown {
   const t = texto.trim().toLowerCase();
   if ((item.opcional || item.aceitaNaoSei) && /^(n[aã]o sei|pular|sei l[aá]|n[aã]o lembro|n[aã]o medi|n[aã]o tenho( fita)?)\.?$/.test(t)) return null;
+  if (item.formato === "nome") return lerNome(texto) ?? undefined;
+  if (item.formato === "data") return lerNascimento(texto) ?? undefined;
   if (item.tipo === "texto") return texto.trim().slice(0, 500);
   if (item.tipo === "numero") {
     const m = t.replace(",", ".").match(/-?\d+(\.\d+)?/); if (!m) return undefined;
