@@ -21,7 +21,7 @@ export interface Item {
   /** Obrigatória (perguntada a todos, inclusive a quem veio do site), mas aceita "não sei". */
   aceitaNaoSei?: boolean;
   /** Texto com validação própria: nome completo ou data (dd/mm/aaaa). */
-  formato?: "nome" | "data";
+  formato?: "nome" | "data" | "cep";
   intro?: string;          // frase curta antes da pergunta (abre um bloco)
   /** Lista múltipla: rótulo da linha "0" (nenhuma), sempre mostrada primeiro. */
   nenhuma?: string;
@@ -212,8 +212,8 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "nome", campo: "nome_completo", intro: "Primeiro, seus dados de identificação.", texto: "Qual o seu *nome completo*? (como no documento)", tipo: "texto", formato: "nome", bloco: "Identificação do paciente" },
     { id: "nascimento", campo: "data_nascimento", texto: "Qual a sua *data de nascimento*? (ex.: 19/12/1990)", tipo: "texto", formato: "data", bloco: "Identificação do paciente",
       deriva: (v, r) => { if (typeof v === "string") r.idade = idadeEm(v); } },
-    { id: "idade", campo: "idade", intro: "Agora, alguns dados básicos.", texto: "Qual a sua idade?", tipo: "numero", min: 12, max: 110, unidade: "anos", bloco: "B2" },
-    { id: "sexo", campo: "sexo", texto: "Qual o seu sexo biológico? Usamos só para os cálculos de saúde.", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
+    { id: "cep", campo: "cep", texto: "Qual o *CEP* da sua casa? (usamos para saber sua cidade e se já entregamos na sua região). Se não souber, responda \"não sei\".", tipo: "texto", formato: "cep", aceitaNaoSei: true, bloco: "Identificação do paciente" },
+    { id: "sexo", campo: "sexo", intro: "Agora, alguns dados básicos.", texto: "Qual o seu sexo biológico? Usamos só para os cálculos de saúde.", tipo: "escolha", opcoes: [{ id: "F", titulo: "Feminino", valor: "F" }, { id: "M", titulo: "Masculino", valor: "M" }], bloco: "B1" },
     { id: "peso", campo: "peso_kg", texto: "Qual o seu peso hoje, em kg? Se puder, pese-se de manhã, sem roupa pesada.", tipo: "numero", min: 35, max: 350, unidade: "kg", bloco: "B1" },
     { id: "altura", campo: "altura_cm", texto: "E a sua altura, em centímetros? (ex.: 168)", tipo: "numero", min: 120, max: 230, unidade: "cm", bloco: "B1" },
     { id: "peso_max_f", campo: "peso_max_vida_kg", texto: "Qual foi o maior peso que você já teve na vida (fora de gestação)? Se não lembrar, responda \"não sei\".", tipo: "numero", min: 35, max: 400, unidade: "kg", condicao: [{ campo: "sexo", op: "eq", valor: "F" }], bloco: "ABESO R8", aceitaNaoSei: true },
@@ -515,6 +515,7 @@ export function interpretar(item: Item, texto: string): unknown {
   if ((item.opcional || item.aceitaNaoSei) && /^(n[aã]o sei|pular|sei l[aá]|n[aã]o lembro|n[aã]o medi|n[aã]o tenho( fita)?)\.?$/.test(t)) return null;
   if (item.formato === "nome") return lerNome(texto) ?? undefined;
   if (item.formato === "data") return lerNascimento(texto) ?? undefined;
+  if (item.formato === "cep") { const d = texto.replace(/\D/g, ""); return d.length === 8 ? d : undefined; }
   if (item.tipo === "texto") return texto.trim().slice(0, 500);
   if (item.tipo === "numero") {
     const m = t.replace(",", ".").match(/-?\d+(\.\d+)?/); if (!m) return undefined;

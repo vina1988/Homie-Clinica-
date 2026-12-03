@@ -66,7 +66,7 @@ test("ideação (PHQ-9 item 9): acolhimento com CVV na hora e mensagem de urgên
 
 test("menu no meio da avaliação pausa; resposta válida retoma; 'pausar' e 'continuar' funcionam", async () => {
   const de = "5500099000003";
-  await txt(de, "Oi"); await toque(de, "canal:s"); await txt(de, "João Teste"); await txt(de, "10/03/1987"); await toque(de, "q:sexo:M");
+  await txt(de, "Oi"); await toque(de, "canal:s"); await txt(de, "João Teste"); await txt(de, "10/03/1987"); await txt(de, "não sei"); await toque(de, "q:sexo:M");
   await txt(de, "menu");
   assert.equal(conv(de).estado, "questionario_pausado");
   const r = await txt(de, "92");
@@ -167,4 +167,18 @@ test("v6: na receita, o e-mail entra depois do endereço; 'não tenho' não trav
   const r2 = await txt(de, "nao tenho");
   validar(r2, "sem e-mail");
   assert.notEqual(conv(de).estado, "coleta_dados");
+});
+
+test("v6: CEP fora da cobertura avisa no início, marca a lista de aviso e a triagem segue", async () => {
+  (tabelas as any).cobertura_entrega = [{ id: "r1", uf: "RJ", cep_inicio: "20000000", cep_fim: "23799999", ativo: true }];
+  const de = "5500099000098";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  const por = { idade: 40, sexo: "F", peso: 92, altura: 163, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" };
+  await responder(de, por, "cep");
+  const out = await txt(de, "69005-000");
+  assert.ok(out.some((o) => /ainda não fazemos entrega/.test(corpo(o))), "sem aviso de cobertura");
+  assert.equal(conv(de).estado, "questionario");
+  const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
+  assert.equal(p.fora_cobertura, true); assert.ok(p.aviso_entrega_desde);
+  (tabelas as any).cobertura_entrega = [];
 });

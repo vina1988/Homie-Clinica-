@@ -23,7 +23,7 @@ function padrao(it: Item, resp: Record<string, unknown>) {
   if (it.tipo === "numero") return it.opcional ? null : (it.campo === "idade" ? resp.idade : 0);
   return it.opcoes![0].valor;
 }
-const comum = { idade: 38, sexo: "F", peso: 98, altura: 165 };
+const comum = { idade: 38, nascimento: `${new Date().getUTCFullYear() - 39}-01-15`, sexo: "F", peso: 98, altura: 165 };
 const personas: Persona[] = [
   { nome: "saudável", base: {}, v4: {} },
   { nome: "diabetes tipo 1", base: { dm1: true }, v4: { doencas: ["dm"], dm_tipo: "1" } },
@@ -61,7 +61,7 @@ function respostasV3(p: Persona) {
 
 test("v4 leva às mesmas rotas, flags e cenários do motor que a v3 (20 personas)", () => {
   for (const p of personas) {
-    const { resp } = percorrer(TRIAGEM_INICIAL, {}, { idade: comum.idade, sexo: comum.sexo, peso: comum.peso, altura: comum.altura, ...p.v4 });
+    const { resp } = percorrer(TRIAGEM_INICIAL, {}, { nascimento: comum.nascimento, sexo: comum.sexo, peso: comum.peso, altura: comum.altura, ...p.v4 });
     const r3 = respostasV3(p);
     // a v4 herda do percurso as respostas de caneta (primeira opção = "uso hoje"); a v3 equivalente usa o mesmo
     r3.glp1 = resp.glp1;

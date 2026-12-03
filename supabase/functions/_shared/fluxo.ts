@@ -39,7 +39,7 @@ export async function registrarAvaliacaoInicial(s: SupabaseClient<any, any, any>
     .eq("paciente_id", pacienteId).eq("tipo", "urgencia").in("status", ["aberta", "em_andamento"]).like("descricao", "PHQ-9 item 9%");
   await s.from("tarefas").insert({
     paciente_id: pacienteId, avaliacao_id: av.id, tipo: TIPO_TAREFA[r.rota], prioridade: r.prioridade, sla_ate: horasDepois(r.sla_horas),
-    descricao: descricaoAvaliacao(r, respostas),
+    descricao: descricaoAvaliacao(r, { ...respostas, _fora_cobertura: (await s.from("pacientes").select("fora_cobertura").eq("id", pacienteId).maybeSingle()).data?.fora_cobertura === true }),
   });
   const flex = r.nos.N1 === "elegivel_flex_imc27_sem_comorbidade";
   await s.from("pacientes").update({
@@ -74,5 +74,6 @@ export function descricaoAvaliacao(r: any, respostas: Record<string, unknown> = 
     (desvios.length ? ` Flexibilizações: ${desvios.join("; ")}.` : "") +
     (antes.length ? ` Antes da receita: ${antes.join("; ")}.` : "") +
     (SAUDE_TXT[respostas.saude_autoavaliacao as string] ? ` Saúde autoavaliada: ${SAUDE_TXT[respostas.saude_autoavaliacao as string]}.` : "") +
+    (respostas._fora_cobertura ? " Fora da área de entrega: receita para farmácia local e aviso quando a entrega chegar." : "") +
     (relatoLivre(respostas.info_adicional) ? `\nRelato do paciente: "${relatoLivre(respostas.info_adicional)!.slice(0, 500)}"` : "");
 }

@@ -66,7 +66,7 @@ export async function autenticar(req: Request): Promise<Sessao | null> {
 /** Requisitos por ação. Ação fora do mapa = negada. */
 export const ACOES: Record<string, Record<string, Requisito>> = {
   kanban: {
-    listar: ["fila", "ver"], prontidao: ["equipe", "administrar"], tarefas: ["fila", "ver"], serie: ["fila", "ver"], mover: ["fila", "decidir"], concluir: ["fila", "editar"],
+    listar: ["fila", "ver"], prontidao: ["equipe", "administrar"], cobertura_listar: ["fila", "ver"], cobertura_salvar: ["equipe", "administrar"], cobertura_desativar: ["equipe", "administrar"], cobertura_avisado: ["fila", "editar"], tarefas: ["fila", "ver"], serie: ["fila", "ver"], mover: ["fila", "decidir"], concluir: ["fila", "editar"],
     reengajar: ["conversa", "editar"], mensagens: ["conversa", "ver"], responder: ["conversa", "editar"], conversas: ["conversa", "ver"], conversa_modo: ["conversa", "editar"], canal_qualidade: ["conversa", "administrar"], canal_melhoria_salvar: ["conversa", "administrar"], ia_fila: ["conversa", "ver"], ia_validar: ["conversa", "editar"], ia_politica: ["conversa", "ver"], ia_politica_salvar: ["equipe", "administrar"],
     indicadores: ["indicadores", "ver"], equipe: ["equipe", "ver"], semear: ["equipe", "administrar"], marcar_teste: ["equipe", "administrar"],
     respostas: ["protocolo", "ver"], resposta_usar: ["conversa", "editar"], resposta_salvar: ["protocolo", "editar"], resposta_status: ["protocolo", "administrar"],

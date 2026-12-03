@@ -11,6 +11,7 @@
 import { db, horasDepois } from "./db.ts";
 import * as wa from "./whatsapp.ts";
 import { emailValido } from "./email.ts";
+import { verificarCobertura, mensagemForaCobertura } from "./cobertura.ts";
 import { emailConsulta } from "./teleconsulta.ts";
 import { classificar, interpretarResposta, LLM_ATIVO, MODELO } from "./llm.ts";
 import { proporSaida, avisoEmRevisao } from "./ia_saida.ts";
@@ -244,6 +245,11 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     else if (campo === "endereco") {
       const cep = normalizarCEP(v);
       if (cep) { const e = await buscarCEP(cep); if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep; }
+      if (cep && !p!.cep) {
+        const ok = await verificarCobertura(s, cep, (upd.uf as string) ?? null);
+        Object.assign(upd, ok ? { fora_cobertura: false, aviso_entrega_desde: null } : { fora_cobertura: true, aviso_entrega_desde: new Date().toISOString() });
+        if (!ok && modo === "cadastro") { const t = mensagemForaCobertura((upd.cidade as string) ?? null, (upd.uf as string) ?? null); await enviar(() => wa.texto(waId, t), "aviso fora da cobertura"); }
+      }
       else return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
       if (!upd.cidade) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(() => wa.texto(waId, t), t); }
     } else if (campo === "endereco_manual") {
@@ -678,10 +684,11 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     }
     if (qid === "triagem_inicial") {
       // Identificação já conhecida (site, cadastro anterior) não é perguntada de novo
-      const { data: pId } = await s.from("pacientes").select("nome, data_nascimento").eq("id", pac.id).maybeSingle();
+      const { data: pId } = await s.from("pacientes").select("nome, data_nascimento, cep").eq("id", pac.id).maybeSingle();
       const nomeOk = lerNome(String(pId?.nome ?? ""));
       prefill = { ...prefill };
       if (nomeOk && prefill.nome_completo === undefined) prefill.nome_completo = nomeOk;
+      if (pId?.cep && prefill.cep === undefined) prefill.cep = String(pId.cep).replace(/\D/g, "");
       if (pId?.data_nascimento && prefill.data_nascimento === undefined) { prefill.data_nascimento = pId.data_nascimento; prefill.idade = idadeEm(String(pId.data_nascimento)); }
       if (rid && Object.keys(prefill).length) await s.from("respostas_questionario").update({ respostas: prefill }).eq("id", rid);
     }
@@ -759,6 +766,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     ctx.conf_peso_max = false;
     if (item.campo === "nome_completo" && typeof valor === "string") await s.from("pacientes").update({ nome: valor }).eq("id", pac.id);
     if (item.campo === "data_nascimento" && typeof valor === "string") await s.from("pacientes").update({ data_nascimento: valor }).eq("id", pac.id);
+    if (item.campo === "cep" && typeof valor === "string") {
+      // CEP no início: cidade/UF para o cadastro e aviso honesto se a entrega ainda não chega lá (o atendimento segue)
+      const e = await buscarCEP(valor).catch(() => null);
+      const upd: Record<string, unknown> = { cep: e?.cep ?? normalizarCEP(valor) };
+      if (e) Object.assign(upd, { logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true });
+      const ok = await verificarCobertura(s, valor, e?.uf ?? null);
+      Object.assign(upd, ok ? { fora_cobertura: false, aviso_entrega_desde: null } : { fora_cobertura: true, aviso_entrega_desde: new Date().toISOString() });
+      await s.from("pacientes").update(upd).eq("id", pac.id);
+      if (!ok) { const t = mensagemForaCobertura(e?.cidade ?? null, e?.uf ?? null); await enviar(() => wa.texto(waId, t), "aviso fora da cobertura"); }
+    }
     if (item.campo === "info_adicional" && ALERTA_RELATO.test(String(valor ?? ""))) {
       await criarTarefa({ tipo: "urgencia", prioridade: "urgente", sla_ate: horasDepois(1), descricao: `Relato livre com sinal de alerta na avaliação inicial: "${String(valor).slice(0, 300)}". Contato humano prioritário.` });
       const alerta = "Obrigado por contar. Uma pessoa da equipe vai olhar isso com prioridade. Se estiver acontecendo agora (dor no peito, falta de ar, desmaio ou sangramento), ligue 192 ou vá a um pronto-socorro. Se pensar em se machucar, ligue 188 (CVV, 24 horas).";

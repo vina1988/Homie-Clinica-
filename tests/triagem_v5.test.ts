@@ -54,14 +54,15 @@ import { lerNome, lerNascimento, idadeEm, registrarResposta } from "../supabase/
 import { historicoDaTriagem } from "../supabase/functions/_shared/prontuario.ts";
 
 test("v6: nome completo e data de nascimento abrem a triagem; idade passa a ser calculada", () => {
-  assert.deepEqual(ids.slice(0, 3), ["nome", "nascimento", "idade"]);
+  assert.deepEqual(ids.slice(0, 4), ["nome", "nascimento", "cep", "sexo"]);
+  assert.ok(!ids.includes("idade"), "idade sai: é calculada pela data de nascimento");
   assert.equal(lerNome("Maria"), null); assert.equal(lerNome("Maria 2 Silva"), null); assert.equal(lerNome("  Maria   da Silva "), "Maria da Silva");
   assert.equal(lerNascimento("31/02/1990"), null); assert.equal(lerNascimento("10/03/1987"), "1987-03-10");
   const hoje = new Date(Date.UTC(2026, 11, 2));
   assert.equal(idadeEm("1990-12-19", hoje), 35); assert.equal(idadeEm("1990-12-01", hoje), 36);
   assert.ok(lerNascimento(`01/01/${new Date().getFullYear() - 15}`), "menor é aceito na leitura: o motor bloqueia com mensagem própria");
   const r: Record<string, unknown> = {}; registrarResposta(item("nascimento"), r, "1987-03-10");
-  assert.equal(typeof r.idade, "number"); assert.ok(respondido(item("idade"), r), "idade não é perguntada");
+  assert.equal(typeof r.idade, "number");
 });
 
 test("v6: remédios em texto livre só para quem usa; viram itens a confirmar no histórico", () => {
@@ -70,4 +71,12 @@ test("v6: remédios em texto livre só para quem usa; viram itens a confirmar no
   assert.ok(!/prefer/i.test(it.texto));
   const h = historicoDaTriagem({ remedios_texto: "losartana 50 mg 1x ao dia, metformina 850 mg (2x ao dia); sinvastatina 20 mg" } as any).filter((x) => /a confirmar/.test(x.descricao));
   assert.equal(h.length, 3);
+});
+
+import { cobre } from "../supabase/functions/_shared/cobertura.ts";
+test("cobertura: sem regra = Brasil todo; UF inteira; faixa de CEP; regra inativa não conta", () => {
+  assert.ok(cobre([], "69000000", "AM"));
+  const r = [{ uf: "SP", cep_inicio: null, cep_fim: null }, { uf: "RJ", cep_inicio: "20000000", cep_fim: "23799999" }];
+  assert.ok(cobre(r, "01310100", "SP")); assert.ok(cobre(r, "22041001", "RJ")); assert.ok(!cobre(r, "24000000", "RJ")); assert.ok(!cobre(r, "69000000", "AM"));
+  assert.ok(cobre([{ uf: "SP", cep_inicio: null, cep_fim: null, ativo: false }], "69000000", "AM"));
 });

@@ -24,6 +24,7 @@
   *  indicadores { canal?, coorte? }                  → painel de operação e desfecho clínico (clinica.indicadores)
  *  listar/tarefas aceitam { canal } para filtrar pela origem do paciente
  */
+import { cobre, type Regra } from "../_shared/cobertura.ts";
 import { duplicadoRecente, rotuloIA } from "../_shared/experiencia.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { exigir, eMedico } from "../_shared/acesso.ts";
@@ -64,6 +65,35 @@ Deno.serve(async (req) => {
       return json({ cards: data, canais });
     }
 
+    if (b.acao === "cobertura_listar") {
+      // Regras de entrega e pacientes que aguardam aviso; "agora_coberto" recalcula com as regras de hoje
+      const [{ data: regras }, { data: espera }] = await Promise.all([
+        s.from("cobertura_entrega").select("id, uf, cep_inicio, cep_fim, observacao, ativo, created_at").eq("ativo", true).order("uf"),
+        s.from("pacientes").select("id, nome, cidade, uf, cep, etapa, aviso_entrega_desde, aviso_entrega_enviado_em").eq("teste", false).not("aviso_entrega_desde", "is", null).is("aviso_entrega_enviado_em", null).order("aviso_entrega_desde"),
+      ]);
+      return json({ regras, espera: (espera ?? []).map((p: any) => ({ ...p, agora_coberto: cobre((regras ?? []) as Regra[], p.cep, p.uf) })) });
+    }
+    if (b.acao === "cobertura_salvar") {
+      const uf = String(b.uf ?? "").trim().toUpperCase(); if (!/^[A-Z]{2}$/.test(uf)) return json({ erro: "UF inválida (ex.: SP)" }, 400);
+      const ci = b.cep_inicio ? String(b.cep_inicio).replace(/\D/g, "") : null, cf = b.cep_fim ? String(b.cep_fim).replace(/\D/g, "") : null;
+      if ((ci === null) !== (cf === null) || (ci && (ci.length !== 8 || cf!.length !== 8 || ci > cf!))) return json({ erro: "Faixa de CEP inválida: informe início e fim com 8 números (início ≤ fim) ou deixe os dois vazios para o estado inteiro." }, 400);
+      const { data, error } = await s.from("cobertura_entrega").insert({ uf, cep_inicio: ci, cep_fim: cf, observacao: b.observacao ? String(b.observacao).slice(0, 200) : null, criado_por: prof?.id ?? null }).select("id").single();
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ ator: prof?.id ?? null, acao: "COBERTURA_INCLUIDA", tabela: "cobertura_entrega", registro_id: data.id, dados: { uf, ci, cf } });
+      return json({ ok: true });
+    }
+    if (b.acao === "cobertura_desativar") {
+      const { error } = await s.from("cobertura_entrega").update({ ativo: false }).eq("id", b.id);
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ ator: prof?.id ?? null, acao: "COBERTURA_DESATIVADA", tabela: "cobertura_entrega", registro_id: b.id, dados: {} });
+      return json({ ok: true });
+    }
+    if (b.acao === "cobertura_avisado") {
+      const { error } = await s.from("pacientes").update({ aviso_entrega_enviado_em: new Date().toISOString(), fora_cobertura: false }).eq("id", b.paciente_id);
+      if (error) return json({ erro: error.message }, 400);
+      await s.from("auditoria").insert({ ator: prof?.id ?? null, acao: "AVISO_ENTREGA_REGISTRADO", tabela: "pacientes", registro_id: b.paciente_id, dados: {} });
+      return json({ ok: true });
+    }
     if (b.acao === "prontidao") {
       // O que ainda impede a equipe de operar: conteúdos sem aprovação, equipe, certificado, modelos da Meta e filas
       const conta = async (tab: string, filtro?: (q: any) => any) => { let q = s.from(tab).select("*", { count: "exact", head: true }); if (filtro) q = filtro(q); return (await q).count ?? 0; };
