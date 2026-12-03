@@ -80,3 +80,14 @@ test("cobertura: sem regra = Brasil todo; UF inteira; faixa de CEP; regra inativ
   assert.ok(cobre(r, "01310100", "SP")); assert.ok(cobre(r, "22041001", "RJ")); assert.ok(!cobre(r, "24000000", "RJ")); assert.ok(!cobre(r, "69000000", "AM"));
   assert.ok(cobre([{ uf: "SP", cep_inicio: null, cep_fim: null, ativo: false }], "69000000", "AM"));
 });
+
+test("textos revisados: gestação com descrição, lista de situações (inclui cirurgia), remédios; AUDIT-C no histórico por sexo", () => {
+  const g = item("gestacao").opcoes!;
+  assert.ok(g.every((o) => o.titulo.length <= 24));
+  assert.equal(g.find((o) => o.id === "gravida")!.descricao, "ou acho que posso estar");
+  assert.match(item("doencas").texto, /^Quais destas situações você tem ou já teve\? Considere só o que um médico confirmou\./);
+  assert.match(item("usa_remedios").texto, /Vitaminas não precisam entrar/);
+  const f = historicoDaTriagem({ sexo: "F", auditc: [1, 1, 1] } as any).find((x) => /AUDIT-C/.test(x.descricao))!;
+  const m = historicoDaTriagem({ sexo: "M", auditc: [1, 1, 1] } as any).find((x) => /AUDIT-C/.test(x.descricao))!;
+  assert.match(f.descricao, /uso de risco/); assert.doesNotMatch(m.descricao, /uso de risco/);
+});

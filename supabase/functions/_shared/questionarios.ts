@@ -7,7 +7,7 @@ import { RASTREIO_BEM_ESTAR } from "./rastreio.ts";
 
 export type TipoItem = "numero" | "sim_nao" | "escolha" | "multipla" | "texto";
 export interface Condicao { campo: string; op: "eq" | "gte" | "lte" | "in" | "naovazio" | "umde" | "soma_gte" | "algumde"; valor?: unknown }
-export interface Opcao { id: string; titulo: string; valor: unknown }
+export interface Opcao { id: string; titulo: string; valor: unknown; /** Linha menor abaixo do título nas listas do WhatsApp (até 72 caracteres). */ descricao?: string }
 export interface Item {
   id: string;
   campo: string;           // caminho em Respostas (ex.: "phq9.0", "comorbidades")
@@ -221,8 +221,8 @@ export const TRIAGEM_INICIAL: Questionario = {
 
     // 2. Gestação: uma pergunta no lugar de três
     { id: "gestacao", campo: "gestacao", intro: "Agora, perguntas de segurança.", texto: "Alguma destas situações vale para você hoje?", tipo: "escolha", opcoes: [
-      { id: "nao", titulo: "Nenhuma destas", valor: "nenhuma" }, { id: "gravida", titulo: "Grávida ou posso estar", valor: "gravida" },
-      { id: "amamenta", titulo: "Estou amamentando", valor: "amamentando" }, { id: "planeja", titulo: "Quero engravidar em 6m", valor: "planeja" },
+      { id: "nao", titulo: "Nenhuma destas", valor: "nenhuma" }, { id: "gravida", titulo: "Estou grávida", descricao: "ou acho que posso estar", valor: "gravida" },
+      { id: "amamenta", titulo: "Estou amamentando", valor: "amamentando" }, { id: "planeja", titulo: "Quero engravidar", descricao: "nos próximos 6 meses", valor: "planeja" },
     ], condicao: [{ campo: "sexo", op: "eq", valor: "F" }, { campo: "idade", op: "lte", valor: 55 }], preenche: ["gestante", "lactante", "planeja_gravidez"], bloco: "OMS C5",
       deriva: (v, r) => { r.gestante = v === "gravida"; r.lactante = v === "amamentando"; r.planeja_gravidez = v === "planeja"; } },
 
@@ -231,7 +231,7 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "alergia", campo: "hipersensibilidade_glp1", texto: "Você já teve alergia a alguma caneta ou remédio para emagrecer ou para diabetes (como Ozempic, Wegovy, Mounjaro ou Saxenda)?", tipo: "sim_nao", opcoes: SN, bloco: "B2" },
 
     // 4. Doenças: lista única; o aprofundamento vem só para o que foi marcado
-    { id: "doencas", campo: "doencas_v4", intro: "Sobre a sua saúde.", texto: "Algum médico já disse que você tem ou teve alguma destas? Responda com os números separados por vírgula (ex.: 3, 4).", tipo: "multipla", nenhuma: "Nenhuma destas", opcoes: [
+    { id: "doencas", campo: "doencas_v4", intro: "Sobre a sua saúde.", texto: "Quais destas situações você tem ou já teve? Considere só o que um médico confirmou. Responda com os números separados por vírgula (ex.: 3, 4).", tipo: "multipla", nenhuma: "Nenhuma destas", opcoes: [
       { id: "1", titulo: "Diabetes", valor: "dm" }, { id: "2", titulo: "Pré-diabetes", valor: "pre_diabetes" },
       { id: "3", titulo: "Pressão alta", valor: "has" }, { id: "4", titulo: "Colesterol ou triglicérides alto", valor: "dislipidemia" },
       { id: "5", titulo: "Infarto, AVC ou stent", valor: "dcv" }, { id: "6", titulo: "Insuficiência cardíaca", valor: "ic" },
@@ -264,7 +264,7 @@ export const TRIAGEM_INICIAL: Questionario = {
     { id: "doenca_outra", campo: "doencas_outras", texto: "Qual outra doença? Escreva em poucas palavras.", tipo: "texto", condicao: [{ campo: "doencas_v4", op: "in", valor: "outra" }], bloco: "B1", opcional: true },
 
     // 5. Remédios: porta + lista única
-    { id: "usa_remedios", campo: "usa_remedios", intro: "Agora sobre remédios.", texto: "Você usa algum remédio todos os dias, ou com frequência? Não conte vitaminas.", tipo: "sim_nao", opcoes: SN,
+    { id: "usa_remedios", campo: "usa_remedios", intro: "Agora sobre remédios.", texto: "Você toma algum remédio todos os dias ou com frequência? (Vitaminas não precisam entrar.)", tipo: "sim_nao", opcoes: SN,
       preenche: ["usa_insulina_ou_sulfonilureia", "usa_med_janela_estreita", "meds_ganho_peso"], bloco: "B2",
       deriva: (v, r) => { if (v === false) { r.usa_insulina_ou_sulfonilureia = false; r.usa_anticoncepcional_oral = false; r.usa_med_janela_estreita = false; r.meds_ganho_peso = []; r.remedios_v4 = []; if (r.psiquiatrico_instavel === undefined) r.psiquiatrico_instavel = false; } } },
     { id: "remedios", campo: "remedios_v4", texto: "Quais destes você usa? Responda com os números separados por vírgula.", tipo: "multipla", nenhuma: "Nenhum destes", opcoes: [
@@ -355,7 +355,7 @@ export const COMPLEMENTO_PERFIL: Questionario = {
     { id: "gi_previo", campo: "gi_previo", texto: "Mesmo sem remédio, você costuma ter algum destes? Responda com os números.", tipo: "multipla", nenhuma: "Nenhum destes", opcoes: [
       { id: "1", titulo: "Enjoo", valor: "nausea" }, { id: "2", titulo: "Refluxo ou azia", valor: "refluxo" }, { id: "3", titulo: "Intestino preso", valor: "constipacao" },
     ], bloco: "Bula (efeitos gastrointestinais)" },
-    { id: "comorb_extra", campo: "comorbidades_extra", texto: "Algum médico já disse que você tem alguma destas? Responda com os números.", tipo: "multipla", nenhuma: "Nenhuma destas", opcoes: [
+    { id: "comorb_extra", campo: "comorbidades_extra", texto: "Você tem alguma destas condições? Considere só o que um médico confirmou. Responda com os números.", tipo: "multipla", nenhuma: "Nenhuma destas", opcoes: [
       { id: "1", titulo: "Refluxo", valor: "drge" }, { id: "2", titulo: "Artrose no joelho", valor: "oa_joelho" }, { id: "3", titulo: "Testosterona baixa", valor: "hipogonadismo" },
     ], bloco: "ABESO R24", deriva: (v, r) => { r.comorbidades = uniq([...((r.comorbidades as string[]) ?? []).filter((x) => !["drge", "oa_joelho", "hipogonadismo"].includes(x)), ...((v as string[]) ?? [])]); } },
     { id: "tabaco", campo: "tabagismo", texto: "Você fuma (cigarro, vape ou outro)?", tipo: "escolha", opcoes: [

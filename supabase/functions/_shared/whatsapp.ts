@@ -74,7 +74,7 @@ export function perguntar(to: string, item: Item, progresso: string) {
     return botoes(to, corpo, ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo })));
   }
   if (item.tipo === "escolha" && ops.length <= 10) {
-    return lista(to, corpo, "Escolher", ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo.slice(0, 24), descricao: o.titulo.length > 24 ? o.titulo : undefined })));
+    return lista(to, corpo, "Escolher", ops.map((o) => ({ id: `q:${item.id}:${o.id}`, titulo: o.titulo.slice(0, 24), descricao: (o as { descricao?: string }).descricao ?? (o.titulo.length > 24 ? o.titulo : undefined) })));
   }
   if (item.tipo === "multipla") {
     return texto(to, `${item.intro ? item.intro + "\n\n" : ""}${item.texto}\n\n0. ${item.nenhuma ?? "Nenhuma destas"}\n${ops.map((o) => `${o.id}. ${o.titulo}`).join("\n")}${rod}`);
