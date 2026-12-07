@@ -192,3 +192,37 @@ test("cintura: a pergunta sai como imagem com legenda", async () => {
   assert.notEqual((conv(de).contexto as any).item_id, "cintura");
   validar(out, "após cintura");
 });
+
+// Revisão semanal do canal (07/12/2026)
+test("receita: CEP já gravado sem cidade (ViaCEP fora do ar na triagem) não vira 'CEP inválido' em loop", async () => {
+  const de = "5500099000101";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  await responder(de, { idade: 44, sexo: "F", peso: 96, altura: 164, gestacao: "nenhuma", glp_uso: "nao", exames: "nao" });
+  const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
+  Object.assign(p, { etapa: "em_tratamento", cpf: "52998224725", cep: "05411-000", cidade: null, uf: null, logradouro: null, numero: null, email: "teste@exemplo.com" });
+  Object.assign(conv(de), { estado: "acompanhamento", contexto: {} });
+  const r1 = await toque(de, "dados:iniciar");
+  assert.match(corpo(r1.at(-1)), /CEP/);
+  const r2 = await txt(de, "05411-000");
+  validar(r2, "CEP repetido");
+  assert.doesNotMatch(corpo(r2.at(-1)), /Preciso do CEP com 8 números/);
+  // sem rede no simulador o ViaCEP falha: o fluxo segue para o endereço por extenso, sem repetir a pergunta do CEP
+  assert.equal((conv(de).contexto as any).campo, "endereco_manual");
+});
+
+test("Minha receita com avaliação em análise não mostra o SLA interno nem prazo vencido; oferece Ver andamento", async () => {
+  const de = "5500099000102";
+  await txt(de, "Oi"); await toque(de, "canal:s");
+  await responder(de, { idade: 39, sexo: "M", peso: 104, altura: 175, glp_uso: "nao", exames: "nao" });
+  const p = tabelas.pacientes.find((x) => x.wa_id === de)!;
+  p.etapa = "em_tratamento";
+  for (const t of tabelas.tarefas.filter((t) => t.paciente_id === p.id)) t.status = "concluida";
+  tabelas.tarefas.push({ id: "t-rx-102", paciente_id: p.id, tipo: "renovacao_receita", status: "aberta", prioridade: "normal", descricao: "Renovar receita", created_at: new Date().toISOString(), sla_ate: new Date(Date.now() - 3 * 3600_000).toISOString() });
+  Object.assign(conv(de), { estado: "acompanhamento", contexto: {} });
+  const out = await toque(de, "m:receita", true);
+  validar(out, "minha receita");
+  const ultimo = out.at(-1);
+  assert.match(corpo(ultimo), /está com o médico/);
+  assert.doesNotMatch(corpo(ultimo), /previsto até/);
+  assert.ok((ultimo.interactive?.action?.buttons ?? []).some((b: any) => b.reply.id === "status"), "sem botão Ver andamento");
+});

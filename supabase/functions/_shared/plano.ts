@@ -300,3 +300,13 @@ export function selecionarConteudos(d: DadosPlano, max = 6): Conteudo[] {
   const ordem = { hoje: 0, semana: 1, inspirar: 2 } as const;
   return out.sort((a, b) => ordem[a.ocasiao!] - ordem[b.ocasiao!]);
 }
+
+/**
+ * Mensagem de WhatsApp quando o plano é publicado. Na 2ª versão em diante diz que o plano foi atualizado
+ * (antes repetia "está pronto!" a cada republicação, e o paciente recebia o mesmo anúncio duas vezes).
+ */
+export function textoPlanoPublicado(nome: string, versao: number | null | undefined): string {
+  const n = String(nome ?? "").trim();
+  if ((versao ?? 1) > 1) return `${n ? n + ", s" : "S"}eu plano de cuidado foi atualizado pela equipe. O link abaixo já mostra a versão nova e substitui o anterior. Você também encontra no menu > Meu plano.`;
+  return `${n ? n + ", s" : "S"}eu plano de cuidado está pronto! Ele reúne suas metas, o passo a passo de cada semana e conteúdos para te ajudar. Guarde este link: você também encontra no menu > Meu plano.`;
+}
