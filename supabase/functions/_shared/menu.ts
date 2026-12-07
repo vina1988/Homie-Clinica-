@@ -290,13 +290,15 @@ export async function tratarMenu(c: Ctx): Promise<unknown> {
       return enviar(() => wa.botoes(waId, msg, VOLTAR), "receita");
     }
     // Sem receita: diz em que passo o paciente está, em vez de só "não tem"
-    const { data: t } = await s.from("tarefas").select("tipo, sla_ate").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "renovacao_receita"]).order("created_at").limit(1).maybeSingle();
-    const quando = t?.sla_ate ? new Date(t.sla_ate).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : null;
+    // O SLA interno da tarefa não é exposto (podia mostrar um prazo já vencido); o prazo público fica em "Ver andamento"
+    const { data: t } = await s.from("tarefas").select("tipo").eq("paciente_id", pac.id).in("status", ["aberta", "em_andamento"]).in("tipo", ["revisao_assincrona", "teleconsulta", "renovacao_receita"]).order("created_at").limit(1).maybeSingle();
     const msg = t?.tipo === "teleconsulta"
       ? "A receita sai depois da consulta com o médico, se houver indicação. O próximo passo é marcar essa consulta."
-      : t ? `Sua avaliação está com o médico${quando ? ` (retorno previsto até ${quando})` : ""}. Se houver indicação, a receita sai em seguida e eu te envio aqui.`
+      : t ? "Sua avaliação está com o médico. Se houver indicação, a receita sai em seguida e eu te envio aqui. Para ver o prazo, toque em *Ver andamento*."
       : "Você ainda não tem receita emitida. Ela sai depois da avaliação médica, se houver indicação.";
-    const botoes = t?.tipo === "teleconsulta" ? [{ id: "ag:minha", titulo: "Marcar consulta" }, { id: "humano", titulo: "Falar com a equipe" }] : [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }];
+    const botoes = t?.tipo === "teleconsulta" ? [{ id: "ag:minha", titulo: "Marcar consulta" }, { id: "humano", titulo: "Falar com a equipe" }]
+      : t ? [{ id: "status", titulo: "Ver andamento" }, { id: "humano", titulo: "Falar com a equipe" }]
+      : [{ id: "humano", titulo: "Falar com a equipe" }, { id: "menu", titulo: "Menu" }];
     return enviar(() => wa.botoes(waId, msg, botoes), "receita");
   }
 

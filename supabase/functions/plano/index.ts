@@ -17,7 +17,7 @@
  */
 import { db, json, horasDepois } from "../_shared/db.ts";
 import { exigir } from "../_shared/acesso.ts";
-import { montarSecoes, promptPersonalizacao, versaoPaciente, novoToken, type DadosPlano, type Secao, type Conteudo } from "../_shared/plano.ts";
+import { montarSecoes, promptPersonalizacao, versaoPaciente, novoToken, textoPlanoPublicado, type DadosPlano, type Secao, type Conteudo } from "../_shared/plano.ts";
 import { gerarJSON, MODELO_CLINICO, LLM_ATIVO } from "../_shared/llm.ts";
 import * as wa from "../_shared/whatsapp.ts";
 import type { Farmaco } from "../_shared/seguimento.ts";
@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
         const { data: p } = await s.from("pacientes").select("wa_id, nome").eq("id", pl.paciente_id).single();
         const { data: conv } = await s.from("conversas").select("id, ultima_entrada_em").eq("paciente_id", pl.paciente_id).single();
         const nome = String(p?.nome ?? "").split(/\s+/)[0];
-        const texto = `${nome ? nome + ", s" : "S"}eu plano de cuidado está pronto! Ele reúne suas metas, o passo a passo de cada semana e conteúdos para te ajudar. Guarde este link: você também encontra no menu > Meu plano.`;
+        const texto = textoPlanoPublicado(nome, pl.versao);
         const r = wa.dentroJanela24h(conv?.ultima_entrada_em) ? await wa.ctaUrl(p!.wa_id, texto, "Abrir meu plano", link) : await wa.template(p!.wa_id, "plano_disponivel", [nome || "tudo bem"]);
         if (conv) await s.from("mensagens").insert({ conversa_id: conv.id, direcao: "saida", autor: "profissional", profissional_id: prof.id, wa_message_id: r.id, conteudo: texto, payload: r.body ?? null, tipo: "interactive" });
         envio = { ok: !r.erro, erro: r.erro ?? null, via: wa.dentroJanela24h(conv?.ultima_entrada_em) ? "link" : "template" };

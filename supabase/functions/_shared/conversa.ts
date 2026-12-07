@@ -244,13 +244,16 @@ export async function processar(m: Record<string, any>, contato?: Record<string,
     else if (campo === "data_nascimento") { const d = normalizarNascimento(v); if (!d) return perguntar("data_nascimento", "Não entendi a data (ou ela indica menos de 18 anos). "); upd.data_nascimento = d; }
     else if (campo === "endereco") {
       const cep = normalizarCEP(v);
-      if (cep) { const e = await buscarCEP(cep); if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep; }
-      if (cep && !p!.cep) {
+      if (!cep) return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
+      const e = await buscarCEP(cep).catch(() => null);
+      if (e) Object.assign(upd, { cep: e.cep, logradouro: e.logradouro || null, bairro: e.bairro || null, cidade: e.cidade, uf: e.uf, endereco_validado: true }); else upd.cep = cep;
+      // CEP já gravado (ex.: o da triagem, quando o ViaCEP falhou e a cidade ficou vazia) não pode virar "CEP inválido" em loop:
+      // aceita o CEP de novo e só refaz a checagem de cobertura se ele mudou
+      if (!p!.cep || normalizarCEP(String(p!.cep)) !== cep) {
         const ok = await verificarCobertura(s, cep, (upd.uf as string) ?? null);
         Object.assign(upd, ok ? { fora_cobertura: false, aviso_entrega_desde: null } : { fora_cobertura: true, aviso_entrega_desde: new Date().toISOString() });
         if (!ok && modo === "cadastro") { const t = mensagemForaCobertura((upd.cidade as string) ?? null, (upd.uf as string) ?? null); await enviar(() => wa.texto(waId, t), "aviso fora da cobertura"); }
       }
-      else return perguntar("endereco", "Preciso do CEP com 8 números (ex.: 05411-000). ");
       if (!upd.cidade) { await setEstado("coleta_dados", { ...base, campo: "endereco_manual" }); await s.from("pacientes").update(upd).eq("id", pac.id); const t = "Não encontrei esse CEP. Escreva o endereço assim: *Rua, número, complemento, bairro, cidade/UF*."; return enviar(() => wa.texto(waId, t), t); }
     } else if (campo === "endereco_manual") {
       const partes = v.split(",").map((x) => x.trim()).filter(Boolean); const cu = (partes.at(-1) ?? "").match(/^(.+?)\s*[\/\-]\s*([A-Za-z]{2})$/);
